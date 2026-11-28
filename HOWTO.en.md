@@ -51,6 +51,8 @@ Technical background, license notes and the comparison with PowerBGInfo are in
 - **Reacts to resolution changes** – in watch mode (`--watch`) the wallpaper is re-rendered
   automatically when resolution or scaling changes.
 - **Placeholder list** – `--list-tags` shows all available placeholders with their current value.
+- **Inventory report** – all values per machine as JSON or CSV, locally for an inventory agent or on a
+  share (`report`, `--export-inventory`).
 - **Preview** – render the result into an image file without touching the wallpaper.
 - **Self-update** – from GitHub releases or directly from the Git source code.
 
@@ -209,6 +211,7 @@ BGInfo-Reloaded.exe --config BGInfo-Reloaded.sample.json --preview preview.png
 | `--export-config [path]` | write the default configuration as a template (default: `BGInfo-Reloaded.json` in the current folder; overwrites nothing) |
 | `--export-config <path> --config <path>` | rewrite an existing configuration in the current format (all options, default comments); source and target may be the same file, the old version is kept as `.bak` |
 | `--export-config … --with-placeholders` | additionally write all placeholders of this program version into the file as a comment (this is how the sample configuration attached to every release is produced) |
+| `--export-inventory [path]` | write the inventory report of this machine (default: `inventory.json` in the current folder; ending in `.csv` = CSV), independent of `report` – see "Inventory report" |
 | `--register-task` | set up autostart: at logon + every 30 minutes |
 | `--register-task --interval-minutes <n>` | custom interval; `0` = at logon only |
 | `--register-task --config <path\|url>` | autostart with a fixed configuration source |
@@ -964,6 +967,53 @@ run does not fail; the log contains a warning. Since 2.24.0 the same applies whe
 (URL, UNC) delivers something unusable – an HTML page (e.g. the sign-in page of a captive portal) or
 broken JSON: only what could be read is cached. This also applies to group files, the `include` file
 and list files. A local file with an error still stops the run with a clear message.
+
+## Inventory report (`report`)
+
+Since 2.25.0 every run can store the collected values as a file – for an inventory tool that picks
+them up on the machine (e.g. an agent running as SYSTEM), or one file per machine in a folder on a
+share. It is off by default.
+
+```json
+"report": {
+  "local": true,                                   // %ProgramData%\BGInfo-Reloaded\inventory\<SID>.json
+  "path": "\\\\fileserver.example.com\\share\\inventory",  // additionally <machine>.json or .csv
+  "format": "Json",                                 // format in "path": Json or Csv
+  "panel": true                                     // include the panel lines
+}
+```
+
+- **Locally** every user writes a file of their own, named after their SID: under `%ProgramData%`
+  users may create new files but not change other users' files. Whoever takes over the data uses
+  the newest file (`generated`). SYSTEM and administrators can read all of them.
+- **`path`**: one file per machine, replaced on every run. All users need write access there; a
+  relative path is relative to the folder of the configuration file.
+- The report is also written on machines without a panel (host group "no panel"), not with
+  `--preview`. An error while writing is logged as a warning; the run continues.
+- **The values come from the user context** – they are self-reported and not tamper-proof. Use
+  measurements of your own for security or compliance decisions.
+- To try it: `BGInfo-Reloaded.exe --export-inventory report.json --config …`, or "Bericht dieses
+  Rechners speichern…" in the editor.
+
+**Structure (JSON, schema 1)** – fields are only added; if a meaning changes, `schema` goes up:
+
+| Field | Content |
+|---|---|
+| `schema` | version of this structure (1) |
+| `source`, `version` | `BGInfo-Reloaded` and the program version |
+| `generated` | time in UTC, `yyyy-MM-ddTHH:mm:ssZ` |
+| `host`, `fqdn` | machine name and full name |
+| `user`, `userSid` | logged-on user (`DOMAIN\name`) and their SID |
+| `config` | `source` (loaded configuration), `version` (`version` of the file), `profile` (active profile, `null` = default profile) |
+| `values` | all built-in placeholders (as in `--list-tags`) with their value; `null` = not available |
+| `fields` | the custom fields (`fields`) with their value |
+| `drives` | per fixed disk `drive`, `volume`, `fileSystem`, `totalGB`, `freeGB`, `usedPercent` (numbers) |
+| `panel` | only with `"panel": true` and when the panel is shown: the lines as `{ "section": … }` or `{ "label": …, "value": … }` |
+
+Date and number values in `values` and `fields` always use the neutral format (`yyyy-MM-dd`, dot as
+decimal separator), independent of `format`; sizes keep their unit (e.g. `"16 GB"`). The CSV version
+has two columns (`name;value`) with paths such as `values.ram`, `fields.Support`, `drives.C.freeGB`,
+`panel.3.label`.
 
 ## Autostart
 

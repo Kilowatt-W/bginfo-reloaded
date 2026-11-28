@@ -33,7 +33,12 @@ public sealed class ValueResolver
     private static readonly Regex CutPattern = new(@",\s*(-?\d+)\s*(\.\.\.|…)?$", RegexOptions.Compiled);
 
     /// <summary>Mit den eigenen Feldern und der Version der Konfiguration, fuer die aufgeloest wird.</summary>
-    public ValueResolver(AppConfig config) : this(config.Fields, config.Version, config.Format)
+    public ValueResolver(AppConfig config) : this(config, config.Format)
+    {
+    }
+
+    /// <summary>Wie <see cref="ValueResolver(AppConfig)"/>, aber mit eigenem Datums- und Zahlenformat (Inventar-Bericht: neutral).</summary>
+    public ValueResolver(AppConfig config, FormatConfig format) : this(config.Fields, config.Version, format)
     {
         _profileName = config.ActiveProfile;
     }

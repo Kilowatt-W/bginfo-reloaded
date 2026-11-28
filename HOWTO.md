@@ -45,6 +45,8 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
 - **Reagiert auf Auflösungswechsel** – im Überwachungsmodus (`--watch`) wird bei Änderung von
   Auflösung oder Skalierung automatisch neu gerendert.
 - **Platzhalter-Liste** – `--list-tags` zeigt alle verfügbaren Platzhalter mit ihrem aktuellen Wert.
+- **Inventar-Bericht** – alle Werte je Rechner als JSON oder CSV, lokal für einen Inventar-Agent oder
+  auf einem Share (`report`, `--export-inventory`).
 - **Vorschau** – Ergebnis in eine Bilddatei rendern, ohne das Wallpaper anzufassen.
 - **Selbst-Update** – aus GitHub-Releases oder direkt aus dem Git-Quellcode.
 
@@ -196,6 +198,7 @@ BGInfo-Reloaded.exe --register-task            4. künftig automatisch aktualisi
 | `--export-config [pfad]` | Standard-Konfiguration als Vorlage schreiben (Standard: `BGInfo-Reloaded.json` im aktuellen Ordner; überschreibt nichts) |
 | `--export-config <pfad> --config <pfad>` | vorhandene Konfiguration im aktuellen Format neu schreiben (alle Optionen, Standardkommentare); Quelle und Ziel dürfen dieselbe Datei sein, die alte Fassung bleibt als `.bak` |
 | `--export-config … --with-placeholders` | zusätzlich alle Platzhalter dieser Programmversion als Kommentar in die Datei schreiben (so entsteht die Beispielkonfiguration, die an jedem Release hängt) |
+| `--export-inventory [pfad]` | Inventar-Bericht dieses Rechners schreiben (Standard: `inventory.json` im aktuellen Ordner; `.csv` am Ende = CSV), unabhängig von `report` – siehe „Inventar-Bericht“ |
 | `--register-task` | Autostart einrichten: bei Anmeldung + alle 30 Minuten |
 | `--register-task --interval-minutes <n>` | eigenes Intervall; `0` = nur bei Anmeldung |
 | `--register-task --config <pfad\|url>` | Autostart mit fester Konfigurationsquelle |
@@ -956,6 +959,53 @@ wenn eine Netzquelle (URL, UNC) etwas Unbrauchbares liefert – eine HTML-Seite 
 eines Captive-Portals) oder kaputtes JSON: Gecacht wird nur, was sich einlesen ließ. Das gilt auch für
 Gruppendateien, die `include`-Datei und Listendateien. Eine lokale Datei mit Fehler bricht den Lauf
 weiter mit einer klaren Meldung ab.
+
+## Inventar-Bericht (`report`)
+
+Seit 2.25.0 kann jeder Lauf die ermittelten Werte als Datei ablegen – für ein Inventar-Werkzeug,
+das sie auf dem Rechner abholt (z. B. einen Agent, der als SYSTEM läuft), oder je Rechner in einem
+Ordner auf einem Share. Standardmäßig ist das aus.
+
+```json
+"report": {
+  "local": true,                                   // %ProgramData%\BGInfo-Reloaded\inventory\<SID>.json
+  "path": "\\\\fileserver.example.com\\share\\inventar",   // zusätzlich <Rechner>.json bzw. .csv
+  "format": "Json",                                 // Format in "path": Json oder Csv
+  "panel": true                                     // Panel-Zeilen mitgeben
+}
+```
+
+- **Lokal** schreibt jeder Benutzer seine eigene Datei, benannt nach seiner SID: Unter
+  `%ProgramData%` dürfen Benutzer neue Dateien anlegen, aber keine fremden ändern. Wer die Daten
+  übernimmt, nimmt die jüngste Datei (`generated`). SYSTEM und Administratoren können alle lesen.
+- **`path`**: je Rechner eine Datei, bei jedem Lauf ersetzt. Alle Benutzer brauchen dort
+  Schreibrechte; ein relativer Pfad gilt relativ zum Ordner der Konfigurationsdatei.
+- Geschrieben wird auch auf Rechnern ohne Panel (Rechnergruppe „kein Panel“), nicht bei
+  `--preview`. Ein Fehler beim Schreiben steht als Warnung im Log, der Lauf geht weiter.
+- **Die Werte stammen aus dem Benutzerkontext** – sie sind selbst gemeldet und nicht
+  manipulationssicher. Für Sicherheits- oder Compliance-Entscheidungen eigene Messungen verwenden.
+- Zum Ausprobieren: `BGInfo-Reloaded.exe --export-inventory bericht.json --config …` bzw. im Editor
+  „Bericht dieses Rechners speichern…“.
+
+**Aufbau (JSON, Schema 1)** – Felder kommen nur dazu; ändert sich die Bedeutung, steigt `schema`:
+
+| Feld | Inhalt |
+|---|---|
+| `schema` | Version dieses Aufbaus (1) |
+| `source`, `version` | `BGInfo-Reloaded` und die Programmversion |
+| `generated` | Zeitpunkt in UTC, `yyyy-MM-ddTHH:mm:ssZ` |
+| `host`, `fqdn` | Rechnername und voller Name |
+| `user`, `userSid` | angemeldeter Benutzer (`DOMÄNE\name`) und seine SID |
+| `config` | `source` (geladene Konfiguration), `version` (`version` der Datei), `profile` (aktives Profil, `null` = Standardprofil) |
+| `values` | alle eingebauten Platzhalter (wie `--list-tags`) mit Wert; `null` = nicht verfügbar |
+| `fields` | die eigenen Felder (`fields`) mit Wert |
+| `drives` | je Festplatte `drive`, `volume`, `fileSystem`, `totalGB`, `freeGB`, `usedPercent` (Zahlen) |
+| `panel` | nur mit `"panel": true` und wenn das Panel gezeigt wird: die Zeilen als `{ "section": … }` bzw. `{ "label": …, "value": … }` |
+
+Datums- und Zahlenwerte in `values` und `fields` stehen immer im neutralen Format (`yyyy-MM-dd`,
+Punkt als Dezimalzeichen), unabhängig von `format`; Größen behalten ihre Einheit (z. B. `"16 GB"`).
+Die CSV-Fassung hat zwei Spalten (`name;value`) mit Pfaden wie `values.ram`, `fields.Support`,
+`drives.C.freeGB`, `panel.3.label`.
 
 ## Autostart
 

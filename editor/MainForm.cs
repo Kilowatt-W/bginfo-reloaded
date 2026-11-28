@@ -1727,6 +1727,42 @@ public sealed partial class MainForm : Form
         Row(table, "GitHub-Repository", repoRow);
         Row(table, "", Hint("Wird nur auf Aufruf benutzt – mit dem Knopf daneben, mit „Aktualisieren“ in der Leiste (wenn oben kein Ordner\r\neingetragen ist) oder mit BGInfo-Reloaded.exe --update – nie automatisch. Ein privates Repository ist ohne Anmeldung nicht erreichbar."));
 
+        Heading(table, "Inventar-Bericht");
+        var reportLocal = Check("Bei jedem Lauf lokal ablegen (für einen Inventar-Agent)", () => _config.Report.Local, v => _config.Report.Local = v);
+        _tips.SetToolTip(reportLocal, $"{InventoryReport.LocalDirectory}\\<SID des Benutzers>.json\r\nJeder Benutzer schreibt seine eigene Datei; wer die Daten übernimmt, nimmt die jüngste.\r\nInhalt: alle Platzhalter, eigene Felder, Laufwerke und – wenn unten an – die Panel-Zeilen.");
+        Row(table, "", reportLocal);
+        var reportPath = TextField(() => _config.Report.Path ?? "", v => _config.Report.Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
+        reportPath.Width = 420;
+        reportPath.PlaceholderText = @"z. B. \\fileserver.example.com\share\inventar   (leer = nicht)";
+        var browseReport = new Button { Text = "…", AutoSize = true };
+        browseReport.Click += (_, _) =>
+        {
+            using var dialog = new FolderBrowserDialog { Description = "Ordner für die Inventar-Berichte (je Rechner eine Datei)", UseDescriptionForTitle = true };
+            if (dialog.ShowDialog(this) == DialogResult.OK)
+            {
+                reportPath.Text = dialog.SelectedPath;
+            }
+        };
+        var reportRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        reportRow.Controls.Add(reportPath);
+        reportRow.Controls.Add(browseReport);
+        Row(table, "Zusätzlich in diesen Ordner", reportRow);
+        Row(table, "Format im Ordner", Combo(new[]
+        {
+            (ReportFormat.Json, "JSON – <Rechner>.json"),
+            (ReportFormat.Csv, "CSV – <Rechner>.csv (Name;Wert, für Excel)")
+        }, () => _config.Report.Format, v => _config.Report.Format = v));
+        Row(table, "", Check("Panel-Zeilen mitgeben (so, wie sie angezeigt werden)", () => _config.Report.Panel, v => _config.Report.Panel = v));
+        Row(table, "", Action("Bericht dieses Rechners speichern…", () =>
+        {
+            using var dialog = new SaveFileDialog { Filter = "JSON (*.json)|*.json|CSV (*.csv)|*.csv", FileName = "inventory.json" };
+            if (dialog.ShowDialog(this) == DialogResult.OK && ((!_dirty && _path != null) || Save(false)))
+            {
+                RunTool($"--export-inventory \"{dialog.FileName}\" --config \"{_path}\"", $"Inventar-Bericht gespeichert: {dialog.FileName}");
+            }
+        }));
+        Row(table, "", Hint("Die Werte stammen aus dem Benutzerkontext – sie sind selbst gemeldet, nicht manipulationssicher.\r\nIn den Ordner müssen alle Benutzer schreiben dürfen; je Rechner wird die Datei bei jedem Lauf ersetzt."));
+
         Heading(table, "Werkzeuge");
         Row(table, "", Action("Vorschau als Bilddatei speichern…", () =>
         {

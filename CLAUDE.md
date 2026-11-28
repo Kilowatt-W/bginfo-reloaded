@@ -274,6 +274,14 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   `%LOCALAPPDATA%\BGInfo-Reloaded\editor-layout.txt`.
 - Eingebaute Platzhalter stehen nur in `ValueResolver.BuiltIns`; `--list-tags` (`TagList.cs`) liest
   dieselbe Liste.
+- **Inventar-Bericht (`InventoryReport.cs`, `report`, `--export-inventory`, seit 2.25.0)**: das JSON-Schema
+  ist eine Schnittstelle (ein Inventar-Agent liest `%ProgramData%\BGInfo-Reloaded\inventory\<SID>.json`) –
+  Felder nur ergänzen, bei geänderter Bedeutung `SchemaVersion` erhöhen und die Tabelle in HOWTO (de/en)
+  nachziehen. Lokal je Benutzer eine Datei (unter ProgramData darf ein Benutzer fremde Dateien nicht
+  ändern). Werte über einen eigenen `ValueResolver(config, new FormatConfig())` – neutral, unabhängig von
+  `format`; `n/a`/leer = `null`. Geschrieben in `RunOnceLocked` auch beim Ausschluss mit `Skip`, nie bei
+  `--preview`; Fehler nur als Warnung. `--export-inventory` schreibt nie auf die Konsole (Kopfzeile und
+  Meldungen machten das JSON ungültig).
 - **WMI nur über `ValueResolver.QueryWmi`** (seit 2.24.0): Zeitlimit 15 s je Ergebnis, jedes Objekt
   wird nach Gebrauch freigegeben. Keine eigenen `ManagementObjectSearcher` mehr anlegen – ohne Limit
   blockiert ein hängender Provider den Lauf, ohne Freigeben wachsen `--watch` und Editor. Im Editor

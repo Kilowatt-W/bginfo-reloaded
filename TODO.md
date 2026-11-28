@@ -250,6 +250,9 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 - [x] 2026-11-20 Version 2.22.2: `Build.ps1 -SignCertThumbprint` (optional `-TimestampServer`) signiert beide exe
       per Authenticode; Brückenversion signiert mit dem neuen Codesignatur-Zertifikat gebaut. Nebenbei:
       `powershell.exe -File .\Build.ps1` scheiterte, weil Windows PowerShell 5.1 `$PSScriptRoot` im param-Block leer lässt
+- [x] 2026-11-28 Version 2.25.0: Inventar-Bericht (`report`, `--export-inventory`) – alle Werte je Rechner als JSON/CSV,
+      lokal je Benutzer unter `%ProgramData%\BGInfo-Reloaded\inventory\<SID>.json` für einen Inventar-Agent
+      und/oder je Rechner in einen Ordner; Editor-Abschnitt „Inventar-Bericht“
 - [x] 2026-11-22 Version 2.24.0: offene Punkte aus dem Code-Review – Update aus dem Ordner prüft die Signatur (signierte
       Installation nimmt nur gültig signierte Fassungen desselben Herausgebers), `update.path`/`auto` aus `http://`-Quellen
       ignoriert; zentrale Quellen erst prüfen, dann cachen, HTML-Antworten und kaputtes JSON aus Netzquellen fallen auf den

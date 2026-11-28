@@ -722,6 +722,31 @@ public sealed class FormatConfig
     public string? Culture { get; set; }
 }
 
+public enum ReportFormat
+{
+    Json,
+    Csv
+}
+
+/// <summary>
+/// Inventar-Bericht: die ermittelten Werte als Datei - lokal je Benutzer fuer einen Inventar-Agent
+/// und/oder je Rechner in einen Ordner (z. B. Share). Schema: <see cref="InventoryReport"/>.
+/// </summary>
+public sealed class ReportConfig
+{
+    /// <summary>Bei jedem Lauf %ProgramData%\BGInfo-Reloaded\inventory\&lt;SID&gt;.json schreiben (immer JSON).</summary>
+    public bool Local { get; set; }
+
+    /// <summary>Zusaetzlich in diesen Ordner (lokal oder UNC; relativ zum Ordner der Konfigurationsdatei) als &lt;Rechner&gt;.json bzw. .csv. Leer = nicht.</summary>
+    public string? Path { get; set; }
+
+    /// <summary>Format der Datei in <see cref="Path"/>.</summary>
+    public ReportFormat Format { get; set; } = ReportFormat.Json;
+
+    /// <summary>Die Zeilen des Panels so mitgeben, wie sie angezeigt werden.</summary>
+    public bool Panel { get; set; } = true;
+}
+
 public sealed class UpdateConfig
 {
     /// <summary>
@@ -1063,6 +1088,7 @@ public sealed class AppConfig
     public MonitorsConfig Monitors { get; set; } = new();
     public HostsConfig Hosts { get; set; } = new();
     public UpdateConfig Update { get; set; } = new();
+    public ReportConfig Report { get; set; } = new();
     public FormatConfig Format { get; set; } = new();
     public BorderConfig Border { get; set; } = new();
 
@@ -1230,6 +1256,17 @@ public sealed class AppConfig
     }
 
     /// <summary>update.path mit aufgeloesten Umgebungsvariablen, relativ zu <see cref="BaseDirectory"/>; null, wenn keiner konfiguriert ist.</summary>
+    /// <summary>report.path mit aufgeloesten Umgebungsvariablen, relativ zu <see cref="BaseDirectory"/>; null, wenn keiner konfiguriert ist.</summary>
+    public string? ResolveReportPath()
+    {
+        if (string.IsNullOrWhiteSpace(Report.Path))
+        {
+            return null;
+        }
+        var path = Environment.ExpandEnvironmentVariables(Report.Path.Trim());
+        return IsUrl(path) || Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(BaseDirectory, path));
+    }
+
     public string? ResolveUpdatePath()
     {
         if (string.IsNullOrWhiteSpace(Update.Path))

@@ -168,6 +168,12 @@ static class EntryPoint
                 return 0;
             }
 
+            if (args.Contains("--export-inventory"))
+            {
+                ExportInventory(GetStringOption(args, "--export-inventory"), configSource);
+                return 0;
+            }
+
             if (args.Contains("--register-task"))
             {
                 var minutes = GetIntOption(args, "--interval-minutes", 30);
@@ -378,6 +384,11 @@ static class EntryPoint
             if (config.Hosts.OnExcluded == ExcludedAction.Skip)
             {
                 Console.WriteLine("hosts.onExcluded = Skip - das Wallpaper bleibt unveraendert.");
+                // Das Inventar betrifft den Rechner, nicht die Anzeige - auch ohne Panel schreiben.
+                if (!preview)
+                {
+                    InventoryReport.WriteConfigured(config, loadedFrom, panel: null);
+                }
                 return;
             }
         }
@@ -391,6 +402,11 @@ static class EntryPoint
         else
         {
             lines = new List<InfoLine>();
+        }
+
+        if (!preview)
+        {
+            InventoryReport.WriteConfigured(config, loadedFrom, panelAllowed ? lines : null);
         }
 
         Console.WriteLine("Ermittle Original-Wallpaper...");
@@ -573,6 +589,24 @@ static class EntryPoint
         return fallback;
     }
 
+    /// <summary>
+    /// --export-inventory [pfad]: den Inventar-Bericht auf Anforderung erzeugen - mit derselben Konfiguration
+    /// (Profile, Felder, include) und denselben Panel-Zeilen wie ein normaler Lauf, aber ohne das
+    /// Wallpaper anzufassen und unabhaengig von "report" in der Konfiguration.
+    /// </summary>
+    private static void ExportInventory(string? path, string? configSource)
+    {
+        var (config, loadedFrom) = AppConfig.Load(configSource);
+        var hostNames = new[] { Environment.MachineName, new ValueResolver().Expand("{fqdn}") };
+        var panel = config.Hosts.Allows(hostNames, out _) ? SystemInfoCollector.Collect(config) : null;
+        var report = InventoryReport.Build(config, loadedFrom, config.Report.Panel ? panel : null);
+        // Nicht auf die Konsole: dort stehen auch Kopfzeile und Meldungen - das ergaebe kein gueltiges JSON.
+        var target = Path.GetFullPath(path ?? "inventory.json");
+        var csv = target.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
+        File.WriteAllText(target, csv ? InventoryReport.ToCsv(report) : InventoryReport.ToJson(report), new System.Text.UTF8Encoding(false));
+        Console.WriteLine($"Inventar-Bericht geschrieben: {target}");
+    }
+
     private static string? GetStringOption(string[] args, string name)
     {
         var index = Array.IndexOf(args, name);
@@ -613,6 +647,8 @@ static class EntryPoint
               BGInfo-Reloaded.exe --export-config ... --with-placeholders
                                                           Zusaetzlich alle Platzhalter als Kommentar in die Datei
                                                           schreiben (so entsteht die Beispielkonfiguration eines Release)
+              BGInfo-Reloaded.exe --export-inventory [pfad] Inventar-Bericht schreiben (Standard: inventory.json);
+                                                          .csv am Ende des Pfads = CSV. Laufend: "report" in der Konfiguration
               BGInfo-Reloaded.exe --preview <bild.png>      Nur in Datei rendern, Wallpaper nicht aendern
 
               BGInfo-Reloaded.exe --update --repo org/repo   Prueft GitHub-Releases von org/repo und installiert
