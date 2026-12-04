@@ -481,6 +481,38 @@ Every line can get a bar – meant for the usage of drives, suitable for any per
   drives line with a bar. Colours and height are on the tab “Aussehen”. The Delete key removes the
   selected line in the list of lines.
 
+### Colour by condition (`colorWhen`)
+
+Since 2.26.0 every line can change its colour depending on a condition – a full drive in red, for
+example, or a pending restart in orange:
+
+```jsonc
+{ "drives": true, "bar": "{percent}", "colorWhen": [
+    { "when": "{percent} > 90", "color": "#FF5050", "barColor": "#FF5050" },   // above 90 %: red
+    { "when": "{percent} > 75", "color": "#FFB000", "barColor": "#FFB000" }    // above 75 %: orange
+] }
+{ "label": "Restart", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = ja", "color": "#FFB000" } ] }
+{ "label": "Secure Boot", "value": "{secureboot}", "colorWhen": [ { "when": "{secureboot} = aus", "color": "#FF5050", "labelColor": "#FF5050" } ] }
+{ "label": "Last update", "value": "{lastupdate}", "colorWhen": [ { "when": "{lastupdatedays} > 30", "color": "#FFE070" } ] }
+```
+
+- The rules are checked from top to bottom, **the first one that matches** applies – so put the
+  stricter level first. If none matches, the panel colours stay.
+- Up to three colours per rule, each only if given: `color` (value), `barColor` (used part of the
+  bar), `labelColor` (label). Colours as `#RRGGBB` or `#RRGGBBAA`; `panel.opacity` applies to them
+  as well.
+- `when` has the same form as the line filter, including the numeric comparisons `>`, `>=`, `<`,
+  `<=` (see "Filtering lines").
+- With `drives` the rules are evaluated per drive: `{percent}`, `{free}` etc. are the values of that
+  drive. If the value is divided with `split`, all parts get the colour.
+- For age limits: `{lastupdatedays}` returns the days since the most recently installed update as a
+  number.
+- `colorWhen` does not colour headings, spacers or separators.
+- In the editor (tab “Inhalt”): field “Farbe wenn” below “Nur wenn”; the button “Bearbeiten …” opens
+  a table with the condition and the three colours (double-click a colour cell for the colour
+  picker, Delete clears it, ▲/▼ change the order). “Aktueller Wert” shows which rule applies on
+  this machine.
+
 ### Path of the background image (`wallpaper.path`)
 
 Empty means: the wallpaper of the respective user. Otherwise a path that is valid on all machines –
@@ -809,6 +841,7 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{session}`, `{rdpclient}` | type of session (console/RDP), name of the RDP client |
 | `{language}`, `{installdate}` | display language and installation date of Windows |
 | `{lastupdate}`, `{pendingreboot}` | most recently installed Windows update with KB number; whether a restart is pending (`ja`/`nein`) |
+| `{lastupdatedays}` | days since the most recently installed update, as a number (for `when`/`colorWhen`, e.g. `{lastupdatedays} > 30`) |
 | `{secureboot}`, `{antivirus}` | Secure Boot (`aktiv`/`aus`), registered antivirus (client Windows only) |
 | `{virtual}`, `{chassis}` | virtual machine (`ja (VMware)`/`nein`), form factor (desktop, notebook, server …) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | asset tag, UUID and BIOS date |
@@ -910,6 +943,9 @@ If several are given, all of them have to match.
 | `"when": "{systemtype} = Server"` | only if the comparison is true; `*` and `?` are allowed on the right, case does not matter |
 | `"when": "{env:SITE} != Berlin"` | only if the value does not match |
 | `"when": "{env:SITE}"` | without a comparison: only if the text yields a value (not empty, not `n/a`) |
+| `"when": "{rampercent} > 85"` | numeric comparison with `>`, `>=`, `<`, `<=` (since 2.26.0): on each side the first number in the text counts (`45 %` = 45, comma or point); if one side has no number (e.g. `n/a`), the condition is not met |
+
+The comparison operator is only looked for outside of `{…}`; the first one applies.
 
 **Blocks** group several entries under one condition – e.g. lines that only make sense on physical
 hardware (`{virtual}` yields the German values `nein` or `ja (…)`):

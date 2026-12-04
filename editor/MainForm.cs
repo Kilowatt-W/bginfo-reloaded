@@ -55,7 +55,10 @@ public sealed partial class MainForm : Form
     private readonly CheckBox _itemSeparator = new() { AutoSize = true, Text = "Als Trennstrich zeichnen (sonst nur Leerraum)" };
     private readonly TextBox _itemOnlyOn = new() { Dock = DockStyle.Fill, PlaceholderText = "leer = überall; Muster mit Komma trennen, z. B. SRV-*, *-DC??" };
     private readonly TextBox _itemNotOn = new() { Dock = DockStyle.Fill, PlaceholderText = "Muster mit Komma trennen, z. B. KIOSK-*" };
-    private readonly TextBox _itemWhen = new() { Dock = DockStyle.Fill, PlaceholderText = "z. B. {systemtype} = Server   oder   {env:STANDORT} != Berlin" };
+    private readonly TextBox _itemWhen = new() { Dock = DockStyle.Fill, PlaceholderText = "z. B. {systemtype} = Server   oder   {env:STANDORT} != Berlin   oder   {rampercent} > 85" };
+    // "colorWhen" der Zeile: nur Anzeige, bearbeitet wird im Dialog (Knopf daneben).
+    private readonly TextBox _itemColorWhen = new() { Dock = DockStyle.Fill, ReadOnly = true, TabStop = false, BackColor = SystemColors.Control, PlaceholderText = "keine – Knopf „Bearbeiten …“, z. B. Laufwerk über 90 % rot" };
+    private readonly Button _itemColorWhenEdit = new() { Text = "Bearbeiten …", AutoSize = true, Margin = new Padding(6, 2, 0, 2) };
     private readonly DataGridView _fields = new() { Dock = DockStyle.Fill, AllowUserToResizeRows = false, RowHeadersWidth = 30, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle };
     private bool _tagsStale;
     // Reiter "Hintergrund": gefundene Bilder je Aufloesung und eigene Zuordnungen (wallpaper.byResolution).
@@ -446,6 +449,16 @@ public sealed partial class MainForm : Form
             detail.Controls.Add(box);
             box.TextChanged += (_, _) => EditSelectedItem();
         }
+        _tips.SetToolTip(_itemWhen, "Bedingung mit Platzhaltern: = und != vergleichen Text (rechts mit * und ?),\r\n> >= < <= vergleichen Zahlen (die erste Zahl im Text, „45 %“ = 45).");
+        detail.Controls.Add(new Label { Text = "Farbe wenn", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        var colorWhenRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
+        colorWhenRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        colorWhenRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        colorWhenRow.Controls.Add(_itemColorWhen);
+        colorWhenRow.Controls.Add(_itemColorWhenEdit);
+        detail.Controls.Add(colorWhenRow);
+        _tips.SetToolTip(_itemColorWhen, "Farbe je Bedingung: die erste zutreffende Regel färbt Wert, Balken bzw. Bezeichnung.\r\nBei Laufwerken je Laufwerk ausgewertet ({percent}, {free} …).");
+        _itemColorWhenEdit.Click += (_, _) => EditColorRules();
 
         var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
         left.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -2026,8 +2039,60 @@ public sealed partial class MainForm : Form
             if (!string.IsNullOrWhiteSpace(item.When)) filters.Add("wenn " + item.When);
             text += $"   [{string.Join("; ", filters)}]";
         }
+        if (item.ColorWhen is { Count: > 0 } rules)
+        {
+            text += rules.Count == 1 ? "   [1 Farbregel]" : $"   [{rules.Count} Farbregeln]";
+        }
         return text;
     }
+
+    /// <summary>Kurzfassung von "colorWhen" fuer das Anzeigefeld: "{percent} > 90 → Wert #FF5050, Balken #FF5050; …".</summary>
+    private static string DescribeColorRules(List<ColorRule>? rules)
+    {
+        if (rules is not { Count: > 0 })
+        {
+            return "";
+        }
+        static string Rule(ColorRule rule)
+        {
+            var targets = new List<string>();
+            if (!string.IsNullOrWhiteSpace(rule.Color)) targets.Add("Wert " + rule.Color);
+            if (!string.IsNullOrWhiteSpace(rule.BarColor)) targets.Add("Balken " + rule.BarColor);
+            if (!string.IsNullOrWhiteSpace(rule.LabelColor)) targets.Add("Bezeichnung " + rule.LabelColor);
+            return $"{rule.When} → {string.Join(", ", targets)}";
+        }
+        return string.Join(";   ", rules.Select(Rule));
+    }
+
+    /// <summary>Regeln der ausgewaehlten Zeile im Dialog bearbeiten.</summary>
+    private void EditColorRules()
+    {
+        var item = SelectedItem;
+        if (item == null || IsLockedItem(_items.SelectedIndex) || !(item.Drives || item is { Section: null, IsGap: false, IncludeItems: false, Block: null, EndBlock: false }))
+        {
+            return;
+        }
+        using var dialog = new ColorRulesDialog(item.ColorWhen?.Select(rule => rule.Clone()), item.Drives);
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return;
+        }
+        item.ColorWhen = dialog.Rules;
+        _itemColorWhen.Text = DescribeColorRules(item.ColorWhen);
+        _loading = true;
+        var shown = _items.SelectedIndex;
+        _items.Items[shown] = DescribeAt(shown);
+        _items.SetSelected(shown, true);
+        _loading = false;
+        Changed();
+        ScheduleCurrentValues();
+    }
+
+    /// <summary>Welche Farbregel auf diesem Rechner greift - fuer "Aktueller Wert".</summary>
+    private static string ShowColorRule(ItemConfig item, ColorRule? match) =>
+        item.ColorWhen is not { Count: > 0 } ? ""
+        : match == null ? "   [Farbe: keine Regel trifft zu]"
+        : $"   [Farbe: Regel {item.ColorWhen.IndexOf(match) + 1} – {match.When}]";
 
     /// <summary>Wie tief der Eintrag in Bloecken steckt - nur fuer die Einrueckung in der Liste.</summary>
     private int BlockDepth(int index)
@@ -2130,6 +2195,8 @@ public sealed partial class MainForm : Form
         _itemOnlyOn.Text = string.Join(", ", item?.OnlyOn ?? new());
         _itemNotOn.Text = string.Join(", ", item?.NotOn ?? new());
         _itemWhen.Text = item?.When ?? "";
+        _itemColorWhenEdit.Enabled = isDrives || isValue;
+        _itemColorWhen.Text = isDrives || isValue ? DescribeColorRules(item!.ColorWhen) : "";
         _itemLabel.PlaceholderText = isDrives ? "Standard: Laufwerk {drive}" : "";
         _itemValue.PlaceholderText = isDrives ? "Standard: {used} GB / {total} GB belegt ({free} GB frei)" : "";
         ShowSharedState(item);
@@ -2265,7 +2332,8 @@ public sealed partial class MainForm : Form
             var label = resolver.Expand(SystemInfoCollector.FormatDrive(drives[0], item.Label ?? SystemInfoCollector.DefaultDriveLabel));
             var value = resolver.Expand(SystemInfoCollector.FormatDrive(drives[0], item.Value ?? SystemInfoCollector.DefaultDriveValue));
             var driveBar = string.IsNullOrWhiteSpace(item.Bar) ? null : SystemInfoCollector.ParseBar(resolver.Expand(SystemInfoCollector.FormatDrive(drives[0], item.Bar)));
-            return $"{label}   {ShowParts(value, item.Split)}" + ShowBar(item.Bar, driveBar) + (drives.Count > 1 ? $"   (+ {drives.Count - 1} weitere)" : "") + hidden;
+            var driveColor = SystemInfoCollector.MatchColor(item, resolver, text => SystemInfoCollector.FormatDrive(drives[0], text));
+            return $"{label}   {ShowParts(value, item.Split)}" + ShowBar(item.Bar, driveBar) + ShowColorRule(item, driveColor) + (drives.Count > 1 ? $"   (+ {drives.Count - 1} weitere)" : "") + hidden;
         }
 
         var current = resolver.Expand(item.Value);
@@ -2274,7 +2342,8 @@ public sealed partial class MainForm : Form
             : "";
         // Enthaelt auch die Bezeichnung Platzhalter, sie mit anzeigen.
         var labelText = item.Label != null && item.Label.Contains('{') ? resolver.Expand(item.Label) + ":  " : "";
-        return labelText + ShowParts(current, item.Split) + ShowBar(item.Bar, SystemInfoCollector.ParseBar(resolver.Expand(item.Bar))) + dropped + hidden;
+        return labelText + ShowParts(current, item.Split) + ShowBar(item.Bar, SystemInfoCollector.ParseBar(resolver.Expand(item.Bar)))
+            + ShowColorRule(item, SystemInfoCollector.MatchColor(item, resolver, text => text)) + dropped + hidden;
     }
 
     /// <summary>Was der Balken dieser Zeile zeigt - oder dass aus der Angabe kein Prozentwert zu lesen ist.</summary>

@@ -252,6 +252,24 @@ public static class WallpaperRenderer
             using var labelBrush = new SolidBrush(labelColor);
             using var valueBrush = new SolidBrush(valueColor);
 
+            // Farben aus "colorWhen": je Farbe ein Pinsel, am Ende freigegeben. Leer = Panel-Farbe.
+            var ruleBrushes = new Dictionary<string, SolidBrush>(StringComparer.OrdinalIgnoreCase);
+            Brush RuleBrush(string? hex, string name, Brush fallback)
+            {
+                if (string.IsNullOrWhiteSpace(hex))
+                {
+                    return fallback;
+                }
+                if (!ruleBrushes.TryGetValue(hex, out var brush))
+                {
+                    brush = new SolidBrush(PanelColor(hex, name));
+                    ruleBrushes[hex] = brush;
+                }
+                return brush;
+            }
+            Color RuleColor(string? hex, string name, Color fallback) =>
+                string.IsNullOrWhiteSpace(hex) ? fallback : PanelColor(hex, name);
+
             // Zeichnen in ein Rechteck fester Breite: was nicht hineinpasst, wird mit "…" gekuerzt.
             // 2 Pixel Zugabe, damit ein exakt passender Text nicht durch Rundung gekuerzt wird.
             void DrawTextIfAny(string text, Font font, Brush brush, float x, float y, float width, int height)
@@ -291,16 +309,18 @@ public static class WallpaperRenderer
                 }
                 else
                 {
-                    DrawTextIfAny(line.Label, layout.LabelFont, labelBrush, panelX + padding, y, labelSpace, height);
+                    var colors = line.Colors;
+                    DrawTextIfAny(line.Label, layout.LabelFont, RuleBrush(colors?.LabelColor, "colorWhen.labelColor", labelBrush), panelX + padding, y, labelSpace, height);
                     // Der Text bekommt nur die Hoehe ueber dem Balken, sonst liefe ein Umbruch in ihn hinein.
-                    DrawTextIfAny(line.Value, layout.ValueFont, valueBrush, panelX + padding + labelColumnWidth, y, valueSpace, height - layout.BarBlock(line));
+                    DrawTextIfAny(line.Value, layout.ValueFont, RuleBrush(colors?.Color, "colorWhen.color", valueBrush), panelX + padding + labelColumnWidth, y, valueSpace, height - layout.BarBlock(line));
                     if (line.Bar is { } barFraction && valueSpace > 0)
                     {
                         // Mit Text: unter dem Text, im Zeilenabstand. Ohne Text: auf Hoehe der Schrift der Bezeichnung.
                         var barTop = layout.BarBlock(line) > 0
                             ? y + height - layout.BarBlock(line) - (int)Math.Round(layout.FontSize * 0.25f)
                             : y + (int)Math.Round((layout.FontSize * 1.3f - layout.BarHeight) / 2f);
-                        DrawBar(graphics, panelX + padding + labelColumnWidth, barTop, valueSpace, layout.BarHeight, barFraction, barUsedColor, barFreeColor);
+                        DrawBar(graphics, panelX + padding + labelColumnWidth, barTop, valueSpace, layout.BarHeight, barFraction,
+                            RuleColor(colors?.BarColor, "colorWhen.barColor", barUsedColor), barFreeColor);
                     }
                 }
                 y += height;
@@ -308,6 +328,11 @@ public static class WallpaperRenderer
 
             DrawBorders(graphics, config.Border, borderColor, drawnRows, new Rectangle(panelX, panelY, panelWidth, panelHeight), radius,
                 padding, labelColumnWidth, Math.Min(layout.Gap, Scaled(8)), layout.ValueLineHeight, layout.Scale);
+
+            foreach (var brush in ruleBrushes.Values)
+            {
+                brush.Dispose();
+            }
 
             Save(image, outputImagePath);
             return new Rectangle(panelX, panelY, panelWidth, panelHeight);

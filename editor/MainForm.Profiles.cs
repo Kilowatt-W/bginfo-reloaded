@@ -1212,7 +1212,7 @@ public sealed partial class MainForm
         {
             return;
         }
-        foreach (var control in new Control[] { _itemLabel, _itemValue, _itemSplit, _itemBar, _itemHide, _itemSeparator, _itemOnlyOn, _itemNotOn, _itemWhen })
+        foreach (var control in new Control[] { _itemLabel, _itemValue, _itemSplit, _itemBar, _itemHide, _itemSeparator, _itemOnlyOn, _itemNotOn, _itemWhen, _itemColorWhenEdit })
         {
             control.Enabled = false;
         }

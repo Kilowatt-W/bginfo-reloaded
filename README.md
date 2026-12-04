@@ -13,7 +13,7 @@ einer einzigen, fensterlosen `BGInfo-Reloaded.exe` (self-contained, auf dem Ziel
 vorinstalliert sein, kein PowerShell zur Laufzeit). Inhalt und Aussehen des Panels kommen aus einer
 zentral verteilbaren `BGInfo-Reloaded.json`, die sich mit dem mitgelieferten Editor bearbeiten lässt.
 
-Stand: Version 2.25.0 (2026-11-28). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
+Stand: Version 2.26.0 (2026-12-04). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
 
 - **Bedienung, alle Aufrufe, Konfiguration und Fehlersuche:** [HOWTO.md](HOWTO.md)
   ([English](HOWTO.en.md))
@@ -129,7 +129,9 @@ Windows ist eine Marke von Microsoft.
   ganze WQL-Abfragen wie in BGInfo (`{wmi:SELECT … FROM …}`); Platzhalter kürzen (`{cpu,20}`).
 - Zentrale Datei per `include` mit gemeinsam genutzten Feldern und Zeilen (lokal zwischengespeichert).
 - Zeilenfilter (`onlyOn`, `notOn`, `when`) und bedingte Blöcke (`block` … `endBlock`), z. B. Zeilen
-  nur auf echter Hardware oder nur auf Servern.
+  nur auf echter Hardware oder nur auf Servern; Bedingungen vergleichen Text und Zahlen (`{percent} > 90`).
+- Farbe je Bedingung (`colorWhen`): Wert, Balken und Bezeichnung einer Zeile wechseln die Farbe,
+  z. B. Laufwerk über 90 % rot, ausstehender Neustart orange.
 - Panel-Optik: abgerundete Ecken, Schlagschatten, Platzierung über bzw. neben der Taskleiste.
 - Version und Beschreibung der Konfigurationsdatei (`version`, `description`, `{configversion}`);
   gespeicherte Dateien bekommen erläuternde Standardkommentare.

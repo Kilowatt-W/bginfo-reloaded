@@ -299,6 +299,12 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   Laufzeitobjekt; `AppConfig.Load` ruft das selbst auf. Im Editor nur auf der Vorschau-Kopie
   aufrufen, nie auf `_config` – sonst landen die zentralen Felder beim Speichern in der lokalen Datei.
   Zeilenfilter (`onlyOn`, `notOn`, `when`) wertet `SystemInfoCollector.Applies` aus.
+- **Bedingungen und Farbregeln** (`SystemInfoCollector.EvaluateCondition`, seit 2.26.0): der erste
+  Operator außerhalb von `{…}` entscheidet – `=`/`!=` vergleichen Text mit `*`/`?`, `>`/`>=`/`<`/`<=`
+  Zahlen (`ParseNumber`: erste Zahl im Text; ohne Zahl nicht erfüllt). `colorWhen` (`ColorRule`) nimmt
+  dieselbe Auswertung über `MatchColor`, bei `drives` mit `FormatDrive` je Laufwerk; die Farben reisen
+  als `InfoLine.Colors` zum Renderer (leer = Panel-Farbe, `panel.opacity` gilt). Der Inventar-Bericht
+  gibt die Farben nicht aus.
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte

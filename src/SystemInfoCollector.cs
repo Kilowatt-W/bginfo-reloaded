@@ -12,7 +12,9 @@ public enum LineKind
 }
 
 /// <param name="Bar">Balken unter bzw. statt des Werts: Anteil 0 bis 1 (belegt), null = kein Balken.</param>
-public sealed record InfoLine(LineKind Kind, string Label, string Value = "", double? Bar = null, bool Separator = false);
+/// <param name="Colors">Farben aus der zutreffenden Regel von "colorWhen", null = die Panel-Farben.</param>
+public sealed record InfoLine(LineKind Kind, string Label, string Value = "", double? Bar = null, bool Separator = false,
+    ColorRule? Colors = null);
 
 /// <summary>
 /// Baut aus den "items" der Konfiguration die fertigen Panel-Zeilen. Die eigentlichen Werte kommen
@@ -81,7 +83,8 @@ public static class SystemInfoCollector
                 {
                     continue;
                 }
-                AddSplit(lines, resolver.Expand(item.Label), value, item.Split, ParseBar(resolver.Expand(item.Bar)));
+                AddSplit(lines, resolver.Expand(item.Label), value, item.Split, ParseBar(resolver.Expand(item.Bar)),
+                    MatchColor(item, resolver, text => text));
             }
         }
 
@@ -107,14 +110,37 @@ public static class SystemInfoCollector
         return parts.Length > 0 ? parts : new[] { value };
     }
 
-    /// <summary>Eine Zeile je Teil: der erste mit der Bezeichnung, die weiteren darunter ohne. Ein Balken haengt an der letzten.</summary>
-    private static void AddSplit(List<InfoLine> lines, string label, string value, string? split, double? bar = null)
+    /// <summary>
+    /// Eine Zeile je Teil: der erste mit der Bezeichnung, die weiteren darunter ohne. Ein Balken haengt an
+    /// der letzten, die Farben aus "colorWhen" gelten fuer alle Teile.
+    /// </summary>
+    private static void AddSplit(List<InfoLine> lines, string label, string value, string? split, double? bar = null, ColorRule? colors = null)
     {
         var parts = SplitValue(value, split);
         for (var i = 0; i < parts.Count; i++)
         {
-            lines.Add(new InfoLine(LineKind.Value, i == 0 ? label : "", parts[i], i == parts.Count - 1 ? bar : null));
+            lines.Add(new InfoLine(LineKind.Value, i == 0 ? label : "", parts[i], i == parts.Count - 1 ? bar : null, Colors: colors));
         }
+    }
+
+    /// <summary>
+    /// Die erste Regel aus "colorWhen", deren Bedingung zutrifft und die eine Farbe setzt - null, wenn keine.
+    /// <paramref name="prepare"/> ersetzt vorher die Platzhalter des Laufwerks ({percent} je Laufwerk).
+    /// </summary>
+    public static ColorRule? MatchColor(ItemConfig item, ValueResolver resolver, Func<string, string> prepare)
+    {
+        if (item.ColorWhen is not { Count: > 0 } rules)
+        {
+            return null;
+        }
+        foreach (var rule in rules)
+        {
+            if (rule.HasColor && !string.IsNullOrWhiteSpace(rule.When) && SafeGet(() => EvaluateCondition(prepare(rule.When), resolver), false))
+            {
+                return rule;
+            }
+        }
+        return null;
     }
 
     /// <summary>
@@ -122,20 +148,8 @@ public static class SystemInfoCollector
     /// liefert den Anteil 0 bis 1. Null, wenn kein Balken gewuenscht ist oder keine Zahl darin steht
     /// (z.B. "n/a" auf einem Rechner ohne Akku) - dann erscheint die Zeile ohne Balken.
     /// </summary>
-    public static double? ParseBar(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-        var match = System.Text.RegularExpressions.Regex.Match(text, @"-?\d+(?:[.,]\d+)?");
-        if (!match.Success || !double.TryParse(match.Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
-                System.Globalization.CultureInfo.InvariantCulture, out var percent))
-        {
-            return null;
-        }
-        return Math.Clamp(percent, 0, 100) / 100.0;
-    }
+    public static double? ParseBar(string? text) =>
+        ParseNumber(text) is { } percent ? Math.Clamp(percent, 0, 100) / 100.0 : null;
 
     /// <summary>Treffen alle Filter des Eintrags (onlyOn, notOn, when) auf diesen Rechner zu?</summary>
     public static bool Applies(ItemConfig item, ValueResolver resolver, IReadOnlyCollection<string> hostNames)
@@ -153,8 +167,10 @@ public static class SystemInfoCollector
 
     /// <summary>
     /// "links = rechts" bzw. "links != rechts" (rechts mit * und ?, Gross-/Kleinschreibung egal);
-    /// ohne Vergleich: erfuellt, wenn der Text einen Wert liefert. Der Vergleichsoperator wird nur
-    /// ausserhalb von {...} gesucht - in WMI-Bedingungen steht selbst ein "=".
+    /// "links > rechts", "&gt;=", "&lt;", "&lt;=" vergleichen Zahlen (je Seite die erste Zahl im Text,
+    /// "45 %" = 45; ohne Zahl auf einer Seite nicht erfuellt). Ohne Vergleich: erfuellt, wenn der Text
+    /// einen Wert liefert. Der Operator wird nur ausserhalb von {...} gesucht - in WMI-Bedingungen
+    /// steht selbst ein "=" oder "&gt;"; es gilt der erste.
     /// </summary>
     public static bool EvaluateCondition(string condition, ValueResolver resolver)
     {
@@ -177,10 +193,35 @@ public static class SystemInfoCollector
                 var right = resolver.Expand(condition[(i + 1)..].TrimStart('=')).Trim();
                 return (right.Length == 0 ? left.Length == 0 : HostsConfig.Matches(right, left)) != negate;
             }
+            else if (depth == 0 && c is '>' or '<')
+            {
+                var orEqual = i + 1 < condition.Length && condition[i + 1] == '=';
+                var left = ParseNumber(resolver.Expand(condition[..i]));
+                var right = ParseNumber(resolver.Expand(condition[(i + (orEqual ? 2 : 1))..]));
+                if (left is not { } l || right is not { } r)
+                {
+                    return false;
+                }
+                return c == '>' ? (orEqual ? l >= r : l > r) : (orEqual ? l <= r : l < r);
+            }
         }
 
         var value = resolver.Expand(condition).Trim();
         return value.Length > 0 && value != ValueResolver.NotAvailable;
+    }
+
+    /// <summary>Die erste Zahl in einem Text ("45", "45 %", "-3", "45,3 GB"), Komma oder Punkt als Dezimalzeichen. Null ohne Zahl.</summary>
+    public static double? ParseNumber(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+        var match = System.Text.RegularExpressions.Regex.Match(text, @"-?\d+(?:[.,]\d+)?");
+        return match.Success && double.TryParse(match.Value.Replace(',', '.'), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var number)
+            ? number
+            : null;
     }
 
     private static List<InfoLine> GetFixedDrives(ItemConfig item, ValueResolver resolver)
@@ -197,7 +238,8 @@ public static class SystemInfoCollector
                 resolver.Expand(FormatDrive(drive, item.Label ?? DefaultDriveLabel)),
                 resolver.Expand(FormatDrive(drive, item.Value ?? DefaultDriveValue)),
                 item.Split,
-                string.IsNullOrWhiteSpace(item.Bar) ? null : ParseBar(resolver.Expand(FormatDrive(drive, item.Bar))));
+                string.IsNullOrWhiteSpace(item.Bar) ? null : ParseBar(resolver.Expand(FormatDrive(drive, item.Bar))),
+                MatchColor(item, resolver, text => FormatDrive(drive, text)));
         }
         return result;
     }

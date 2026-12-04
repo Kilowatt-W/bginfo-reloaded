@@ -635,6 +635,12 @@ public sealed class ItemConfig
     /// </summary>
     public string? Bar { get; set; }
 
+    /// <summary>
+    /// Farbe je Bedingung: die erste Regel, deren "when" zutrifft, faerbt die Zeile um (Wert, Balken,
+    /// Bezeichnung - jeweils nur, was angegeben ist). Bei "drives" je Laufwerk ausgewertet. Null/leer = keine.
+    /// </summary>
+    public List<ColorRule>? ColorWhen { get; set; }
+
     /// <summary>Platzhalter-Zeile: an dieser Stelle erscheinen die "items" der per "include" eingebundenen zentralen Datei.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IncludeItems { get; set; }
@@ -666,6 +672,29 @@ public sealed class ItemConfig
 
     [JsonIgnore]
     public bool HasFilter => OnlyOn is { Count: > 0 } || NotOn is { Count: > 0 } || !string.IsNullOrWhiteSpace(When);
+}
+
+/// <summary>
+/// Eine Regel aus "colorWhen": Bedingung wie bei "when" (auch mit &gt;, &gt;=, &lt;, &lt;=) und die Farben
+/// (#RRGGBB oder #RRGGBBAA), die dann gelten. Leere Farbe = die Panel-Farbe bleibt.
+/// </summary>
+public sealed class ColorRule
+{
+    public string? When { get; set; }
+
+    /// <summary>Farbe des Werts.</summary>
+    public string? Color { get; set; }
+
+    /// <summary>Farbe des belegten Teils des Balkens.</summary>
+    public string? BarColor { get; set; }
+
+    /// <summary>Farbe der Bezeichnung.</summary>
+    public string? LabelColor { get; set; }
+
+    [JsonIgnore]
+    public bool HasColor => !string.IsNullOrWhiteSpace(Color) || !string.IsNullOrWhiteSpace(BarColor) || !string.IsNullOrWhiteSpace(LabelColor);
+
+    public ColorRule Clone() => new() { When = When, Color = Color, BarColor = BarColor, LabelColor = LabelColor };
 }
 
 /// <summary>Selbst-Update aus einem Ordner (siehe FolderUpdater).</summary>

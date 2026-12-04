@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.25.0 (2026-11-28). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.26.0 (2026-12-04). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -132,7 +132,9 @@ is a trademark of Microsoft.
   queries as in BGInfo (`{wmi:SELECT … FROM …}`); truncating placeholders (`{cpu,20}`).
 - Central file through `include` with shared fields and lines (cached locally).
 - Line filters (`onlyOn`, `notOn`, `when`) and conditional blocks (`block` … `endBlock`), e.g.
-  lines only on physical hardware or only on servers.
+  lines only on physical hardware or only on servers; conditions compare text and numbers (`{percent} > 90`).
+- Colour by condition (`colorWhen`): value, bar and label of a line change colour, e.g. a drive
+  above 90 % in red, a pending restart in orange.
 - Panel looks: rounded corners, drop shadow, placement above or next to the taskbar.
 - Version and description of the configuration file (`version`, `description`, `{configversion}`);
   saved files get explanatory default comments.

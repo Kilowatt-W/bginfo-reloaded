@@ -105,6 +105,9 @@ internal static class ConfigWriter
             "Filter für jeden Eintrag: \"onlyOn\" / \"notOn\" (Rechnernamen-Muster oder IP-Angaben wie bei hosts), \"when\" (Bedingung mit Platzhaltern).",
             "\"split\" teilt den Wert an Trennzeichen in mehrere Zeilen untereinander, z. B. \", \" bei mehreren Grafikkarten (mehrere mit | getrennt).",
             "\"bar\" zeichnet einen Balken aus einem Prozentwert: \"{percent}\" bei \"drives\", \"{rampercent}\", \"{battery}\" - mit Text darunter, ohne Text statt des Werts.",
+            "Bedingungen (\"when\"): \"=\" / \"!=\" vergleichen Text (rechts mit * und ?), \">\", \">=\", \"<\", \"<=\" vergleichen Zahlen (\"{percent} > 90\").",
+            "\"colorWhen\": [ { \"when\": \"{percent} > 90\", \"color\": \"#FF5050\", \"barColor\": \"#FF5050\", \"labelColor\": \"#FF5050\" }, ... ] - die erste",
+            "zutreffende Regel färbt Wert, Balken bzw. Bezeichnung (nur was angegeben ist); bei \"drives\" je Laufwerk.",
             "Block: { \"block\": \"Name\", \"when\": \"{virtual} = nein\" } ... { \"endBlock\": true } - der Inhalt erscheint nur, wenn der Filter zutrifft.",
             "\"allProfiles\": \"Top\" / \"Bottom\" (nur hier im Standardprofil): die Zeile steht auch in Profilen mit eigenen Zeilen - davor bzw. danach.",
             "Platzhalter mit aktuellen Werten: BGInfo-Reloaded.exe --list-tags   Kürzen: {cpu,30}  {cpu,30...}  {serial,-8}"

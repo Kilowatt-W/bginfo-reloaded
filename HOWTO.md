@@ -468,6 +468,38 @@ Prozentwert:
   passende Zeile legt er eine Laufwerke-Zeile mit Balken an. Farben und Höhe stehen im Reiter
   „Aussehen“. Die Taste Entf löscht in der Zeilenliste die markierte Zeile.
 
+### Farbe je Bedingung (`colorWhen`)
+
+Seit 2.26.0 kann jede Zeile ihre Farbe nach einer Bedingung wechseln – etwa ein volles Laufwerk in
+Rot oder ein ausstehender Neustart in Orange:
+
+```jsonc
+{ "drives": true, "bar": "{percent}", "colorWhen": [
+    { "when": "{percent} > 90", "color": "#FF5050", "barColor": "#FF5050" },   // über 90 %: rot
+    { "when": "{percent} > 75", "color": "#FFB000", "barColor": "#FFB000" }    // über 75 %: orange
+] }
+{ "label": "Neustart", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = ja", "color": "#FFB000" } ] }
+{ "label": "Secure Boot", "value": "{secureboot}", "colorWhen": [ { "when": "{secureboot} = aus", "color": "#FF5050", "labelColor": "#FF5050" } ] }
+{ "label": "Letztes Update", "value": "{lastupdate}", "colorWhen": [ { "when": "{lastupdatedays} > 30", "color": "#FFE070" } ] }
+```
+
+- Die Regeln werden von oben nach unten geprüft, **die erste zutreffende** gilt – die strengere
+  Stufe deshalb zuerst. Trifft keine zu, bleiben die Panel-Farben.
+- Je Regel bis zu drei Farben, jeweils nur, was angegeben ist: `color` (Wert), `barColor` (belegter
+  Teil des Balkens), `labelColor` (Bezeichnung). Farben als `#RRGGBB` oder `#RRGGBBAA`;
+  `panel.opacity` wirkt auch auf sie.
+- `when` hat dieselbe Form wie beim Zeilenfilter, also auch die Zahlenvergleiche `>`, `>=`, `<`,
+  `<=` (siehe „Zeilen filtern“).
+- Bei `drives` wird je Laufwerk ausgewertet: `{percent}`, `{free}` usw. sind die Werte des
+  jeweiligen Laufwerks. Wird der Wert mit `split` geteilt, haben alle Teile die Farbe.
+- Für Altersgrenzen: `{lastupdatedays}` liefert die Tage seit dem zuletzt installierten Update als
+  Zahl.
+- Überschriften, Leerraum und Trennstriche färbt `colorWhen` nicht.
+- Im Editor (Reiter „Inhalt“): Feld „Farbe wenn“ unter „Nur wenn“, der Knopf „Bearbeiten …“ öffnet
+  eine Tabelle mit Bedingung und den drei Farben (Doppelklick auf ein Farbfeld öffnet den
+  Farbwähler, Entf leert es, ▲/▼ ändern die Reihenfolge). „Aktueller Wert“ zeigt, welche Regel auf
+  diesem Rechner greift.
+
 ### Pfad des Hintergrundbilds (`wallpaper.path`)
 
 Leer bedeutet: das Wallpaper des jeweiligen Benutzers. Sonst ein Pfad, der auf allen Rechnern gilt –
@@ -799,6 +831,7 @@ stehen.
 | `{session}`, `{rdpclient}` | Art der Sitzung (Konsole/RDP), Name des RDP-Clients |
 | `{language}`, `{installdate}` | Anzeigesprache und Installationsdatum von Windows |
 | `{lastupdate}`, `{pendingreboot}` | zuletzt installiertes Windows-Update mit KB-Nummer; steht ein Neustart aus (`ja`/`nein`) |
+| `{lastupdatedays}` | Tage seit dem zuletzt installierten Update, als Zahl (für `when`/`colorWhen`, z. B. `{lastupdatedays} > 30`) |
 | `{secureboot}`, `{antivirus}` | Secure Boot (`aktiv`/`aus`), registrierter Virenschutz (nur Client-Windows) |
 | `{virtual}`, `{chassis}` | virtuelle Maschine (`ja (VMware)`/`nein`), Bauform (Desktop, Notebook, Server …) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | Asset-Tag, UUID und BIOS-Datum |
@@ -900,6 +933,9 @@ tragen. Sind mehrere angegeben, müssen alle zutreffen.
 | `"when": "{systemtype} = Server"` | nur wenn der Vergleich zutrifft; rechts sind `*` und `?` erlaubt, Groß-/Kleinschreibung ist egal |
 | `"when": "{env:STANDORT} != Berlin"` | nur wenn der Wert nicht passt |
 | `"when": "{env:STANDORT}"` | ohne Vergleich: nur wenn der Text einen Wert liefert (nicht leer, nicht `n/a`) |
+| `"when": "{rampercent} > 85"` | Zahlenvergleich mit `>`, `>=`, `<`, `<=` (seit 2.26.0): je Seite zählt die erste Zahl im Text (`45 %` = 45, Komma oder Punkt); steht auf einer Seite keine Zahl (z. B. `n/a`), trifft die Bedingung nicht zu |
+
+Der Vergleichsoperator wird nur außerhalb von `{…}` gesucht; der erste gilt.
 
 **Blöcke** fassen mehrere Einträge unter einer Bedingung zusammen – z. B. Zeilen, die nur auf echter
 Hardware sinnvoll sind:

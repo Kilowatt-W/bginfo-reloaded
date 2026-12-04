@@ -145,6 +145,7 @@ public sealed class ValueResolver
         new("language", "Anzeigesprache von Windows", () => ReadWmi("Win32_OperatingSystem", "MUILanguages", null)),
         new("installdate", "Installationsdatum von Windows", () => ReadWmi("Win32_OperatingSystem", "InstallDate", null)),
         new("lastupdate", "Zuletzt installiertes Windows-Update", GetLastUpdate),
+        new("lastupdatedays", "Tage seit dem zuletzt installierten Update (Zahl, z. B. für colorWhen)", GetLastUpdateDays),
         new("pendingreboot", "Steht ein Neustart aus (Updates, Komponentenwartung)?", GetPendingReboot),
         new("secureboot", "Secure Boot", GetSecureBoot),
         new("antivirus", "Registrierter Virenschutz (nur Client-Windows)", GetAntivirus),
@@ -463,7 +464,14 @@ public sealed class ValueResolver
     }
 
     /// <summary>Juengster Eintrag aus Win32_QuickFixEngineering: "2026-09-12 (KB5031234)".</summary>
-    private static string GetLastUpdate()
+    private static string GetLastUpdate() =>
+        FindLastUpdate() is { } found ? $"{ValueFormat.FormatDate(found.Date)} ({found.Id})" : NotAvailable;
+
+    /// <summary>Tage seit dem zuletzt installierten Update - eine nackte Zahl, damit Bedingungen wie "{lastupdatedays} > 30" rechnen koennen.</summary>
+    private static string GetLastUpdateDays() =>
+        FindLastUpdate() is { } found ? Math.Max(0, (DateTime.Today - found.Date.Date).Days).ToString(System.Globalization.CultureInfo.InvariantCulture) : NotAvailable;
+
+    private static (DateTime Date, string Id)? FindLastUpdate()
     {
         (DateTime Date, string Id)? latest = null;
         foreach (var obj in QueryWmi("SELECT HotFixID, InstalledOn FROM Win32_QuickFixEngineering"))
@@ -475,7 +483,7 @@ public sealed class ValueResolver
                 latest = (date, obj["HotFixID"]?.ToString() ?? "");
             }
         }
-        return latest is { } found ? $"{ValueFormat.FormatDate(found.Date)} ({found.Id})" : NotAvailable;
+        return latest;
     }
 
     private static bool RegistryKeyExists(string path)
