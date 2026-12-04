@@ -16,6 +16,9 @@ vorschau.png
 *SFConflict*
 bginfonative/
 
+# Lokaler Code-Graph (graphify), wird nie eingecheckt
+graphify-out/
+
 # Editor/OS
 .vs/
 .vscode/

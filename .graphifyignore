@@ -1,0 +1,18 @@
+# Code-Graph (graphify): was nicht in den Graphen gehört. Syntax wie .gitignore.
+
+# Bilder: Demo-Hintergründe und lokale Testbilder, kein Code
+backgrounds/
+*.png
+*.jpg
+
+# Programm-Icons, kein Code
+icons/
+
+# Build-Ausgaben (erzeugt; auch in .gitignore)
+publish/
+publish_tmp/
+bin/
+obj/
+
+# Ausgabe von graphify selbst
+graphify-out/

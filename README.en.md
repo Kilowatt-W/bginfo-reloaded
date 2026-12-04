@@ -83,7 +83,7 @@ run it – no installation required. The editor is not part of the release and i
 | `HOWTO.md`, `HOWTO.en.md` | guide to operation and configuration (German, English) |
 | `NOTICE.md`, `NOTICE.en.md` | origin of the source code, models, libraries used (German, English) |
 | `README.md`, `README.en.md` | this file (German, English) |
-| `Übergabe.md`, `TODO.md`, `CLAUDE.md` | working documents: history, open items, notes for development with Claude Code (German only) |
+| `Übergabe.md`, `TODO.md`, `AGENTS.md` | working documents: history, open items, notes for development with AI agents such as Claude Code (`CLAUDE.md` points to `AGENTS.md`; German only) |
 | `LICENSE` | license of this project (MIT) |
 | `.github/workflows/release.yml` | builds on a tag `v*` and attaches `BGInfo-Reloaded.exe` to a GitHub release |
 

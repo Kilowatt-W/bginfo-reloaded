@@ -81,7 +81,7 @@ Quellcode gebaut.
 | `HOWTO.md`, `HOWTO.en.md` | Anleitung für Betrieb und Konfiguration (Deutsch, Englisch) |
 | `NOTICE.md`, `NOTICE.en.md` | Herkunft des Quellcodes, Vorbilder, verwendete Bibliotheken (Deutsch, Englisch) |
 | `README.md`, `README.en.md` | diese Datei (Deutsch, Englisch) |
-| `Übergabe.md`, `TODO.md`, `CLAUDE.md` | Arbeitsunterlagen: Entstehungsgeschichte, offene Punkte, Hinweise für die Entwicklung mit Claude Code (nur Deutsch) |
+| `Übergabe.md`, `TODO.md`, `AGENTS.md` | Arbeitsunterlagen: Entstehungsgeschichte, offene Punkte, Hinweise für die Entwicklung mit KI-Agenten wie Claude Code (`CLAUDE.md` verweist auf `AGENTS.md`; nur Deutsch) |
 | `LICENSE` | Lizenz dieses Projekts (MIT) |
 | `.github/workflows/release.yml` | baut bei einem Tag `v*` und hängt `BGInfo-Reloaded.exe` an ein GitHub-Release |
 
