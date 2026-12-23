@@ -52,6 +52,12 @@ Technical background, license notes and the comparison with PowerBGInfo are in
   automatically when resolution or scaling changes.
 - **QR code in the panel** – computer data or a helpdesk link to photograph with a phone.
 - **Logo and pictures** – a picture as a line in the panel or freely positioned on the background.
+- **Event log** – last blue screen, unexpected shutdowns and errors per log as placeholders, e.g.
+  with a warning color.
+- **Copy system information** – the lines of the panel as text into the clipboard (`--copy-info`,
+  start menu shortcut) or to the console (`--print-info`).
+- **Hiding the panel** – before sharing the screen via a shortcut (`--toggle`) or automatically during
+  presentations.
 - **Placeholder list** – `--list-tags` shows all available placeholders with their current value.
 - **Inventory report** – all values per machine as JSON or CSV, locally for an inventory agent or on a
   share (`report`, `--export-inventory`).
@@ -214,6 +220,10 @@ BGInfo-Reloaded.exe --config BGInfo-Reloaded.sample.json --preview preview.png
 | `--export-config <path> --config <path>` | rewrite an existing configuration in the current format (all options, default comments); source and target may be the same file, the old version is kept as `.bak` |
 | `--export-config … --with-placeholders` | additionally write all placeholders of this program version into the file as a comment (this is how the sample configuration attached to every release is produced) |
 | `--export-inventory [path]` | write the inventory report of this machine (default: `inventory.json` in the current folder; ending in `.csv` = CSV), independent of `report` – see "Inventory report" |
+| `--print-info` | print the lines of the panel as text (redirectable: `> info.txt`) – see “System information as text” |
+| `--copy-info` | the same into the clipboard, with a short message |
+| `--register-shortcut` / `--unregister-shortcut` | create or remove the shortcuts “Systeminfos kopieren” and “Systeminfos aus-einblenden” in the user's start menu |
+| `--hide [duration]` / `--show` / `--toggle` | hide the panel (until `--show`, the next logon or for `30m`/`2h`/`1d`), show it again, toggle – see “Hiding the panel” |
 | `--register-task` | set up autostart: at logon + every 30 minutes |
 | `--register-task --interval-minutes <n>` | custom interval; `0` = at logon only |
 | `--register-task --config <path\|url>` | autostart with a fixed configuration source |
@@ -312,6 +322,7 @@ value – so a file that only contains `items` is valid. A complete, commented t
     "margin": 40,                // distance to the edge in pixels
     "avoidTaskbar": true,        // measure the distance from the work area: the panel starts above or
                                  // next to the taskbar instead of behind it (false = from the monitor edge)
+    "hideInPresentation": false, // true = no panel during a presentation/full screen (see “Hiding the panel”)
     "padding": 22,               // inner padding of the panel
     "screenFraction": 0,         // panel width as a fraction of the screen width: 3 to 8 = 1/3 to 1/8,
                                  // the content is scaled to match; 0 = off
@@ -915,6 +926,8 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{language}`, `{installdate}` | display language and installation date of Windows |
 | `{lastupdate}`, `{pendingreboot}` | most recently installed Windows update with KB number; whether a restart is pending (`ja`/`nein`) |
 | `{lastupdatedays}` | days since the most recently installed update, as a number (for `when`/`colorWhen`, e.g. `{lastupdatedays} > 30`) |
+| `{lastbsod}` | time of the last blue screen according to the event log (event 1001, BugCheck); empty if there was none – see “Event log” |
+| `{unexpectedshutdowns}` | number of unexpected shutdowns in the last 7 days (Kernel-Power 41), as a number |
 | `{secureboot}`, `{antivirus}` | Secure Boot (`aktiv`/`aus`), registered antivirus (client Windows only) |
 | `{virtual}`, `{chassis}` | virtual machine (`ja (VMware)`/`nein`), form factor (desktop, notebook, server …) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | asset tag, UUID and BIOS date |
@@ -939,6 +952,24 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{filetime:path}` | `{filetime:%ProgramData%\\Company\\asset.txt}` – modification date of the file |
 | `{file:path}` | `{file:%ProgramData%\\Company\\asset.txt}` – first non-empty line of the file; a path with spaces may be put in quotes (`{file:"C:\\With spaces\\x.txt"}`), also for `filever` and `filetime` |
 | `{now:format}` | `{now:dd.MM.yyyy HH:mm}` |
+| `{unexpectedshutdowns:period}` | `{unexpectedshutdowns:30d}` – unexpected shutdowns within the period (`30m`, `24h`, `7d`) |
+| `{eventcount:log,level,period}` | `{eventcount:System,Error,24h}` – number of events; level `Critical`, `Error`, `Warning`, `Information`, `Verbose` (German names work too) or `*` for all |
+| `{lastevent:log,ID}` | `{lastevent:Application,1000}` – time and source of the last event with this ID, e.g. `2026-12-20 14:03 (Application Error: outlook.exe)`; empty if there is none |
+
+**Event log** (since 2.29.0): `{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}` and
+`{lastevent:…}` read the Windows event log – read-only, at most 15 seconds per query. Without read
+access (the `Security` log e.g. is for administrators only), for an unknown log or a wrong notation the
+value is `n/a`. Together with `colorWhen` unstable devices become visible:
+
+```json
+{ "label": "Crashes (7 days)", "value": "{unexpectedshutdowns}", "colorWhen": [ { "when": "{unexpectedshutdowns} > 0", "color": "#FF5050" } ] },
+{ "label": "Last blue screen", "value": "{lastbsod}", "hideIfEmpty": true }
+```
+
+`{lastevent}` takes any source with this ID – in the `Application` log e.g. “.NET Runtime” also
+writes events with ID 1000. Truncating works here with one more number:
+`{lastevent:Application,1000,30}`. `{lastbsod}` and `{unexpectedshutdowns}` are also part of the
+inventory report.
 
 **Truncating** – works with every placeholder, including custom fields:
 
@@ -1123,6 +1154,57 @@ Date and number values in `values` and `fields` always use the neutral format (`
 decimal separator), independent of `format`; sizes keep their unit (e.g. `"16 GB"`). The CSV version
 has two columns (`name;value`) with paths such as `values.ram`, `fields.Support`, `drives.C.freeGB`,
 `panel.3.label`.
+
+## System information as text (`--copy-info`, `--print-info`)
+
+Since 2.29.0 users can paste the panel's data straight into a ticket instead of copying it off the
+screen:
+
+```
+BGInfo-Reloaded.exe --copy-info              into the clipboard, then a short message
+BGInfo-Reloaded.exe --print-info > info.txt  print as text
+BGInfo-Reloaded.exe --register-shortcut      create the start menu shortcuts “Systeminfos kopieren”
+                                             and “Systeminfos aus-einblenden”
+BGInfo-Reloaded.exe --unregister-shortcut    and remove them again
+```
+
+- The text holds the same lines as the panel (profile, host group, filters and blocks apply the same
+  way): host name and time at the top, then headings on a line of their own with `Label: value` below.
+  Values split with `split` are joined into one line again; bars, QR codes and pictures are left out.
+- It copies even on computers where a host group switches the panel off – the user asked for it
+  explicitly.
+- The shortcuts go into the signed-in user's start menu: `Systeminfos kopieren` starts the exe with
+  `--copy-info`, `Systeminfos aus-einblenden` with `--toggle` (see “Hiding the panel”). With
+  `--config` when creating them, they take that configuration along. No admin rights needed.
+  `--register-task` does not create them – distribute them to all users e.g. with a logon script or GPO.
+- If copying fails (clipboard busy), an error message is shown.
+
+## Hiding the panel (`--hide`, `--show`, `--toggle`)
+
+Before sharing the screen or giving a presentation, the system information (IP, user, serial
+number …) can be hidden – since 2.29.0:
+
+```
+BGInfo-Reloaded.exe --hide         hide until --show or the next logon
+BGInfo-Reloaded.exe --hide 60m     hide for 60 minutes (also 2h, 1d)
+BGInfo-Reloaded.exe --show         show it again
+BGInfo-Reloaded.exe --toggle       toggle, then a short message (start menu shortcut)
+```
+
+- Hidden means: the background without the panel and without overlays, as on a computer without a
+  panel. The inventory report is still written in full; `--preview` always shows the panel.
+- The state applies per user and ends at the latest with logoff or restart. The refresh task respects
+  it; a `--watch` instance notices hiding, showing and the end of a duration within 15 seconds. Without
+  `--watch`, only the next run after the duration shows the panel again.
+- Pass the same configuration as the autostart with `--config` (the shortcut from
+  `--register-shortcut` does that by itself).
+- In the editor: tab “Autostart und Werkzeuge” → “Panel auf diesem Rechner ausblenden” / “wieder einblenden”.
+
+**Automatically during presentations:** with `"panel": { "hideInPresentation": true }` the panel is
+left out while Windows is in presentation mode or a full-screen application is running (e.g. a slide
+show, a full-screen video). This works with the autostart that “reacts to resolution changes”
+(`--watch`) within 15 seconds, otherwise only on the next run. Windows cannot tell whether the screen
+is being shared in Teams or the like – that is what `--toggle` is for.
 
 ## Autostart
 

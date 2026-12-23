@@ -46,6 +46,12 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
   Auflösung oder Skalierung automatisch neu gerendert.
 - **QR-Code im Panel** – Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
 - **Logo und Bilder** – ein Bild als Zeile im Panel oder frei positioniert auf dem Hintergrund.
+- **Ereignisprotokoll** – letzter Bluescreen, unerwartete Abschaltungen und Fehler je Protokoll als
+  Platzhalter, z. B. mit Warnfarbe.
+- **Systeminfos kopieren** – die Zeilen des Panels als Text in die Zwischenablage (`--copy-info`,
+  Startmenü-Verknüpfung) oder auf die Konsole (`--print-info`).
+- **Panel ausblenden** – vor einer Bildschirmfreigabe per Verknüpfung (`--toggle`) oder automatisch
+  bei Präsentationen.
 - **Platzhalter-Liste** – `--list-tags` zeigt alle verfügbaren Platzhalter mit ihrem aktuellen Wert.
 - **Inventar-Bericht** – alle Werte je Rechner als JSON oder CSV, lokal für einen Inventar-Agent oder
   auf einem Share (`report`, `--export-inventory`).
@@ -201,6 +207,10 @@ BGInfo-Reloaded.exe --register-task            4. künftig automatisch aktualisi
 | `--export-config <pfad> --config <pfad>` | vorhandene Konfiguration im aktuellen Format neu schreiben (alle Optionen, Standardkommentare); Quelle und Ziel dürfen dieselbe Datei sein, die alte Fassung bleibt als `.bak` |
 | `--export-config … --with-placeholders` | zusätzlich alle Platzhalter dieser Programmversion als Kommentar in die Datei schreiben (so entsteht die Beispielkonfiguration, die an jedem Release hängt) |
 | `--export-inventory [pfad]` | Inventar-Bericht dieses Rechners schreiben (Standard: `inventory.json` im aktuellen Ordner; `.csv` am Ende = CSV), unabhängig von `report` – siehe „Inventar-Bericht“ |
+| `--print-info` | die Zeilen des Panels als Text ausgeben (umleitbar: `> info.txt`) – siehe „Systeminfos als Text“ |
+| `--copy-info` | dasselbe in die Zwischenablage, mit kurzer Meldung |
+| `--register-shortcut` / `--unregister-shortcut` | Verknüpfungen „Systeminfos kopieren“ und „Systeminfos aus-einblenden“ im Startmenü des Benutzers anlegen bzw. entfernen |
+| `--hide [dauer]` / `--show` / `--toggle` | Panel ausblenden (bis `--show`, zur nächsten Anmeldung oder für `30m`/`2h`/`1d`), wieder einblenden, umschalten – siehe „Panel ausblenden“ |
 | `--register-task` | Autostart einrichten: bei Anmeldung + alle 30 Minuten |
 | `--register-task --interval-minutes <n>` | eigenes Intervall; `0` = nur bei Anmeldung |
 | `--register-task --config <pfad\|url>` | Autostart mit fester Konfigurationsquelle |
@@ -298,6 +308,7 @@ Vorlage liegt in [BGInfo-Reloaded.sample.json](BGInfo-Reloaded.sample.json).
     "margin": 40,                // Abstand zum Rand in Pixeln
     "avoidTaskbar": true,        // Abstand ab dem Arbeitsbereich messen: das Panel beginnt über bzw.
                                  // neben der Taskleiste statt dahinter (false = ab der Monitorkante)
+    "hideInPresentation": false, // true = ohne Panel bei Präsentation/Vollbild (siehe „Panel ausblenden“)
     "padding": 22,               // Innenabstand des Panels
     "screenFraction": 0,         // Panelbreite als Bruchteil der Bildschirmbreite: 3 bis 8 = 1/3 bis 1/8,
                                  // der Inhalt wird passend skaliert; 0 = aus
@@ -905,6 +916,8 @@ stehen.
 | `{language}`, `{installdate}` | Anzeigesprache und Installationsdatum von Windows |
 | `{lastupdate}`, `{pendingreboot}` | zuletzt installiertes Windows-Update mit KB-Nummer; steht ein Neustart aus (`ja`/`nein`) |
 | `{lastupdatedays}` | Tage seit dem zuletzt installierten Update, als Zahl (für `when`/`colorWhen`, z. B. `{lastupdatedays} > 30`) |
+| `{lastbsod}` | Zeitpunkt des letzten Bluescreens laut Ereignisprotokoll (Event 1001, BugCheck); leer, wenn keiner – siehe „Ereignisprotokoll“ |
+| `{unexpectedshutdowns}` | Anzahl unerwarteter Abschaltungen der letzten 7 Tage (Kernel-Power 41), als Zahl |
 | `{secureboot}`, `{antivirus}` | Secure Boot (`aktiv`/`aus`), registrierter Virenschutz (nur Client-Windows) |
 | `{virtual}`, `{chassis}` | virtuelle Maschine (`ja (VMware)`/`nein`), Bauform (Desktop, Notebook, Server …) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | Asset-Tag, UUID und BIOS-Datum |
@@ -929,6 +942,24 @@ stehen.
 | `{filetime:Pfad}` | `{filetime:%ProgramData%\\Firma\\asset.txt}` – Änderungsdatum der Datei |
 | `{file:Pfad}` | `{file:%ProgramData%\\Firma\\asset.txt}` – erste nicht-leere Zeile der Datei; ein Pfad mit Leerzeichen darf in Anführungszeichen stehen (`{file:"C:\\Mit Leerzeichen\\x.txt"}`), gilt auch für `filever` und `filetime` |
 | `{now:Format}` | `{now:dd.MM.yyyy HH:mm}` |
+| `{unexpectedshutdowns:Zeitraum}` | `{unexpectedshutdowns:30d}` – unerwartete Abschaltungen im Zeitraum (`30m`, `24h`, `7d`) |
+| `{eventcount:Protokoll,Stufe,Zeitraum}` | `{eventcount:System,Error,24h}` – Anzahl Ereignisse; Stufe `Critical`, `Error`, `Warning`, `Information`, `Verbose` (auch deutsch) oder `*` für alle |
+| `{lastevent:Protokoll,ID}` | `{lastevent:Application,1000}` – Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID, z. B. `2026-12-20 14:03 (Application Error: outlook.exe)`; leer, wenn keins |
+
+**Ereignisprotokoll** (seit 2.29.0): `{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}` und
+`{lastevent:…}` lesen das Windows-Ereignisprotokoll – nur lesend, je Abfrage höchstens 15 Sekunden.
+Ohne Leserecht (das Protokoll `Security` z. B. nur für Administratoren), bei einem unbekannten Protokoll
+oder falscher Schreibweise steht `n/a` da. Zusammen mit `colorWhen` werden instabile Geräte sichtbar:
+
+```json
+{ "label": "Abstürze (7 Tage)", "value": "{unexpectedshutdowns}", "colorWhen": [ { "when": "{unexpectedshutdowns} > 0", "color": "#FF5050" } ] },
+{ "label": "Letzter Bluescreen", "value": "{lastbsod}", "hideIfEmpty": true }
+```
+
+`{lastevent}` nimmt jede Quelle mit dieser ID – im Protokoll `Application` schreibt z. B. auch
+„.NET Runtime“ Ereignisse mit der ID 1000. Kürzen geht hier mit einer weiteren Zahl:
+`{lastevent:Application,1000,30}`. `{lastbsod}` und `{unexpectedshutdowns}` stehen auch im
+Inventar-Bericht.
 
 **Kürzen** – funktioniert mit jedem Platzhalter, auch mit eigenen Feldern:
 
@@ -1115,6 +1146,59 @@ Datums- und Zahlenwerte in `values` und `fields` stehen immer im neutralen Forma
 Punkt als Dezimalzeichen), unabhängig von `format`; Größen behalten ihre Einheit (z. B. `"16 GB"`).
 Die CSV-Fassung hat zwei Spalten (`name;value`) mit Pfaden wie `values.ram`, `fields.Support`,
 `drives.C.freeGB`, `panel.3.label`.
+
+## Systeminfos als Text (`--copy-info`, `--print-info`)
+
+Seit 2.29.0 können Benutzer die Daten des Panels direkt ins Ticket einfügen, statt sie vom
+Bildschirm abzuschreiben:
+
+```
+BGInfo-Reloaded.exe --copy-info              in die Zwischenablage, danach eine kurze Meldung
+BGInfo-Reloaded.exe --print-info > info.txt  als Text ausgeben
+BGInfo-Reloaded.exe --register-shortcut      Verknüpfungen „Systeminfos kopieren“ und
+                                             „Systeminfos aus-einblenden“ im Startmenü anlegen
+BGInfo-Reloaded.exe --unregister-shortcut    und wieder entfernen
+```
+
+- Der Text enthält dieselben Zeilen wie das Panel (Profil, Rechnergruppe, Filter und Blöcke gelten
+  genauso): oben Rechnername und Zeitpunkt, dann Überschriften als eigene Zeile und darunter
+  `Bezeichnung: Wert`. Mit `split` geteilte Werte stehen wieder in einer Zeile; Balken, QR-Codes und
+  Bilder entfallen.
+- Auch auf Rechnern, für die eine Rechnergruppe das Panel abschaltet, wird kopiert – der Benutzer hat
+  ausdrücklich danach gefragt.
+- Die Verknüpfungen liegen im Startmenü des angemeldeten Benutzers: `Systeminfos kopieren` startet
+  die exe mit `--copy-info`, `Systeminfos aus-einblenden` mit `--toggle` (siehe „Panel ausblenden“).
+  Mit `--config` beim Anlegen nehmen sie diese Konfiguration mit. Keine Adminrechte nötig.
+  `--register-task` legt sie nicht automatisch an – für alle Benutzer z. B. per Anmeldeskript oder GPO
+  verteilen.
+- Schlägt das Kopieren fehl (Zwischenablage belegt), erscheint eine Fehlermeldung.
+
+## Panel ausblenden (`--hide`, `--show`, `--toggle`)
+
+Vor einer Bildschirmfreigabe oder Präsentation lassen sich die Systeminfos (IP, Benutzer,
+Seriennummer …) ausblenden – seit 2.29.0:
+
+```
+BGInfo-Reloaded.exe --hide         ausblenden bis --show oder zur nächsten Anmeldung
+BGInfo-Reloaded.exe --hide 60m     ausblenden für 60 Minuten (auch 2h, 1d)
+BGInfo-Reloaded.exe --show         wieder einblenden
+BGInfo-Reloaded.exe --toggle       umschalten, danach eine kurze Meldung (Verknüpfung im Startmenü)
+```
+
+- Ausgeblendet heißt: der Hintergrund ohne Panel und ohne Overlays, wie auf einem Rechner ohne Panel.
+  Der Inventar-Bericht wird weiter vollständig geschrieben; `--preview` zeigt immer das Panel.
+- Der Zustand gilt je Benutzer und endet spätestens mit dem Abmelden bzw. Neustart. Der Refresh-Task
+  beachtet ihn; eine `--watch`-Instanz bemerkt Aus- und Einblenden sowie das Ende einer Dauer binnen
+  15 Sekunden. Ohne `--watch` blendet erst der nächste Lauf nach Ablauf der Dauer wieder ein.
+- Mit `--config` geben Sie dieselbe Konfiguration wie im Autostart an (die Verknüpfung aus
+  `--register-shortcut` tut das von selbst).
+- Im Editor: Reiter „Autostart und Werkzeuge“ → „Panel auf diesem Rechner ausblenden“ / „wieder einblenden“.
+
+**Automatisch bei Präsentationen:** mit `"panel": { "hideInPresentation": true }` wird ohne Panel
+gerendert, solange Windows im Präsentationsmodus ist oder eine Vollbild-Anwendung läuft (z. B. eine
+Bildschirmpräsentation, ein Video im Vollbild). Das wirkt mit dem Autostart „reagiert auf
+Auflösungswechsel“ (`--watch`) binnen 15 Sekunden, sonst erst beim nächsten Lauf. Ob gerade in Teams
+o. Ä. geteilt wird, erkennt Windows nicht – dafür ist `--toggle` gedacht.
 
 ## Autostart
 

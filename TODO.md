@@ -244,6 +244,13 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-23 Version 2.29.0: Systeminfos als Text – `--copy-info` (Zwischenablage, kurze Meldung), `--print-info`
+      (Konsole), `--register-shortcut`/`--unregister-shortcut` (Verknüpfung „Systeminfos kopieren“ im Startmenü des
+      Benutzers); Zeilen wie im Panel, auch auf Rechnern ohne Panel. Dazu Platzhalter aus dem Ereignisprotokoll:
+      `{lastbsod}`, `{unexpectedshutdowns[:Zeitraum]}` (Kernel-Power 41), `{eventcount:Protokoll,Stufe,Zeitraum}`,
+      `{lastevent:Protokoll,ID}` (System.Diagnostics.EventLog, Zeitlimit 15 s). Dazu Panel ausblenden: `--hide [Dauer]`,
+      `--show`, `--toggle` (zweite Verknüpfung „Systeminfos aus-einblenden“), Zustand bis zur nächsten Anmeldung,
+      `panel.hideInPresentation` (Präsentation/Vollbild, mit `--watch`), Knöpfe im Editor
 - [x] 2026-12-23 Version 2.28.0: Logo und Bilder – Zeilenart `image` (Höhe, `align`, immer voll deckend) und frei
       positionierte `overlays` auf dem Hintergrund (Lage, Rand, Höhe, Deckkraft, `monitors`); Editor: „+ Bild“ und
       Overlay-Tabelle im Reiter „Hintergrund“

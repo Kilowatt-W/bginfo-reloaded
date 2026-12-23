@@ -91,7 +91,10 @@ public sealed class ValueResolver
         ("{filetime:Pfad}", "Änderungsdatum einer Datei"),
         ("{name,20}  {name,20...}  {name,-8}", "Kürzen: Anfang, mit …, bzw. Ende behalten"),
         ("{now:Format}", "Datum/Uhrzeit mit eigenem Format"),
-        ("{uptime:Format}", "Laufzeit mit eigenem Format")
+        ("{uptime:Format}", "Laufzeit mit eigenem Format"),
+        ("{unexpectedshutdowns:30d}", "Unerwartete Abschaltungen (Kernel-Power 41) im Zeitraum: 30m, 24h, 7d"),
+        ("{eventcount:System,Error,24h}", "Anzahl Ereignisse je Protokoll, Stufe (Critical, Error, Warning, Information, *) und Zeitraum"),
+        ("{lastevent:Application,1000}", "Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID (leer, wenn keins)")
     };
 
     /// <summary>
@@ -146,7 +149,9 @@ public sealed class ValueResolver
         new("installdate", "Installationsdatum von Windows", () => ReadWmi("Win32_OperatingSystem", "InstallDate", null)),
         new("lastupdate", "Zuletzt installiertes Windows-Update", GetLastUpdate),
         new("lastupdatedays", "Tage seit dem zuletzt installierten Update (Zahl, z. B. für colorWhen)", GetLastUpdateDays),
-        new("pendingreboot", "Steht ein Neustart aus (Updates, Komponentenwartung)?", GetPendingReboot),
+        new("lastbsod", "Letzter Bluescreen laut Ereignisprotokoll (leer, wenn keiner)", EventLogTags.LastBugCheck),
+        new("unexpectedshutdowns", "Unerwartete Abschaltungen der letzten 7 Tage (Kernel-Power 41)", () => EventLogTags.UnexpectedShutdowns(null)),
+        new("pendingreboot","Steht ein Neustart aus (Updates, Komponentenwartung)?", GetPendingReboot),
         new("secureboot", "Secure Boot", GetSecureBoot),
         new("antivirus", "Registrierter Virenschutz (nur Client-Windows)", GetAntivirus),
         new("virtual", "Virtuelle Maschine?", GetVirtualization),
@@ -199,6 +204,13 @@ public sealed class ValueResolver
         try
         {
             var cut = CutPattern.Match(token);
+            // {lastevent:Application,1000} sieht aus wie Kuerzen ({name,20}) - die ID gehoert dort zum
+            // Platzhalter. Gekuerzt wird erst mit einer weiteren Zahl: {lastevent:Application,1000,30}.
+            if (cut.Success && token[..cut.Index].TrimStart().StartsWith("lastevent:", StringComparison.OrdinalIgnoreCase)
+                && !token[..cut.Index].Contains(','))
+            {
+                cut = Match.Empty;
+            }
             value = cut.Success && Resolve(token[..cut.Index].Trim()) is { } full
                 ? Cut(full, int.Parse(cut.Groups[1].Value), cut.Groups[2].Success)
                 : ResolveUncached(token);
@@ -269,6 +281,9 @@ public sealed class ValueResolver
                 case "filetime": return ReadFileTime(Unquote(argument));
                 case "now": return ValueFormat.FormatWith(DateTime.Now, argument);
                 case "uptime": return FormatUptime(TimeSpan.FromMilliseconds(Environment.TickCount64), argument);
+                case "unexpectedshutdowns": return EventLogTags.UnexpectedShutdowns(argument);
+                case "eventcount": return EventLogTags.EventCount(argument);
+                case "lastevent": return EventLogTags.LastEvent(argument);
                 default: return null;
             }
         }

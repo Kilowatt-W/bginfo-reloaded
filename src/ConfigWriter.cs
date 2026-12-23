@@ -43,6 +43,7 @@ internal static class ConfigWriter
         ["panel.shadowSize"] = "Schlagschatten: so weit schaut er rechts unten hervor, 0 = ohne",
         ["panel.shadowColor"] = "Schattenfarbe (#RRGGBBAA), läuft am Rand weich aus",
         ["panel.avoidTaskbar"] = "Abstand ab dem Arbeitsbereich: Panel beginnt über/neben der Taskleiste",
+        ["panel.hideInPresentation"] = "true = ohne Panel bei Präsentation/Vollbild (wirkt mit --watch)",
         ["panel.scaleWithDpi"] = "Maße und Schrift mit der Windows-Skalierung vergrößern (nicht bei fit = None)",
         ["font.family"] = "Schriftart; fehlt sie, greift eine Ersatzschrift",
         ["font.size"] = "Schriftgröße der Zeilen in Pixeln",

@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.28.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.29.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -137,6 +137,9 @@ is a trademark of Microsoft.
   above 90 % in red, a pending restart in orange.
 - QR code in the panel (`qr`): computer data or a helpdesk link to photograph with a phone.
 - Logo and pictures: as a line in the panel (`image`) or freely positioned on the background (`overlays`), PNG with transparency.
+- Event log: last blue screen, unexpected shutdowns, number of errors per log, last event of an ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`).
+- Hide the panel before sharing the screen: `--hide [duration]`, `--show`, `--toggle` (start menu shortcut), automatically during a presentation/full screen (`panel.hideInPresentation`).
+- System information as text: `--copy-info` (clipboard, with a start menu shortcut via `--register-shortcut`) and `--print-info` – for pasting into a ticket.
 - Panel looks: rounded corners, drop shadow, placement above or next to the taskbar.
 - Version and description of the configuration file (`version`, `description`, `{configversion}`);
   saved files get explanatory default comments.
@@ -250,9 +253,10 @@ vulnerabilities, no packages marked as deprecated.
 |---|---|---|---|
 | System.Drawing.Common | 10.0.16 | MIT (Microsoft) | rendering through GDI+ (part of Windows Forms in the editor) |
 | System.Management | 10.0.16 | MIT (Microsoft) | WMI queries |
+| System.Diagnostics.EventLog | 10.0.16 | MIT (Microsoft) | placeholders from the event log (part of Windows Forms in the editor) |
 | QRCoder | 1.10.0 | MIT (Raffael Herrmann, Shane Krueger) | QR codes in the panel |
 
-The two Microsoft packages follow the runtime (.NET 10); the 11.0 packages belong to .NET 11. .NET 11 is not LTS and has
+The Microsoft packages follow the runtime (.NET 10); the 11.0 packages belong to .NET 11. .NET 11 is not LTS and has
 the same end of support as .NET 10 (2028-11-14) – so the next switch is .NET 12 LTS. Registry access
 is part of the .NET runtime; the former package `Microsoft.Win32.Registry` was removed in 2.23.0.
 

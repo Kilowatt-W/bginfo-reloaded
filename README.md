@@ -13,7 +13,7 @@ einer einzigen, fensterlosen `BGInfo-Reloaded.exe` (self-contained, auf dem Ziel
 vorinstalliert sein, kein PowerShell zur Laufzeit). Inhalt und Aussehen des Panels kommen aus einer
 zentral verteilbaren `BGInfo-Reloaded.json`, die sich mit dem mitgelieferten Editor bearbeiten lässt.
 
-Stand: Version 2.28.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
+Stand: Version 2.29.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
 
 - **Bedienung, alle Aufrufe, Konfiguration und Fehlersuche:** [HOWTO.md](HOWTO.md)
   ([English](HOWTO.en.md))
@@ -134,6 +134,9 @@ Windows ist eine Marke von Microsoft.
   z. B. Laufwerk über 90 % rot, ausstehender Neustart orange.
 - QR-Code im Panel (`qr`): Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
 - Logo und Bilder: als Zeile im Panel (`image`) oder frei positioniert auf dem Hintergrund (`overlays`), PNG mit Transparenz.
+- Ereignisprotokoll: letzter Bluescreen, unerwartete Abschaltungen, Anzahl Fehler je Protokoll, letztes Ereignis einer ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`).
+- Panel ausblenden vor einer Bildschirmfreigabe: `--hide [Dauer]`, `--show`, `--toggle` (Startmenü-Verknüpfung), automatisch bei Präsentation/Vollbild (`panel.hideInPresentation`).
+- Systeminfos als Text: `--copy-info` (Zwischenablage, mit Startmenü-Verknüpfung über `--register-shortcut`) und `--print-info` – zum Einfügen ins Ticket.
 - Panel-Optik: abgerundete Ecken, Schlagschatten, Platzierung über bzw. neben der Taskleiste.
 - Version und Beschreibung der Konfigurationsdatei (`version`, `description`, `{configversion}`);
   gespeicherte Dateien bekommen erläuternde Standardkommentare.
@@ -245,9 +248,10 @@ keine bekannten Schwachstellen, keine als veraltet markierten Pakete.
 |---|---|---|---|
 | System.Drawing.Common | 10.0.16 | MIT (Microsoft) | Rendering über GDI+ (im Editor Teil von Windows Forms) |
 | System.Management | 10.0.16 | MIT (Microsoft) | WMI-Abfragen |
+| System.Diagnostics.EventLog | 10.0.16 | MIT (Microsoft) | Platzhalter aus dem Ereignisprotokoll (im Editor Teil von Windows Forms) |
 | QRCoder | 1.10.0 | MIT (Raffael Herrmann, Shane Krueger) | QR-Codes im Panel |
 
-Die beiden Microsoft-Pakete folgen der Laufzeit (.NET 10); die 11.0er-Pakete gehören zu .NET 11. .NET 11 ist kein LTS und hat
+Die Microsoft-Pakete folgen der Laufzeit (.NET 10); die 11.0er-Pakete gehören zu .NET 11. .NET 11 ist kein LTS und hat
 dasselbe Support-Ende wie .NET 10 (2028-11-14) – der nächste Wechsel ist deshalb .NET 12 LTS. Der
 Registry-Zugriff ist Teil der .NET-Laufzeit, das frühere Paket `Microsoft.Win32.Registry` ist
 seit 2.23.0 entfernt.

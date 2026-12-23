@@ -117,6 +117,13 @@ static class EntryPoint
             Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
         }
 
+        // Systeminfos als Text: vor der Kopfzeile, damit --print-info nur den Text ausgibt (umleitbar).
+        if (args.Contains("--print-info") || args.Contains("--copy-info"))
+        {
+            WallpaperInterop.EnableDpiAwareness();
+            return PrintOrCopyInfo(GetStringOption(args, "--config"), copy: args.Contains("--copy-info"));
+        }
+
         Console.WriteLine($"BGInfo-Reloaded {GitHubUpdater.CurrentVersion} - eigenstaendiger, quelloffener BGInfo-Ersatz");
 
         if (args.Contains("--version") || args.Contains("-v"))
@@ -187,6 +194,24 @@ static class EntryPoint
                 return 0;
             }
 
+            if (args.Contains("--register-shortcut"))
+            {
+                foreach (var path in InfoText.RegisterShortcut(configSource))
+                {
+                    Console.WriteLine($"Verknüpfung angelegt: {path}");
+                }
+                return 0;
+            }
+
+            if (args.Contains("--unregister-shortcut"))
+            {
+                var removed = InfoText.UnregisterShortcut();
+                Console.WriteLine(removed.Count == 0
+                    ? $"Keine Verknüpfungen vorhanden in: {Path.GetDirectoryName(InfoText.ShortcutPath)}"
+                    : string.Join(Environment.NewLine, removed.Select(path => $"Verknüpfung entfernt: {path}")));
+                return 0;
+            }
+
             if (args.Contains("--task-status"))
             {
                 var status = AppTaskScheduler.QueryStatus();
@@ -229,6 +254,11 @@ static class EntryPoint
                 var branch = GetStringOption(args, "--branch") ?? "main";
                 GitSourceUpdater.Run(url, branch);
                 return 0;
+            }
+
+            if (args.Contains("--hide") || args.Contains("--show") || args.Contains("--toggle"))
+            {
+                return HideOrShow(args, configSource);
             }
 
             var previewPath = GetStringOption(args, "--preview");
@@ -277,6 +307,8 @@ static class EntryPoint
         var rendered = WallpaperInterop.GetDisplayState();
         Console.WriteLine($"Ueberwache Aufloesung und Skalierung (aktuell {rendered}).");
         RenderForWatch(configSource, previewPath, preview);
+        // Aus- und Einblenden (--hide/--show, Ablauf einer Dauer, Praesentation) ebenfalls beobachten.
+        var hidden = preview ? null : PanelVisibility.HiddenReason(_hideInPresentation);
 
         while (true)
         {
@@ -288,13 +320,80 @@ static class EntryPoint
             }
 
             var current = WallpaperInterop.GetDisplayState();
+            var currentHidden = preview ? null : PanelVisibility.HiddenReason(_hideInPresentation);
             if (current != rendered)
             {
                 Console.WriteLine($"Anzeige geaendert: {rendered} -> {current}. Rendere neu.");
-                rendered = current;
-                RenderForWatch(configSource, previewPath, preview);
             }
+            else if ((currentHidden == null) != (hidden == null))
+            {
+                Console.WriteLine(currentHidden == null ? "Panel wird wieder eingeblendet. Rendere neu." : $"Panel {currentHidden}. Rendere neu.");
+            }
+            else
+            {
+                continue;
+            }
+            rendered = current;
+            RenderForWatch(configSource, previewPath, preview);
+            hidden = preview ? null : PanelVisibility.HiddenReason(_hideInPresentation);
         }
+    }
+
+    /// <summary>panel.hideInPresentation des letzten Laufs - fuer die Beobachtung in --watch.</summary>
+    private static bool _hideInPresentation;
+
+    /// <summary>
+    /// --hide [Dauer], --show, --toggle: Zustand setzen und sofort neu rendern. Eine laufende
+    /// --watch-Instanz bemerkt die Aenderung ebenfalls. --toggle (die Verknuepfung im Startmenue) meldet
+    /// danach kurz, was jetzt gilt.
+    /// </summary>
+    private static int HideOrShow(string[] args, string? configSource)
+    {
+        var toggle = args.Contains("--toggle");
+        bool hide;
+        if (toggle)
+        {
+            hide = !PanelVisibility.ManualHidden(out _);
+        }
+        else
+        {
+            hide = args.Contains("--hide");
+        }
+
+        try
+        {
+            if (hide)
+            {
+                var durationText = GetStringOption(args, "--hide") ?? GetStringOption(args, "--toggle");
+                var duration = durationText == null ? (TimeSpan?)null : EventLogTags.ParsePeriod(durationText);
+                PanelVisibility.Hide(duration);
+                Console.WriteLine(duration == null
+                    ? "Panel ausgeblendet - bis --show oder zur nächsten Anmeldung."
+                    : $"Panel ausgeblendet bis {ValueFormat.FormatDateTime(DateTime.Now.Add(duration.Value))}.");
+            }
+            else
+            {
+                Console.WriteLine(PanelVisibility.Show() ? "Panel wird wieder eingeblendet." : "Panel war nicht ausgeblendet.");
+            }
+            RunOnce(configSource, null, false);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Fehler: {ex.Message}");
+            if (toggle)
+            {
+                InfoText.ShowNotice($"Aus- bzw. Einblenden fehlgeschlagen:\r\n{ex.Message}", error: true);
+            }
+            return 1;
+        }
+
+        if (toggle)
+        {
+            InfoText.ShowNotice(hide
+                ? "Die Systeminfos sind jetzt ausgeblendet –\r\nbis zum nächsten Klick auf die Verknüpfung oder zur nächsten Anmeldung."
+                : "Die Systeminfos sind wieder eingeblendet.", error: false);
+        }
+        return 0;
     }
 
     /// <summary>Ein fehlgeschlagener Lauf (z.B. Share gerade nicht erreichbar) darf die Ueberwachung nicht beenden.</summary>
@@ -393,6 +492,16 @@ static class EntryPoint
             }
         }
 
+        // Ausgeblendet (--hide, Praesentation): wie ohne Panel zeichnen - das Inventar behaelt die Zeilen.
+        // Eine Vorschau zeigt immer das Panel.
+        _hideInPresentation = config.Panel.HideInPresentation;
+        var showPanel = panelAllowed;
+        if (panelAllowed && !preview && PanelVisibility.HiddenReason(config.Panel.HideInPresentation) is { } hiddenReason)
+        {
+            Console.WriteLine($"Info-Panel {hiddenReason}.");
+            showPanel = false;
+        }
+
         List<InfoLine> lines;
         if (panelAllowed)
         {
@@ -438,7 +547,7 @@ static class EntryPoint
         foreach (var monitor in monitors)
         {
             var (image, choice) = config.ResolveWallpaperFor(baseImage, monitor.Width, monitor.Height);
-            var withPanel = !perMonitor || config.Monitors.Panel == PanelMonitors.All || monitor.IsPrimary;
+            var withPanel = showPanel && (!perMonitor || config.Monitors.Panel == PanelMonitors.All || monitor.IsPrimary);
 
             string outputPath;
             if (preview)
@@ -489,7 +598,7 @@ static class EntryPoint
                     : $"Hinweis: {Path.GetFileName(image)} ist {imageSize.Width}x{imageSize.Height}, der Monitor {monitor.Width}x{monitor.Height}. Bei wallpaper.fit = {config.Wallpaper.Fit} ist nicht das ganze Bild zu sehen - mit Fit oder Stretch bleibt alles sichtbar.");
             }
             // Overlays gehoeren zur Info-Anzeige: auf einem Rechner ohne Panel (Rechnergruppe) fehlen auch sie.
-            WallpaperRenderer.Render(withPanel ? lines : noLines, outputPath, image, config, monitor, drawOverlays: panelAllowed);
+            WallpaperRenderer.Render(withPanel ? lines : noLines, outputPath, image, config, monitor, drawOverlays: showPanel);
             rendered.Add((monitor, outputPath));
         }
 
@@ -597,6 +706,63 @@ static class EntryPoint
     /// (Profile, Felder, include) und denselben Panel-Zeilen wie ein normaler Lauf, aber ohne das
     /// Wallpaper anzufassen und unabhaengig von "report" in der Konfiguration.
     /// </summary>
+    /// <summary>
+    /// --print-info: die Zeilen des Panels als Text auf die Konsole; --copy-info: in die Zwischenablage,
+    /// danach ein kurzer Hinweis (die exe hat kein Fenster, gestartet wird sie meist ueber die
+    /// Verknuepfung). Dieselbe Auswahl wie im Panel (Profil, Gruppe, Filter) - auch auf Rechnern, fuer die
+    /// eine Rechnergruppe das Panel abschaltet: der Benutzer hat ausdruecklich danach gefragt.
+    /// </summary>
+    private static int PrintOrCopyInfo(string? configSource, bool copy)
+    {
+        // Meldungen beim Laden (Cache, Warnungen) duerfen nicht in den Text geraten.
+        var messages = new StringWriter();
+        var output = Console.Out;
+        string text;
+        try
+        {
+            Console.SetOut(messages);
+            var (config, _) = AppConfig.Load(configSource);
+            var lines = SystemInfoCollector.Collect(config);
+            var resolver = new ValueResolver(config);
+            text = InfoText.Format(lines, resolver.Expand("{hostname}"), resolver.Expand("{now}"));
+        }
+        catch (Exception ex)
+        {
+            Console.SetOut(output);
+            Console.Error.Write(messages.ToString());
+            Console.Error.WriteLine($"Fehler: {ex.Message}");
+            if (copy)
+            {
+                InfoText.ShowNotice($"Die Systeminfos konnten nicht ermittelt werden:\r\n{ex.Message}", error: true);
+            }
+            return 1;
+        }
+        finally
+        {
+            Console.SetOut(output);
+        }
+        Console.Error.Write(messages.ToString());
+
+        if (!copy)
+        {
+            Console.Write(text);
+            return 0;
+        }
+        try
+        {
+            InfoText.CopyToClipboard(text);
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Fehler: {ex.Message}");
+            InfoText.ShowNotice($"Kopieren in die Zwischenablage fehlgeschlagen:\r\n{ex.Message}", error: true);
+            return 1;
+        }
+        Console.WriteLine("Systeminfos in die Zwischenablage kopiert.");
+        InfoText.ShowNotice("Die Systeminfos dieses Rechners sind in der Zwischenablage –\r\nmit Strg+V z. B. ins Ticket oder in eine Mail einfügen.", error: false);
+        return 0;
+    }
+
     private static void ExportInventory(string? path, string? configSource)
     {
         var (config, loadedFrom) = AppConfig.Load(configSource);
@@ -653,6 +819,16 @@ static class EntryPoint
               BGInfo-Reloaded.exe --export-inventory [pfad] Inventar-Bericht schreiben (Standard: inventory.json);
                                                           .csv am Ende des Pfads = CSV. Laufend: "report" in der Konfiguration
               BGInfo-Reloaded.exe --preview <bild.png>      Nur in Datei rendern, Wallpaper nicht aendern
+              BGInfo-Reloaded.exe --print-info              Die Zeilen des Panels als Text ausgeben (umleitbar: > info.txt)
+              BGInfo-Reloaded.exe --copy-info               Dasselbe in die Zwischenablage, mit kurzer Meldung
+              BGInfo-Reloaded.exe --register-shortcut       Verknuepfungen "Systeminfos kopieren" (--copy-info) und
+                                                          "Systeminfos aus-einblenden" (--toggle) im Startmenue des
+                                                          Benutzers anlegen (mit --config kombinierbar)
+              BGInfo-Reloaded.exe --unregister-shortcut     Diese Verknuepfungen wieder entfernen
+              BGInfo-Reloaded.exe --hide [60m]              Panel ausblenden - bis --show, zur naechsten Anmeldung
+                                                          oder fuer die angegebene Dauer (30m, 2h, 1d)
+              BGInfo-Reloaded.exe --show                    Panel wieder einblenden
+              BGInfo-Reloaded.exe --toggle                  Umschalten, danach eine kurze Meldung
 
               BGInfo-Reloaded.exe --update --repo org/repo   Prueft GitHub-Releases von org/repo und installiert
                                                            ein neueres Release (Asset "BGInfo-Reloaded.exe" noetig).

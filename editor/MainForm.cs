@@ -770,6 +770,7 @@ public sealed partial class MainForm : Form
 
         Heading(table, "Taskleiste");
         Row(table, "", Check("Abstand ab der Taskleiste messen – das Panel beginnt über bzw. neben ihr statt dahinter", () => _config.Panel.AvoidTaskbar, v => _config.Panel.AvoidTaskbar = v));
+        Row(table, "", Check("Bei Präsentation oder Vollbild-Anwendung ausblenden (sofort nur mit Autostart „… reagieren (--watch)“)", () => _config.Panel.HideInPresentation, v => _config.Panel.HideInPresentation = v));
         Row(table, "", Hint("Der Abstand selbst ist „Abstand zum Bildschirmrand“ oben. Ohne Haken zählt er ab der Monitorkante."));
 
         Heading(table, "Hintergrund des Panels");
@@ -1852,6 +1853,10 @@ public sealed partial class MainForm : Form
                 RunTool($"--preview \"{dialog.FileName}\" --config \"{_path}\"", $"Vorschau gespeichert: {dialog.FileName}");
             }
         }));
+        Row(table, "", Action("Panel auf diesem Rechner ausblenden (bis „Einblenden“ oder zur nächsten Anmeldung)", () =>
+            RunTool("--hide" + (_path != null ? $" --config \"{_path}\"" : ""), "Panel ausgeblendet.")));
+        Row(table, "", Action("Panel wieder einblenden", () =>
+            RunTool("--show" + (_path != null ? $" --config \"{_path}\"" : ""), "Panel eingeblendet.")));
         Row(table, "", Action("Logdatei öffnen", () => OpenWithShell(RunLog.LogFile)));
         Row(table, "", Action("Ordner mit Log, Cache und erzeugten Bildern öffnen", () => OpenWithShell(WallpaperState.StateDirectory)));
         Row(table, "", Hint("„Jetzt anwenden“ in der Symbolleiste setzt das Wallpaper sofort. Das Update selbst (--update, --update-source) und\r\n--list-tags gibt es nur auf der Kommandozeile; die Platzhalter zeigt der Reiter Inhalt."));

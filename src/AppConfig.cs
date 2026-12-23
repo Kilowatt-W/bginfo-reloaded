@@ -101,6 +101,12 @@ public sealed class PanelConfig
     public bool AvoidTaskbar { get; set; } = true;
 
     /// <summary>
+    /// Im Praesentationsmodus von Windows bzw. bei Vollbild-Anwendungen ohne Panel rendern. Wirkt mit
+    /// --watch innerhalb von 15 Sekunden, sonst beim naechsten Lauf.
+    /// </summary>
+    public bool HideInPresentation { get; set; }
+
+    /// <summary>
     /// Alle Pixelmasse und Schriftgroessen mit der Windows-Skalierung des primaeren Monitors
     /// multiplizieren (150 % -> Faktor 1,5). Wirkt nur zusammen mit wallpaper.fit = Fill.
     /// </summary>

@@ -326,6 +326,25 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   Lage innerhalb von `area` (also mit `avoidTaskbar`). `Render(…, drawOverlays: panelAllowed)` – auf Rechnern
   ohne Panel (Rechnergruppe) keine Overlays. Pfade über `AppConfig.ResolvePath` (wie `wallpaper.path`).
   `InfoLine.Size` ist bei QR die Kantenlänge, bei Bildern die Höhe.
+- **Ereignisprotokoll (`EventLogTags.cs`, seit 2.29.0)**: `{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`,
+  `{lastevent:…}` über `EventLogReader` (Paket `System.Diagnostics.EventLog`, nur in `src` – im Editor kommt es mit
+  Windows Forms). Gefiltert wird per XPath im Dienst (`timediff`), jede Abfrage mit Zeitlimit 15 s (`WithTimeout`,
+  nimmt `ValueFormat.Current` in den Hintergrund-Thread mit). Kein Treffer = leer bzw. 0, Fehler/kein Leserecht = `n/a`.
+  `{lastevent:Log,ID}` kollidiert mit dem Kürzen (`{name,20}`) – `Resolve` nimmt `lastevent:` ohne weiteres Komma
+  davon aus. Die beiden eingebauten landen auch im Inventar-Bericht.
+- **Panel ausblenden (`PanelVisibility.cs`, `--hide`/`--show`/`--toggle`, `panel.hideInPresentation`, seit 2.29.0)**:
+  der Zustand liegt in einem **flüchtigen** Registry-Schlüssel (`HKCU\Software\BGInfo-Reloaded\Hidden`,
+  `RegistryOptions.Volatile`) – Windows verwirft ihn beim Abmelden/Neustart („bis zur nächsten Anmeldung“), und er
+  gilt für normale und erhöhte Prozesse gleich (eine Kennung der Anmeldesitzung täte das wegen UAC nicht). Nicht in
+  eine Datei verlegen. `RunOnceLocked` rendert dann wie ohne Panel (`showPanel`, auch ohne Overlays), das Inventar
+  behält die Zeilen, `--preview` ignoriert den Zustand. `--watch` vergleicht zusätzlich `HiddenReason` (Ablauf einer
+  Dauer, Präsentation via `SHQueryUserNotificationState` 2/3/4) und rendert bei Änderung neu.
+- **Systeminfos als Text (`InfoText.cs`, `--print-info`/`--copy-info`, seit 2.29.0)**: wird in `MainCore` vor der
+  Kopfzeile behandelt und ohne Logdatei – `--print-info` gibt nur den Text aus (umleitbar); Meldungen beim Laden
+  gehen nach stderr. Dieselben Zeilen wie im Panel (`SystemInfoCollector.Collect`), auch wenn eine Rechnergruppe
+  das Panel abschaltet. Die Zwischenablage braucht ein Besitzerfenster (unsichtbares Nachrichtenfenster), sonst
+  scheitert `SetClipboardData`. Die Verknüpfung (`--register-shortcut`) legt `WScript.Shell` im Startmenü des
+  Benutzers an; `--register-task` legt sie bewusst nicht mit an.
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte
