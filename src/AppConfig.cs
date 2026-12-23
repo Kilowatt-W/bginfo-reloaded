@@ -49,6 +49,73 @@ public sealed class OverlayConfig
     public PanelMonitors? Monitors { get; set; }
 }
 
+/// <summary>
+/// Ein beschrifteter Bereich im Hintergrundbild ("zones") - eine halbtransparente Flaeche mit Titel,
+/// auf die Benutzer ihre Desktop-Symbole legen. Rein optisch; liegt unter Overlays und Panel.
+/// </summary>
+public sealed class ZoneConfig
+{
+    public string? Title { get; set; }
+
+    /// <summary>Ecke bzw. Kante, von der aus X/Y gemessen werden (wie panel.position).</summary>
+    public PanelPosition Position { get; set; } = PanelPosition.TopLeft;
+
+    /// <summary>Versatz von der Ecke in Pixeln bei 100 % (bei Center/TopCenter usw. von der Mitte).</summary>
+    public int X { get; set; } = 40;
+    public int Y { get; set; } = 40;
+
+    /// <summary>Groesse in Pixeln bei 100 %, waechst mit der Windows-Skalierung.</summary>
+    public int Width { get; set; } = 400;
+    public int Height { get; set; } = 300;
+
+    public string Background { get; set; } = "#FFFFFF20";
+    public int CornerRadius { get; set; } = 12;
+
+    /// <summary>Rahmenfarbe; leer = kein Rahmen.</summary>
+    public string? BorderColor { get; set; }
+
+    public string TitleColor { get; set; } = "#FFFFFF";
+
+    /// <summary>Schriftgroesse des Titels in Pixeln bei 100 %; null = font.headerSize.</summary>
+    public float? TitleSize { get; set; }
+
+    /// <summary>Auf welchen Monitoren; null = wie monitors.panel.</summary>
+    public PanelMonitors? Monitors { get; set; }
+}
+
+/// <summary>Eine Regel in monitors.layouts: passt "when", gilt das genannte Profil.</summary>
+public sealed class LayoutRule
+{
+    /// <summary>Bedingung wie bei "when" einer Zeile, z. B. "{externalmonitors} > 0".</summary>
+    public string? When { get; set; }
+
+    /// <summary>Profil dieser Datei; "Standardprofil" = ohne Profil.</summary>
+    public string? Profile { get; set; }
+}
+
+/// <summary>Panel auf dem Sperrbildschirm (--lockscreen, Task als SYSTEM).</summary>
+public sealed class LockScreenConfig
+{
+    /// <summary>Profil fuer den Sperrbildschirm; null = Standardprofil (bzw. das der Rechnergruppe).</summary>
+    public string? Profile { get; set; }
+
+    /// <summary>Aufloesung des Bilds, z. B. "1920x1080" - der SYSTEM-Task kennt keinen Bildschirm.</summary>
+    public string Resolution { get; set; } = "1920x1080";
+
+    /// <summary>Skalierung in Prozent fuer Schrift und Abstaende (100 = 96 DPI).</summary>
+    public int Scaling { get; set; } = 100;
+}
+
+/// <summary>Einstellungen fuer {http:...}-Platzhalter.</summary>
+public sealed class HttpConfig
+{
+    /// <summary>Hosts, an die die Windows-Anmeldung (Kerberos/NTLM) geht; "*.firma.local" erlaubt. Sonst nie.</summary>
+    public List<string>? WindowsAuth { get; set; }
+
+    /// <summary>Zeitlimit je Abruf in Sekunden.</summary>
+    public int TimeoutSeconds { get; set; } = 10;
+}
+
 public sealed class PanelConfig
 {
     public PanelPosition Position { get; set; } = PanelPosition.TopRight;
@@ -169,7 +236,16 @@ public enum PanelMonitors
     All,
 
     /// <summary>Info-Panel nur einmal, auf dem primaeren Monitor; die uebrigen bekommen nur den Hintergrund.</summary>
-    Primary
+    Primary,
+
+    /// <summary>Nur auf dem groessten Monitor (Pixelflaeche; bei Gleichstand der primaere).</summary>
+    Largest,
+
+    /// <summary>
+    /// Nicht auf dem eingebauten Bildschirm: der primaere, wenn er extern ist, sonst der groesste externe,
+    /// ohne externen der primaere.
+    /// </summary>
+    External
 }
 
 public enum ExcludedAction
@@ -537,6 +613,12 @@ public sealed class MonitorsConfig
 
     /// <summary>Wirkt nur bei Mode = PerMonitor.</summary>
     public PanelMonitors Panel { get; set; } = PanelMonitors.All;
+
+    /// <summary>
+    /// Profil je Bildschirmanordnung: die erste Regel, deren "when" passt, bestimmt das Profil. Gilt eine
+    /// Stufe tief (die Regeln des gewaehlten Profils werden nicht mehr ausgewertet).
+    /// </summary>
+    public List<LayoutRule>? Layouts { get; set; }
 }
 
 public sealed class FontConfig
@@ -1191,6 +1273,15 @@ public sealed class AppConfig
     /// <summary>Frei positionierte Bilder auf dem Hintergrund (unter dem Panel). Null/leer = keine.</summary>
     public List<OverlayConfig>? Overlays { get; set; }
 
+    /// <summary>Beschriftete Bereiche im Hintergrundbild (unter Overlays und Panel). Null/leer = keine.</summary>
+    public List<ZoneConfig>? Zones { get; set; }
+
+    /// <summary>Panel auf dem Sperrbildschirm. Null = Standardwerte.</summary>
+    public LockScreenConfig? LockScreen { get; set; }
+
+    /// <summary>Einstellungen fuer {http:...}. Null = Standardwerte.</summary>
+    public HttpConfig? Http { get; set; }
+
     /// <summary>
     /// Zentrale Datei (Pfad, UNC oder http(s)-URL; relativ zu <see cref="BaseDirectory"/>) mit
     /// gemeinsam genutzten "fields" und "items". Ihre Felder gelten zusaetzlich zu den eigenen (bei
@@ -1418,7 +1509,11 @@ public sealed class AppConfig
     /// http(s)-URL sein; die zuletzt erfolgreich geladene Fassung wird lokal gecacht, damit z.B. ein
     /// Notebook ohne Netzverbindung weiter mit der zentralen Konfiguration rendert.
     /// </summary>
-    public static (AppConfig Config, string Source) Load(string? explicitSource)
+    /// <param name="lockScreen">
+    /// Fuer den Sperrbildschirm: lockScreen.profile statt der Regeln je Bildschirmanordnung (der SYSTEM-Task
+    /// kennt keinen Bildschirm des Benutzers).
+    /// </param>
+    public static (AppConfig Config, string Source) Load(string? explicitSource, bool lockScreen = false)
     {
         var (config, source) = LoadFile(explicitSource, forRun: true);
         // Erst die Listendateien: sie entscheiden mit, in welche Gruppe der Rechner faellt.
@@ -1426,20 +1521,108 @@ public sealed class AppConfig
         {
             Console.WriteLine(hostNote);
         }
+        // Die Datei mit ihren Profilen - fuer die Regeln je Bildschirmanordnung.
+        var file = config;
         if (config.ResolveGroupConfig() is { } groupConfig)
         {
             (config, source) = groupConfig;
+            file = config;
         }
         else if (config.ResolveGroupProfile() is { } profiled)
         {
             config = profiled;
             source = $"{source} (Profil {profiled.ActiveProfile})";
         }
+        if (lockScreen)
+        {
+            if (config.LockScreen?.Profile?.Trim() is { Length: > 0 } wanted)
+            {
+                if (wanted.Equals(ValueResolver.StandardProfileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    config = file.WithoutProfiles();
+                    source = $"{source} (Sperrbildschirm: {ValueResolver.StandardProfileName})";
+                }
+                else if (file.WithProfile(wanted) is { } lockProfile)
+                {
+                    config = lockProfile;
+                    source = $"{source} (Sperrbildschirm: Profil {lockProfile.ActiveProfile})";
+                }
+                else
+                {
+                    Console.WriteLine($"Warnung: lockScreen.profile '{wanted}' gibt es in dieser Datei nicht - es gilt das Profil des Rechners.");
+                }
+            }
+        }
+        else if (config.ResolveLayoutProfile(file) is { } layout)
+        {
+            config = layout;
+            source = $"{source} (Bildschirmanordnung: Profil {layout.ActiveProfile ?? ValueResolver.StandardProfileName})";
+        }
         if (config.ResolveInclude() is { } note)
         {
             Console.WriteLine(note);
         }
         return (config, source);
+    }
+
+    /// <summary>
+    /// monitors.layouts: die erste Regel, deren "when" auf die aktuelle Bildschirmanordnung passt, waehlt
+    /// ein Profil aus <paramref name="file"/> (der Datei mit ihren Profilen). Null, wenn keine Regel passt,
+    /// das Profil schon gilt oder es fehlt (dann mit Warnung). Eine Stufe: die Regeln des gewaehlten
+    /// Profils werden nicht mehr ausgewertet.
+    /// </summary>
+    public AppConfig? ResolveLayoutProfile(AppConfig file)
+    {
+        if (Monitors.Layouts is not { Count: > 0 } rules)
+        {
+            return null;
+        }
+        var resolver = new ValueResolver(this);
+        foreach (var rule in rules)
+        {
+            if (string.IsNullOrWhiteSpace(rule.When) || !SystemInfoCollector.EvaluateCondition(rule.When, resolver))
+            {
+                continue;
+            }
+            var name = rule.Profile?.Trim();
+            Console.WriteLine($"Bildschirmanordnung: \"{rule.When}\" passt - Profil {(string.IsNullOrEmpty(name) ? ValueResolver.StandardProfileName : name)}.");
+            if (string.IsNullOrEmpty(name) || name.Equals(ValueResolver.StandardProfileName, StringComparison.OrdinalIgnoreCase))
+            {
+                if (ActiveProfile == null)
+                {
+                    return null;
+                }
+                var standard = file.WithoutProfiles();
+                return standard;
+            }
+            if (file.FindProfile(name) is { } key)
+            {
+                return string.Equals(key, ActiveProfile, StringComparison.Ordinal) ? null : file.WithProfile(key);
+            }
+            Console.WriteLine($"Warnung: monitors.layouts verweist auf das Profil '{name}', das es in dieser Datei nicht gibt - Regel wird übergangen.");
+            return null;
+        }
+        return null;
+    }
+
+    /// <summary>Das Standardprofil dieser Datei als eigene Konfiguration (ohne "profiles").</summary>
+    private AppConfig WithoutProfiles()
+    {
+        var node = ToNode();
+        foreach (var fileOnly in FileOnlyKeys)
+        {
+            node.Remove(fileOnly);
+        }
+        var result = node.Deserialize<AppConfig>(JsonOptions)!;
+        result.BaseDirectory = BaseDirectory;
+        result.Hosts = Hosts;
+        result.Profiles = null;
+        result.ActiveProfile = null;
+        result.Fields ??= new();
+        result.Items ??= new();
+        result.Format ??= new();
+        result.Border ??= new();
+        return result;
     }
 
     /// <summary>

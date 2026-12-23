@@ -345,6 +345,27 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   das Panel abschaltet. Die Zwischenablage braucht ein Besitzerfenster (unsichtbares Nachrichtenfenster), sonst
   scheitert `SetClipboardData`. Die Verknüpfung (`--register-shortcut`) legt `WScript.Shell` im Startmenü des
   Benutzers an; `--register-task` legt sie bewusst nicht mit an.
+- **Sperrbildschirm (`LockScreen.cs`, `--lockscreen`, seit 2.30.0)**: die eine Ausnahme von „Tasks nie als SYSTEM“ –
+  `AppTaskScheduler.RegisterLockScreen` legt „BGInfo-Reloaded - Lockscreen“ als SYSTEM (S-1-5-18) an, weil der
+  Sperrbildschirm keinen Desktop braucht, aber HKLM (`PersonalizationCSP`). Gerendert wird in fester Auflösung
+  (`lockScreen.resolution`/`scaling`, `MonitorTarget` mit DPI aus der Skalierung), `fit = None` wird zu `Fill`,
+  ohne `wallpaper.path` einfarbig. Je Lauf ein neuer Dateiname unter `%ProgramData%\BGInfo-Reloaded\lockscreen`
+  (sonst lädt Windows nicht neu). Eine Gruppenrichtlinie (`Policies\…\Personalization\LockScreenImage`) hat Vorrang.
+  `AppConfig.Load(…, lockScreen: true)` nimmt `lockScreen.profile` statt `monitors.layouts`.
+- **`{http:…}` (`HttpTags.cs`, seit 2.30.0)**: `ValueResolver.Expand` sucht `{http:` mit Klammerzählung
+  (`ExpandWithHttp`), weil die Adresse selbst Platzhalter enthalten darf – die werden URL-kodiert, das Ergebnis wird
+  nicht erneut expandiert. Je `ValueResolver` (also je Lauf) eine Antwort je Adresse (`_httpBodies`). Cache des
+  letzten Werts in `http-cache.json`, Schlüssel als SHA-256 (Adressen können Tokens tragen; im Log nur ohne
+  Abfrageteil). `UseDefaultCredentials` nur für Hosts aus `http.windowsAuth`, dann ohne Weiterleitung.
+- **Monitorauswahl (`PanelMonitors`, `MonitorTarget.Matches`, seit 2.30.0)**: `Largest`/`External` werden in
+  `WallpaperInterop.WithSelections` einmal je Abfrage markiert; „eingebaut“ kommt aus `QueryDisplayConfig`
+  (Ausgabetechnik INTERNAL/eingebettet, über `DisplayConfigGetDeviceInfo` auf `\\.\DISPLAYn` von `MONITORINFOEX`
+  abgebildet – Offsets der Strukturen stehen im Code). Wer prüft, ob etwas auf einen Monitor gehört, nimmt
+  `Matches` (Panel, Overlays, Bereiche). `monitors.layouts` wertet `AppConfig.ResolveLayoutProfile` nach der
+  Rechnergruppe aus, genau eine Stufe, Profile aus der Datei (bzw. der Gruppendatei).
+- **Bereiche (`zones`, `WallpaperRenderer.DrawZones`, seit 2.30.0)**: vor den Overlays, unabhängig von
+  `drawOverlays` – sie bleiben bei ausgeblendetem und abgeschaltetem Panel (so gewünscht). Maße bei 100 % mal DPI,
+  Lage in `area`.
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte

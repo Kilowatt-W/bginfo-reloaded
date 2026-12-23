@@ -75,6 +75,76 @@ public static class AppTaskScheduler
         TryDelete(RefreshTaskName);
     }
 
+    private const string LockScreenTaskName = "BGInfo-Reloaded - Lockscreen";
+
+    /// <summary>
+    /// Sperrbildschirm: ein Task als SYSTEM (die Ausnahme von der Regel oben - der Sperrbildschirm braucht
+    /// keinen Desktop, aber Schreibrechte unter HKLM), beim Systemstart und danach alle
+    /// <paramref name="minutes"/> Minuten. Braucht Administratorrechte.
+    /// </summary>
+    public static void RegisterLockScreen(int minutes, string? configSource)
+    {
+        var exePath = Environment.ProcessPath
+            ?? throw new InvalidOperationException("Konnte den eigenen Programmpfad nicht ermitteln.");
+        var arguments = "--lockscreen";
+        if (!string.IsNullOrWhiteSpace(configSource))
+        {
+            var source = AppConfig.IsUrl(configSource) ? configSource : Path.GetFullPath(configSource);
+            arguments += $" --config \"{source}\"";
+        }
+        var triggers = new List<XElement>
+        {
+            new(Ns + "BootTrigger", new XElement(Ns + "Enabled", "true"))
+        };
+        if (minutes > 0)
+        {
+            triggers.Add(new XElement(Ns + "TimeTrigger",
+                new XElement(Ns + "Repetition",
+                    new XElement(Ns + "Interval", $"PT{minutes}M"),
+                    new XElement(Ns + "StopAtDurationEnd", "false")),
+                new XElement(Ns + "StartBoundary", DateTime.Today.ToString("yyyy-MM-dd'T'HH:mm:ss")),
+                new XElement(Ns + "Enabled", "true")));
+        }
+        var principal = new XElement(Ns + "Principal", new XAttribute("id", "Author"),
+            new XElement(Ns + "UserId", "S-1-5-18"),
+            new XElement(Ns + "RunLevel", "HighestAvailable"));
+        try
+        {
+            CreateTask(LockScreenTaskName, principal, exePath, arguments, triggers,
+                minutes > 0
+                    ? $"Setzt das BGInfo-Reloaded-Panel auf den Sperrbildschirm - beim Systemstart und alle {minutes} Minuten."
+                    : "Setzt das BGInfo-Reloaded-Panel auf den Sperrbildschirm - beim Systemstart.",
+                longRunning: false);
+        }
+        catch (InvalidOperationException ex) when (!IsElevated())
+        {
+            throw new InvalidOperationException($"Den Task für den Sperrbildschirm (als SYSTEM) darf nur ein Administrator einrichten - in einer Konsole „Als Administrator“ starten. ({ex.Message.Trim()})");
+        }
+        Console.WriteLine(minutes > 0
+            ? $"Task '{LockScreenTaskName}' registriert (als SYSTEM, beim Systemstart und alle {minutes} Minuten)."
+            : $"Task '{LockScreenTaskName}' registriert (als SYSTEM, beim Systemstart).");
+        try
+        {
+            RunSchtasks($"/Run /TN \"{LockScreenTaskName}\"");
+            Console.WriteLine("Der Task läuft jetzt einmal. Sein Log: %SystemRoot%\\System32\\config\\systemprofile\\AppData\\Local\\BGInfo-Reloaded\\bginfo.log");
+        }
+        catch (InvalidOperationException ex)
+        {
+            Console.WriteLine($"Warnung: Task nicht sofort gestartet: {ex.Message.Trim()}");
+        }
+    }
+
+    public static void UnregisterLockScreen()
+    {
+        TryDelete(LockScreenTaskName);
+    }
+
+    private static bool IsElevated()
+    {
+        using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
+    }
+
     /// <summary>Ein eingerichteter Task, wie er in der Aufgabenplanung steht.</summary>
     public sealed record TaskInfo(bool Enabled, string Command, string Arguments, TimeSpan? Interval)
     {
@@ -173,7 +243,15 @@ public static class AppTaskScheduler
     /// bekommt ein Limit: haengt er (WMI-Provider, Share, Shell), beendet ihn die Aufgabenplanung - sonst
     /// blockierte er wegen IgnoreNew jeden weiteren Start des Tasks bis zur Abmeldung.
     /// </param>
-    private static void CreateTask(string name, string user, string exePath, string arguments, XElement trigger, string description, bool longRunning)
+    private static void CreateTask(string name, string user, string exePath, string arguments, XElement trigger, string description, bool longRunning) =>
+        CreateTask(name,
+            new XElement(Ns + "Principal", new XAttribute("id", "Author"),
+                new XElement(Ns + "UserId", user),
+                new XElement(Ns + "LogonType", "InteractiveToken"),
+                new XElement(Ns + "RunLevel", "LeastPrivilege")),
+            exePath, arguments, new[] { trigger }, description, longRunning);
+
+    private static void CreateTask(string name, XElement principal, string exePath, string arguments, IEnumerable<XElement> triggers, string description, bool longRunning)
     {
         var exec = new XElement(Ns + "Exec", new XElement(Ns + "Command", exePath));
         if (arguments.Length > 0)
@@ -183,12 +261,8 @@ public static class AppTaskScheduler
 
         var task = new XElement(Ns + "Task", new XAttribute("version", "1.2"),
             new XElement(Ns + "RegistrationInfo", new XElement(Ns + "Description", description)),
-            new XElement(Ns + "Triggers", trigger),
-            new XElement(Ns + "Principals",
-                new XElement(Ns + "Principal", new XAttribute("id", "Author"),
-                    new XElement(Ns + "UserId", user),
-                    new XElement(Ns + "LogonType", "InteractiveToken"),
-                    new XElement(Ns + "RunLevel", "LeastPrivilege"))),
+            new XElement(Ns + "Triggers", triggers),
+            new XElement(Ns + "Principals", principal),
             new XElement(Ns + "Settings",
                 new XElement(Ns + "MultipleInstancesPolicy", "IgnoreNew"),
                 new XElement(Ns + "DisallowStartIfOnBatteries", "false"),

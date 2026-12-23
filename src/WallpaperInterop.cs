@@ -14,8 +14,26 @@ public sealed record MonitorTarget(int Number, int Left, int Top, int Width, int
     /// </summary>
     public (int Left, int Top, int Right, int Bottom) Reserved { get; init; }
 
+    /// <summary>Eingebauter Bildschirm (Notebook-Display) laut QueryDisplayConfig.</summary>
+    public bool IsInternal { get; init; }
+
+    /// <summary>Der groesste Monitor (Pixelflaeche; bei Gleichstand der primaere) - fuer "Largest".</summary>
+    public bool IsLargest { get; init; }
+
+    /// <summary>Der Monitor fuer "External" (siehe <see cref="PanelMonitors.External"/>).</summary>
+    public bool IsExternalChoice { get; init; }
+
+    /// <summary>Gehoert dieser Monitor zur Auswahl All/Primary/Largest/External?</summary>
+    public bool Matches(PanelMonitors selection) => selection switch
+    {
+        PanelMonitors.Primary => IsPrimary,
+        PanelMonitors.Largest => IsLargest,
+        PanelMonitors.External => IsExternalChoice,
+        _ => true
+    };
+
     public override string ToString() =>
-        $"Monitor {Number}{(IsPrimary ? " (primaer)" : "")}: {Width}x{Height}, {Dpi * 100 / 96} %";
+        $"Monitor {Number}{(IsPrimary ? " (primaer)" : "")}{(IsInternal ? " (eingebaut)" : "")}: {Width}x{Height}, {Dpi * 100 / 96} %";
 }
 
 /// <summary>
@@ -123,13 +141,91 @@ public static class WallpaperInterop
         public int Bottom;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct MONITORINFO
     {
         public int cbSize;
         public RECT rcMonitor;
         public RECT rcWork;
         public uint dwFlags;
+
+        // MONITORINFOEX: Geraetename wie \\.\DISPLAY1 - verbindet den Monitor mit QueryDisplayConfig.
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string szDevice;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int GetDisplayConfigBufferSizes(uint flags, out uint numPathArrayElements, out uint numModeInfoArrayElements);
+
+    [DllImport("user32.dll")]
+    private static extern int QueryDisplayConfig(uint flags, ref uint numPathArrayElements, IntPtr pathArray,
+        ref uint numModeInfoArrayElements, IntPtr modeInfoArray, IntPtr currentTopologyId);
+
+    [DllImport("user32.dll")]
+    private static extern int DisplayConfigGetDeviceInfo(IntPtr requestPacket);
+
+    /// <summary>
+    /// GDI-Geraetenamen (\\.\DISPLAYn) der eingebauten Bildschirme: Ausgabetechnik INTERNAL bzw.
+    /// eingebettetes DisplayPort/UDI. Leer, wenn es keinen gibt oder die Abfrage scheitert.
+    /// </summary>
+    private static HashSet<string> GetInternalDisplayNames()
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        const uint QDC_ONLY_ACTIVE_PATHS = 2;
+        const int PathSize = 72, ModeSize = 64, SourceNameSize = 84;
+        const uint DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL = 0x80000000, DISPLAYPORT_EMBEDDED = 11, UDI_EMBEDDED = 13;
+        try
+        {
+            if (GetDisplayConfigBufferSizes(QDC_ONLY_ACTIVE_PATHS, out var pathCount, out var modeCount) != 0 || pathCount == 0)
+            {
+                return names;
+            }
+            var paths = Marshal.AllocHGlobal((int)pathCount * PathSize);
+            var modes = Marshal.AllocHGlobal((int)Math.Max(1, modeCount) * ModeSize);
+            var request = Marshal.AllocHGlobal(SourceNameSize);
+            try
+            {
+                if (QueryDisplayConfig(QDC_ONLY_ACTIVE_PATHS, ref pathCount, paths, ref modeCount, modes, IntPtr.Zero) != 0)
+                {
+                    return names;
+                }
+                for (var i = 0; i < pathCount; i++)
+                {
+                    var path = paths + i * PathSize;
+                    // DISPLAYCONFIG_PATH_INFO: sourceInfo (adapterId 0, id 8), targetInfo ab 20 (outputTechnology 36).
+                    var technology = (uint)Marshal.ReadInt32(path, 36);
+                    if (technology != DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL && technology != DISPLAYPORT_EMBEDDED && technology != UDI_EMBEDDED)
+                    {
+                        continue;
+                    }
+                    // DISPLAYCONFIG_SOURCE_DEVICE_NAME: Kopf (type, size, adapterId, id), dann viewGdiDeviceName[32].
+                    for (var b = 0; b < SourceNameSize; b++)
+                    {
+                        Marshal.WriteByte(request, b, 0);
+                    }
+                    Marshal.WriteInt32(request, 0, 1); // DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME
+                    Marshal.WriteInt32(request, 4, SourceNameSize);
+                    Marshal.WriteInt32(request, 8, Marshal.ReadInt32(path, 0));
+                    Marshal.WriteInt32(request, 12, Marshal.ReadInt32(path, 4));
+                    Marshal.WriteInt32(request, 16, Marshal.ReadInt32(path, 8));
+                    if (DisplayConfigGetDeviceInfo(request) == 0 && Marshal.PtrToStringUni(request + 20) is { Length: > 0 } name)
+                    {
+                        names.Add(name);
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(paths);
+                Marshal.FreeHGlobal(modes);
+                Marshal.FreeHGlobal(request);
+            }
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        {
+            // aelter als Windows 7
+        }
+        return names;
     }
 
     private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdc, IntPtr lprcMonitor, IntPtr dwData);
@@ -148,7 +244,7 @@ public static class WallpaperInterop
     /// </summary>
     public static List<MonitorTarget> GetMonitors()
     {
-        var found = new List<(RECT Rect, RECT Work, bool Primary, int Dpi)>();
+        var found = new List<(RECT Rect, RECT Work, bool Primary, int Dpi, string Device)>();
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (handle, _, _, _) =>
         {
             var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
@@ -166,7 +262,7 @@ public static class WallpaperInterop
                 {
                     // aelter als Windows 8.1
                 }
-                found.Add((info.rcMonitor, info.rcWork, (info.dwFlags & MONITORINFOF_PRIMARY) != 0, dpi));
+                found.Add((info.rcMonitor, info.rcWork, (info.dwFlags & MONITORINFOF_PRIMARY) != 0, dpi, info.szDevice ?? ""));
             }
             return true;
         }, IntPtr.Zero);
@@ -175,7 +271,7 @@ public static class WallpaperInterop
         {
             // Keine Anzeige ermittelbar (z.B. getrennte Sitzung) - mit dem arbeiten, was GetSystemMetrics liefert.
             var (width, height) = GetPrimaryScreenResolution();
-            return new List<MonitorTarget> { new(1, 0, 0, width, height, GetPrimaryScreenDpi(), true) };
+            return WithSelections(new List<MonitorTarget> { new(1, 0, 0, width, height, GetPrimaryScreenDpi(), true) });
         }
 
         // Genau ein Monitor muss primaer sein - alle Aufrufer verlassen sich darauf (First(IsPrimary)). Meldet
@@ -185,7 +281,8 @@ public static class WallpaperInterop
             found[0] = found[0] with { Primary = true };
         }
 
-        return found
+        var internalNames = GetInternalDisplayNames();
+        var monitors = found
             .OrderByDescending(m => m.Primary)
             .ThenBy(m => m.Rect.Left)
             .ThenBy(m => m.Rect.Top)
@@ -193,10 +290,35 @@ public static class WallpaperInterop
                 m.Rect.Right - m.Rect.Left, m.Rect.Bottom - m.Rect.Top, m.Dpi, m.Primary)
             {
                 Reserved = (Math.Max(0, m.Work.Left - m.Rect.Left), Math.Max(0, m.Work.Top - m.Rect.Top),
-                    Math.Max(0, m.Rect.Right - m.Work.Right), Math.Max(0, m.Rect.Bottom - m.Work.Bottom))
+                    Math.Max(0, m.Rect.Right - m.Work.Right), Math.Max(0, m.Rect.Bottom - m.Work.Bottom)),
+                IsInternal = internalNames.Contains(m.Device)
             })
             .ToList();
+        return WithSelections(monitors);
     }
+
+    /// <summary>
+    /// Markiert den groessten Monitor (Largest) und den fuer External: der primaere, wenn er nicht eingebaut
+    /// ist, sonst der groesste nicht eingebaute, ohne solchen der primaere. Der primaere steht vorn, also
+    /// gewinnt er bei Gleichstand.
+    /// </summary>
+    public static List<MonitorTarget> WithSelections(List<MonitorTarget> monitors)
+    {
+        if (monitors.Count == 0)
+        {
+            return monitors;
+        }
+        long Area(MonitorTarget m) => (long)m.Width * m.Height;
+        var largest = monitors.Aggregate((best, m) => Area(m) > Area(best) ? m : best);
+        var primary = monitors.First(m => m.IsPrimary);
+        var external = !primary.IsInternal
+            ? primary
+            : monitors.Where(m => !m.IsInternal).DefaultIfEmpty(primary).Aggregate((best, m) => Area(m) > Area(best) ? m : best);
+        return monitors.Select(m => m with { IsLargest = ReferenceEquals(m, largest), IsExternalChoice = ReferenceEquals(m, external) }).ToList();
+    }
+
+    /// <summary>Anzahl der Monitore, die nicht eingebaut sind - fuer {externalmonitors}.</summary>
+    public static int CountExternalMonitors() => GetMonitors().Count(m => !m.IsInternal);
 
     /// <summary>
     /// Alles, was ein Neu-Rendern noetig macht, wenn es sich aendert - ueber alle Monitore. Dazu gehoert

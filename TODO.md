@@ -43,6 +43,12 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 - [ ] RDP-Sitzung: `{session}`, `{rdpclient}`
 - [ ] Taskleiste links/rechts/oben und automatisch ausgeblendet (`panel.avoidTaskbar`) – bisher nur
       unten geprüft
+- [ ] Notebook mit Dockingstation: `{externalmonitors}`, `monitors.panel = External`/`Largest`, `monitors.layouts`
+      beim An- und Abdocken mit `--watch` (Erkennung des eingebauten Bildschirms über QueryDisplayConfig ungetestet)
+- [ ] Sperrbildschirm auf Windows 11 Enterprise: `--register-lockscreen-task` als Administrator, Bild nach
+      Neustart und nach 60 Minuten, Gruppenrichtlinie „Sperrbild erzwingen“ hat Vorrang (Entwicklungsrechner:
+      Server, nicht erhöht – nur `--lockscreen --preview` geprüft)
+- [ ] `{http:…}` mit `http.windowsAuth` gegen einen Server mit Windows-Anmeldung (IIS/Kerberos)
 
 ### Sonstiges
 
@@ -244,6 +250,13 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-23 Version 2.30.0: Sperrbildschirm (`--lockscreen`, `--register-lockscreen-task` als SYSTEM beim
+      Systemstart und alle 60 Minuten, `lockScreen.profile`/`resolution`/`scaling`, PersonalizationCSP, Gruppenrichtlinie
+      hat Vorrang); `{http:URL|$.pfad}` (einfacher JSON-Pfad, URL-kodierte Platzhalter, je Lauf ein Abruf je Adresse,
+      letzter Wert als Cache, Windows-Anmeldung nur an `http.windowsAuth`); `monitors.panel` = `Largest`/`External`
+      (eingebauter Bildschirm über QueryDisplayConfig), `monitors.layouts` (Profil je Anordnung), `{monitorcount}`,
+      `{externalmonitors}`; beschriftete Bereiche (`zones`). Editor: Tabellen für Bereiche und Regeln, Abschnitte
+      „Sperrbildschirm“ und „Abrufe per HTTP“
 - [x] 2026-12-23 Version 2.29.0: Systeminfos als Text – `--copy-info` (Zwischenablage, kurze Meldung), `--print-info`
       (Konsole), `--register-shortcut`/`--unregister-shortcut` (Verknüpfung „Systeminfos kopieren“ im Startmenü des
       Benutzers); Zeilen wie im Panel, auch auf Rechnern ohne Panel. Dazu Platzhalter aus dem Ereignisprotokoll:

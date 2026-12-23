@@ -46,8 +46,14 @@ Technical background, license notes and the comparison with PowerBGInfo are in
   to match and looks the same size on every monitor.
 - **A separate background image per resolution** – e.g. `wallpaper_3440x1440.jpg`, otherwise the
   default image.
-- **Multiple monitors** – one image per monitor in its resolution; the panel either on all monitors
-  or only once on the primary one.
+- **Multiple monitors** – one image per monitor in its resolution; the panel on all monitors, only on
+  the primary one, the largest one or – for a docked notebook – not on the built-in screen. A profile
+  can be chosen per monitor arrangement.
+- **Labelled areas** – semi-transparent areas with a title ("Projects", "Tools") on which users
+  arrange their desktop icons.
+- **Lock screen** – the panel on the lock screen as well, with its own profile (`--lockscreen`).
+- **Values from the network** – `{http:…}` takes a value from an HTTP response or a JSON field, e.g.
+  the responsible support person from the CMDB.
 - **Reacts to resolution changes** – in watch mode (`--watch`) the wallpaper is re-rendered
   automatically when resolution or scaling changes.
 - **QR code in the panel** – computer data or a helpdesk link to photograph with a phone.
@@ -224,6 +230,9 @@ BGInfo-Reloaded.exe --config BGInfo-Reloaded.sample.json --preview preview.png
 | `--copy-info` | the same into the clipboard, with a short message |
 | `--register-shortcut` / `--unregister-shortcut` | create or remove the shortcuts “Systeminfos kopieren” and “Systeminfos aus-einblenden” in the user's start menu |
 | `--hide [duration]` / `--show` / `--toggle` | hide the panel (until `--show`, the next logon or for `30m`/`2h`/`1d`), show it again, toggle – see “Hiding the panel” |
+| `--lockscreen` | panel on the lock screen (as administrator or SYSTEM); with `--preview <image.png>` only render into a file – see "Lock screen" |
+| `--register-lockscreen-task [--interval-minutes 60]` | set up a task as SYSTEM: lock screen at system start and every 60 minutes (as administrator) |
+| `--unregister-lockscreen-task` | remove this task and take back the own lock screen image |
 | `--register-task` | set up autostart: at logon + every 30 minutes |
 | `--register-task --interval-minutes <n>` | custom interval; `0` = at logon only |
 | `--register-task --config <path\|url>` | autostart with a fixed configuration source |
@@ -581,7 +590,8 @@ e.g. a company logo:
 - `height`: height in pixels, without it the original size. Margin and height apply at 100 % and grow
   with the Windows scaling; too large for the screen is scaled down.
 - `opacity`: 0–100 (default 100).
-- `monitors`: `All` (every monitor) or `Primary` (only the primary one); without it as `monitors.panel`.
+- `monitors`: `All` (every monitor), `Primary` (only the primary one), `Largest` (only the largest one)
+  or `External` (not the built-in screen); without it as `monitors.panel`.
 - Overlays lie below the panel and with `panel.avoidTaskbar` keep clear of the taskbar as well. On
   machines where a host group switches the panel off they do not appear.
 
@@ -594,6 +604,34 @@ e.g. a company logo:
 - In the editor: tab “Inhalt”, button “+ Bild” (height, alignment, choose file), and tab
   “Hintergrund”, section “Bilder auf dem Hintergrund (Overlays)”. Chosen files in or below the folder of
   the configuration are entered relatively.
+
+### Labelled areas (`zones`)
+
+Since 2.30.0 areas with a title can be drawn on the background – semi-transparent surfaces on which
+users arrange their desktop icons (purely visual, the icons stay where they are):
+
+```jsonc
+"zones": [
+  { "title": "Projects", "position": "TopLeft", "x": 40, "y": 40, "width": 420, "height": 300 },
+  { "title": "Tools", "position": "TopLeft", "x": 40, "y": 370, "width": 420, "height": 220,
+    "background": "#2060C040", "borderColor": "#FFFFFF60", "cornerRadius": 16 }
+]
+```
+
+- `position`: corner or edge as for the panel (`TopLeft` … `BottomRight`, default `TopLeft`); `x`/`y`
+  are the distance from this corner (with `TopCenter`, `Center` etc. the offset from the middle).
+- `x`, `y`, `width`, `height` in pixels at 100 % – they grow with the Windows scaling. Measured inside
+  the work area, so with `panel.avoidTaskbar` next to the taskbar.
+- `background`: fill colour as `#RRGGBBAA` (default `#FFFFFF20`), `cornerRadius` (default 12),
+  `borderColor` (without it no border).
+- `title` is drawn top left in the area, bold in the panel's font; `titleColor` (default white) and
+  `titleSize` (without it `font.headerSize`).
+- `monitors`: as for `overlays`; without it as `monitors.panel`.
+- Areas lie below overlays and panel and stay when the panel is hidden or a host group switches it
+  off. They do not follow the Windows icon grid – at another resolution or scaling the icons may no
+  longer sit exactly inside.
+- In the editor: tab "Hintergrund", section "Beschriftete Bereiche (Zones)". Corners, border and title
+  font are only in the file.
 
 ### Path of the background image (`wallpaper.path`)
 
@@ -681,6 +719,13 @@ the list as “Standardbild (die ausgewählte Datei)” (default image, the sele
 | | `Single` | one image for the primary monitor; Windows shows the same image on all monitors |
 | `panel` | `All` (default) | info panel on every monitor |
 | | `Primary` | info panel only once, on the primary monitor; the others only get the background |
+| | `Largest` | info panel only on the largest monitor (pixel area; on a tie the primary one) |
+| | `External` | not on the built-in screen: the primary one if it is external, else the largest external one; without an external monitor the primary one (for docked notebooks) |
+| `layouts` | list of rules | profile per monitor arrangement, see below |
+
+Whether a screen is built in is reported by Windows (connection type "internal" or embedded
+DisplayPort). The development machine has only one monitor – real multi-monitor arrangements are not
+tested.
 
 `panel` only has an effect with `PerMonitor` – with `Single` the one image including the panel
 necessarily appears on all monitors. If Windows is set to "Span", `PerMonitor` switches to "Fill",
@@ -688,6 +733,31 @@ because a spanning image is not compatible with images per monitor. If the Windo
 for this is not available (e.g. Server Core), the program automatically works as with `Single`; the
 log then contains a warning. With `--preview image.png` one file per monitor is created
 (`image.png` for the primary one, `image_m2.png` etc. for the others).
+
+**Profile per monitor arrangement (`monitors.layouts`, since 2.30.0):** the first rule whose
+condition matches chooses a profile of the same file – e.g. a large panel at the desk with three
+monitors and a small one on the road:
+
+```jsonc
+"monitors": {
+  "panel": "External",
+  "layouts": [
+    { "when": "{monitorcount} >= 3", "profile": "Desk" },
+    { "when": "{externalmonitors} > 0", "profile": "Docked" },
+    { "when": "{monitorcount} = 1", "profile": "Standardprofil" }
+  ]
+}
+```
+
+- Conditions as in `when` of a row; `{monitorcount}` (number of monitors) and `{externalmonitors}`
+  (number of the ones not built in) fit here.
+- `profile`: a profile from `profiles` of this file, `Standardprofil` for the file without a profile.
+- Evaluated after the host group and exactly one level deep: the rules are in the default profile (or
+  in the group's profile), those of the chosen profile are not checked again. For a group with its own
+  file (`config`) the rules and profiles of that file apply.
+- With the autostart "… reacts to resolution changes" (`--watch`) the new profile applies right after
+  docking or undocking, otherwise at the next run. The log says which rule matched.
+- In the editor: tab "Hintergrund", section "Mehrere Monitore".
 
 JPG, PNG, BMP, GIF and TIFF work as background images. WebP is not read – the panel then appears on
 the plain area in `backgroundColor`.
@@ -934,6 +1004,7 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{gpu}`, `{disk}` | graphics card, physical disks with size |
 | `{rampercent}`, `{battery}` | used memory and battery level in percent |
 | `{monitors}` | number and resolution of all monitors |
+| `{monitorcount}`, `{externalmonitors}` | number of monitors, or of the ones not built in, as a number (for `monitors.layouts`) |
 | `{now}` | current date and time |
 | `{appversion}` | version of BGInfo-Reloaded |
 | `{configversion}` | version of the configuration file – the value of `"version"` at the very top of the file |
@@ -955,6 +1026,31 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{unexpectedshutdowns:period}` | `{unexpectedshutdowns:30d}` – unexpected shutdowns within the period (`30m`, `24h`, `7d`) |
 | `{eventcount:log,level,period}` | `{eventcount:System,Error,24h}` – number of events; level `Critical`, `Error`, `Warning`, `Information`, `Verbose` (German names work too) or `*` for all |
 | `{lastevent:log,ID}` | `{lastevent:Application,1000}` – time and source of the last event with this ID, e.g. `2026-12-20 14:03 (Application Error: outlook.exe)`; empty if there is none |
+| `{http:URL\|$.path}` | `{http:https://cmdb.company.local/api/pc/{hostname}\|$.owner.name}` – value from an HTTP response, see below |
+
+**Values from the network (`{http:…}`, since 2.30.0):** fetches the address and inserts a value of
+the response – without `|` the first non-empty line, with `|$.path` a field from JSON:
+
+| Path | Meaning |
+|---|---|
+| `$` | the whole response |
+| `$.owner.name` | field `name` in the object `owner` |
+| `$.rooms[0].number` | first element of a list |
+| `$['with dot']` | field name with special characters |
+
+- Placeholders in the address are inserted URL-encoded (`{hostname}`, `{serial}` …). `http://` and
+  `https://` are allowed; each address is fetched only once per run, even if several rows read
+  different fields from it.
+- Text appears without quotes, numbers and `true`/`false` as written, objects and lists as JSON; if
+  the field is missing, `n/a` is shown.
+- If the source is unreachable (time limit `http.timeoutSeconds`, default 10 s, an error status, or an
+  HTML page such as the sign-in page of a Wi-Fi), the last value read applies – without time limit,
+  per user in `%LOCALAPPDATA%\BGInfo-Reloaded\http-cache.json`. If there was none yet, `n/a` is shown.
+- The Windows sign-in (Kerberos/NTLM) is only sent to hosts from `http.windowsAuth`, e.g.
+  `"http": { "windowsAuth": [ "cmdb.company.local", "*.company.local" ] }`; never to any other. With
+  sign-in the request follows no redirect.
+- A query part of the address (`?token=…`) does not appear in the log. Credentials still do not
+  belong in a configuration that all users can read.
 
 **Event log** (since 2.29.0): `{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}` and
 `{lastevent:…}` read the Windows event log – read-only, at most 15 seconds per query. Without read
@@ -1206,6 +1302,46 @@ show, a full-screen video). This works with the autostart that “reacts to reso
 (`--watch`) within 15 seconds, otherwise only on the next run. Windows cannot tell whether the screen
 is being shared in Teams or the like – that is what `--toggle` is for.
 
+## Lock screen (`--lockscreen`)
+
+Since 2.30.0 the panel can also go on the lock screen – e.g. computer name and helpdesk number for
+someone standing in front of a locked device. It is set up once per computer, in a console started
+"As administrator":
+
+```
+BGInfo-Reloaded.exe --register-lockscreen-task --config \\fileserver.example.com\share\BGInfo-Reloaded.json
+```
+
+This creates the task "BGInfo-Reloaded - Lockscreen": as SYSTEM, at system start and then every
+60 minutes (`--interval-minutes`, `0` = only at system start), and runs it once. Remove it with
+`--unregister-lockscreen-task` – that also takes back the lock screen image.
+
+```jsonc
+"lockScreen": {
+  "profile": "Lockscreen",   // leave out = profile of the computer (host group or default profile)
+  "resolution": "1920x1080", // size of the image
+  "scaling": 100             // scaling for font and spacing in percent
+}
+```
+
+- The task runs without a signed-in user and does not know their screen – hence the fixed
+  resolution. Windows fits the image to the screen.
+- A profile of its own is recommended: placeholders such as `{username}` show `SYSTEM` there, and
+  user-related values (`{http:…}` with sign-in, `HKCU`) are missing.
+- The background is `wallpaper.path` of the profile; without it a plain area
+  (`wallpaper.backgroundColor`) – there is no user wallpaper there.
+- The image is stored under `%ProgramData%\BGInfo-Reloaded\lockscreen\` (with a new name per run) and
+  set via the registry key `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP`. Windows
+  only evaluates it in Enterprise and Education (or newer Pro editions).
+- If a group policy prescribes the lock screen image ("Force a specific default lock screen image"),
+  BGInfo-Reloaded leaves it unchanged with a warning in the log.
+- On computers for which a host group switches the panel off, the lock screen stays unchanged.
+- The configuration must be readable for the computer account (share permissions for "Domain
+  Computers").
+- Log of the task: `%SystemRoot%\System32\config\systemprofile\AppData\Local\BGInfo-Reloaded\bginfo.log`.
+- Try it without administrator rights: `BGInfo-Reloaded.exe --lockscreen --preview lock.png` only
+  renders into a file. In the editor: tab "Autostart und Werkzeuge", section "Sperrbildschirm".
+
 ## Autostart
 
 ```
@@ -1278,6 +1414,7 @@ From 256 KB on the file becomes `bginfo.log.old`; exactly one predecessor file i
 | `original_copy.jpg` | saved copy of the original in case Windows only knew its own working copy |
 | `config.cache.json` | the last central configuration that was loaded successfully |
 | `include.cache.json` | the last central `include` file that was loaded successfully |
+| `http-cache.json` | last values read by `{http:…}` (keys as a hash of the address) |
 | `bginfo.log`, `bginfo.log.old` | log |
 | `update.json` | remembered repository for `--update` |
 

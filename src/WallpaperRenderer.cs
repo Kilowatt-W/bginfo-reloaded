@@ -89,6 +89,9 @@ public static class WallpaperRenderer
         var maxWidth = Math.Max(1, area.Width - margin * 2);
         var maxHeight = Math.Max(1, area.Height - margin * 2);
 
+        // Beschriftete Bereiche ganz unten - sie bleiben auch ohne Panel (ausgeblendet, Rechnergruppe).
+        DrawZones(graphics, config, target, area, baseScale);
+
         // Overlays liegen unter dem Panel - deshalb zuerst. Auch auf Monitoren ohne Panel, wenn gewuenscht.
         if (drawOverlays)
         {
@@ -429,8 +432,7 @@ public static class WallpaperRenderer
     {
         foreach (var overlay in config.Overlays ?? new List<OverlayConfig>())
         {
-            var monitors = overlay.Monitors ?? config.Monitors.Panel;
-            if (monitors == PanelMonitors.Primary && !target.IsPrimary)
+            if (!target.Matches(overlay.Monitors ?? config.Monitors.Panel))
             {
                 continue;
             }
@@ -461,6 +463,70 @@ public static class WallpaperRenderer
             var size = new Size(Math.Max(1, (int)Math.Round(width * fit)), Math.Max(1, (int)Math.Round(height * fit)));
             var (x, y) = GetPanelOrigin(overlay.Position, margin, area.Width, area.Height, size.Width, size.Height);
             DrawPicture(graphics, picture, new Rectangle(area.Left + x, area.Top + y, size.Width, size.Height), Math.Clamp(overlay.Opacity, 0, 100) / 100f);
+        }
+    }
+
+    /// <summary>
+    /// Beschriftete Bereiche ("zones"): halbtransparente Flaechen mit Titel oben links. Lage von der Ecke
+    /// "position" aus um X/Y versetzt, alles in Pixeln bei 100 % und mit der Windows-Skalierung; innerhalb von
+    /// <paramref name="area"/> (also auf Wunsch neben der Taskleiste). Ein Fehler in einem Bereich (z. B.
+    /// ungueltige Farbe) laesst nur diesen aus.
+    /// </summary>
+    private static void DrawZones(Graphics graphics, AppConfig config, MonitorTarget target, Rectangle area, float scale)
+    {
+        foreach (var zone in config.Zones ?? new List<ZoneConfig>())
+        {
+            if (!target.Matches(zone.Monitors ?? config.Monitors.Panel))
+            {
+                continue;
+            }
+            try
+            {
+                var width = Math.Max(1, (int)Math.Round(zone.Width * scale));
+                var height = Math.Max(1, (int)Math.Round(zone.Height * scale));
+                var offsetX = (int)Math.Round(zone.X * scale);
+                var offsetY = (int)Math.Round(zone.Y * scale);
+                var x = zone.Position switch
+                {
+                    PanelPosition.TopLeft or PanelPosition.MiddleLeft or PanelPosition.BottomLeft => offsetX,
+                    PanelPosition.TopRight or PanelPosition.MiddleRight or PanelPosition.BottomRight => area.Width - width - offsetX,
+                    _ => (area.Width - width) / 2 + offsetX
+                };
+                var y = zone.Position switch
+                {
+                    PanelPosition.TopLeft or PanelPosition.TopCenter or PanelPosition.TopRight => offsetY,
+                    PanelPosition.BottomLeft or PanelPosition.BottomCenter or PanelPosition.BottomRight => area.Height - height - offsetY,
+                    _ => (area.Height - height) / 2 + offsetY
+                };
+                var radius = Math.Min(Math.Max(0, (int)Math.Round(zone.CornerRadius * scale)), Math.Min(width, height) / 2);
+                using var path = RoundedRectangle(area.Left + x, area.Top + y, width, height, radius);
+                using (var fill = new SolidBrush(ParseColor(zone.Background, "zones.background")))
+                {
+                    graphics.FillPath(fill, path);
+                }
+                if (!string.IsNullOrWhiteSpace(zone.BorderColor))
+                {
+                    using var pen = new Pen(ParseColor(zone.BorderColor, "zones.borderColor"), Math.Max(1f, scale));
+                    graphics.DrawPath(pen, path);
+                }
+                if (!string.IsNullOrWhiteSpace(zone.Title))
+                {
+                    var size = Math.Clamp((zone.TitleSize ?? config.Font.HeaderSize) * scale, 4f, 400f);
+                    using var font = CreateFontSafe(config.Font.Family, size, FontStyle.Bold);
+                    using var brush = new SolidBrush(ParseColor(zone.TitleColor, "zones.titleColor"));
+                    using var format = (StringFormat)StringFormat.GenericTypographic.Clone();
+                    format.FormatFlags |= StringFormatFlags.NoWrap;
+                    format.Trimming = StringTrimming.EllipsisCharacter;
+                    var padding = Math.Max(radius / 2f, size * 0.6f);
+                    var text = new RectangleF(area.Left + x + padding, area.Top + y + padding * 0.7f,
+                        Math.Max(1, width - padding * 2), Math.Max(1, height - padding));
+                    graphics.DrawString(zone.Title, font, brush, text, format);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Warnung: Bereich \"{zone.Title}\": {ex.Message} – wird ausgelassen.");
+            }
         }
     }
 

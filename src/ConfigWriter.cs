@@ -64,7 +64,13 @@ internal static class ConfigWriter
         ["wallpaper.resolutionVariants"] = "je Monitor zuerst bild_3440x1440.jpg suchen, sonst das Bild ohne Zusatz",
         ["wallpaper.backgroundColor"] = "Farbe für Ränder und falls kein Bild vorhanden ist",
         ["monitors.mode"] = "PerMonitor = je Monitor ein eigenes Bild, Single = ein Bild für alle",
-        ["monitors.panel"] = "All = Panel auf jedem Monitor, Primary = nur auf dem primären",
+        ["monitors.panel"] = "All = Panel auf jedem Monitor, Primary = nur auf dem primären, Largest = nur auf dem größten, External = nicht auf dem eingebauten Bildschirm",
+        ["monitors.layouts"] = "Profil je Bildschirmanordnung: [{ \"when\": \"{externalmonitors} > 0\", \"profile\": \"Angedockt\" }, ...] - die erste passende Regel gilt",
+        ["lockScreen.profile"] = "Profil für den Sperrbildschirm (--lockscreen); weglassen = Profil des Rechners",
+        ["lockScreen.resolution"] = "Auflösung des Sperrbilds, z. B. 1920x1080 (der SYSTEM-Task kennt keinen Bildschirm)",
+        ["lockScreen.scaling"] = "Skalierung für Schrift und Abstände in Prozent (100 = 96 DPI)",
+        ["http.windowsAuth"] = "Hosts, an die {http:...} die Windows-Anmeldung schickt (*.firma.local erlaubt) - sonst nie",
+        ["http.timeoutSeconds"] = "Zeitlimit je Abruf von {http:...} in Sekunden",
         ["hosts.include"] = "Whitelist: wenn nicht leer, Panel nur auf passenden Rechnern - Namen mit * und ?, IP (10.1.1.5), Netz (10.1.0.0/16), Bereich (10.1.1.10-50)",
         ["hosts.exclude"] = "Blacklist: auf passenden Rechnern kein Panel - hat Vorrang; Einträge wie bei include",
         ["hosts.includeFile"] = "Textdatei (Pfad, UNC, URL) mit weiteren Whitelist-Einträgen, ein Eintrag je Zeile; wird bei jedem Lauf gelesen",
@@ -121,7 +127,13 @@ internal static class ConfigWriter
         {
             "Frei positionierte Bilder auf dem Hintergrund (unter dem Panel): \"path\" (relativ zur Konfiguration, z. B. backgrounds\\\\logo.png),",
             "\"position\" wie beim Panel, \"margin\" und \"height\" in Pixeln bei 100 % (ohne height: Originalgröße), \"opacity\" 0-100,",
-            "\"monitors\": All / Primary (ohne Angabe wie monitors.panel)."
+            "\"monitors\": All / Primary / Largest / External (ohne Angabe wie monitors.panel)."
+        },
+        ["zones"] = new[]
+        {
+            "Beschriftete Bereiche (unter Overlays und Panel, auch ohne Panel): \"title\", \"position\" (Ecke wie beim Panel), \"x\"/\"y\" = Abstand von der Ecke,",
+            "\"width\"/\"height\" - alles in Pixeln bei 100 %; \"background\" (#RRGGBBAA), \"cornerRadius\", \"borderColor\", \"titleColor\", \"titleSize\",",
+            "\"monitors\" wie bei overlays."
         },
         ["profiles"] = new[]
         {
@@ -138,6 +150,8 @@ internal static class ConfigWriter
     private static readonly string[] FormerComments =
     {
         "GitHub-Repository (owner/name) für --update aus Releases; nur auf Aufruf, nie automatisch",
+        "All = Panel auf jedem Monitor, Primary = nur auf dem primären",
+        "\"monitors\": All / Primary (ohne Angabe wie monitors.panel).",
         "Zeilen des Panels: \"section\" (Überschrift), \"spacer\" (Leerraum), \"drives\" (eine Zeile je Festplatte),",
         "Rechnergruppen, von oben nach unten geprüft - die erste passende entscheidet: \"config\" = eigene Datei, ohne \"config\" = kein Panel (Blacklist), \"mode\": \"ThisConfig\" = diese Datei. \"match\": Namen mit * und ? an jeder Stelle (*-ts-*, mh-??-xama), Groß-/Kleinschreibung egal, IP (10.1.1.5), Netz (10.1.0.0/16), Bereich (10.1.1.10-50); \"matchFile\": Liste aus einer Datei",
         "  BGInfo-Reloaded.exe --config \\\\server\\share\\BGInfo-Reloaded.json   (bzw. https://...)",
@@ -312,7 +326,7 @@ internal static class ConfigWriter
                 }
                 text.AppendLine($"  ]{comma}");
             }
-            else if (value is JsonArray overlays && name.Equals("overlays", StringComparison.OrdinalIgnoreCase) && overlays.Count > 0)
+            else if (value is JsonArray overlays && (name.Equals("overlays", StringComparison.OrdinalIgnoreCase) || name.Equals("zones", StringComparison.OrdinalIgnoreCase)) && overlays.Count > 0)
             {
                 // Ein Bild je Zeile, wie bei "items".
                 text.AppendLine($"  {Quote(name)}: [");

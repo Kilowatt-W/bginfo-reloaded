@@ -194,6 +194,24 @@ static class EntryPoint
                 return 0;
             }
 
+            if (args.Contains("--register-lockscreen-task"))
+            {
+                AppTaskScheduler.RegisterLockScreen(GetIntOption(args, "--interval-minutes", 60), configSource);
+                return 0;
+            }
+
+            if (args.Contains("--unregister-lockscreen-task"))
+            {
+                AppTaskScheduler.UnregisterLockScreen();
+                LockScreen.Remove();
+                return 0;
+            }
+
+            if (args.Contains("--lockscreen"))
+            {
+                return LockScreen.Run(configSource, GetStringOption(args, "--preview"));
+            }
+
             if (args.Contains("--register-shortcut"))
             {
                 foreach (var path in InfoText.RegisterShortcut(configSource))
@@ -547,7 +565,7 @@ static class EntryPoint
         foreach (var monitor in monitors)
         {
             var (image, choice) = config.ResolveWallpaperFor(baseImage, monitor.Width, monitor.Height);
-            var withPanel = showPanel && (!perMonitor || config.Monitors.Panel == PanelMonitors.All || monitor.IsPrimary);
+            var withPanel = showPanel && (!perMonitor || monitor.Matches(config.Monitors.Panel));
 
             string outputPath;
             if (preview)
@@ -829,6 +847,14 @@ static class EntryPoint
                                                           oder fuer die angegebene Dauer (30m, 2h, 1d)
               BGInfo-Reloaded.exe --show                    Panel wieder einblenden
               BGInfo-Reloaded.exe --toggle                  Umschalten, danach eine kurze Meldung
+              BGInfo-Reloaded.exe --lockscreen              Panel auf den Sperrbildschirm (Administrator/SYSTEM; Profil
+                                                          und Aufloesung aus "lockScreen"); mit --preview <bild.png>
+                                                          nur in Datei rendern
+              BGInfo-Reloaded.exe --register-lockscreen-task [--interval-minutes 60]
+                                                          Task als SYSTEM: Sperrbildschirm beim Systemstart und alle
+                                                          60 Minuten (Administrator, mit --config kombinierbar)
+              BGInfo-Reloaded.exe --unregister-lockscreen-task
+                                                          Diesen Task entfernen und den Sperrbildschirm zuruecknehmen
 
               BGInfo-Reloaded.exe --update --repo org/repo   Prueft GitHub-Releases von org/repo und installiert
                                                            ein neueres Release (Asset "BGInfo-Reloaded.exe" noetig).

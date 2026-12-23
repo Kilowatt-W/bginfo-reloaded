@@ -69,6 +69,19 @@ public sealed partial class MainForm : Form
         MultiSelect = false, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
     };
     private bool _fillingOverlays;
+    // Reiter "Hintergrund": beschriftete Bereiche (zones) und Regeln je Bildschirmanordnung (monitors.layouts).
+    private readonly DataGridView _zones = new()
+    {
+        AllowUserToAddRows = false, AllowUserToResizeRows = false, RowHeadersWidth = 24, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
+    };
+    private bool _fillingZones;
+    private readonly DataGridView _layouts = new()
+    {
+        AllowUserToAddRows = true, AllowUserToResizeRows = false, RowHeadersWidth = 24, SelectionMode = DataGridViewSelectionMode.CellSelect,
+        MultiSelect = false, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
+    };
+    private bool _fillingLayouts;
     private readonly TextBox _itemOnlyOn = new() { Dock = DockStyle.Fill, PlaceholderText = "leer = überall; Muster mit Komma trennen, z. B. SRV-*, *-DC??" };
     private readonly TextBox _itemNotOn = new() { Dock = DockStyle.Fill, PlaceholderText = "Muster mit Komma trennen, z. B. KIOSK-*" };
     private readonly TextBox _itemWhen = new() { Dock = DockStyle.Fill, PlaceholderText = "z. B. {systemtype} = Server   oder   {env:STANDORT} != Berlin   oder   {rampercent} > 85" };
@@ -998,6 +1011,31 @@ public sealed partial class MainForm : Form
         Row(table, "", overlayButtons);
         Row(table, "", Hint("Z. B. ein Firmenlogo in einer Ecke – liegt unter dem Info-Panel. Rand und Höhe in Pixeln bei 100 % Skalierung (Höhe leer = Originalgröße),\r\nDeckkraft 0–100. PNG mit Transparenz; relativ zum Ordner der Konfiguration, im Unterordner backgrounds\\ verteilt „update.backgrounds“ es mit."));
 
+        Heading(table, "Beschriftete Bereiche (Zones)");
+        SetUpZoneGrid();
+        var zoneButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        var addZone = new Button { Text = "Bereich hinzufügen", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        addZone.Click += (_, _) =>
+        {
+            _config.Zones ??= new List<ZoneConfig>();
+            _config.Zones.Add(new ZoneConfig { Title = "Neuer Bereich" });
+            FillZones();
+            Changed();
+        };
+        var removeZone = new Button { Text = "Entfernen", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        removeZone.Click += (_, _) =>
+        {
+            if (_zones.CurrentRow is { } row)
+            {
+                _zones.Rows.Remove(row); // RowsRemoved schreibt zurueck
+            }
+        };
+        zoneButtons.Controls.Add(addZone);
+        zoneButtons.Controls.Add(removeZone);
+        Row(table, "", _zones);
+        Row(table, "", zoneButtons);
+        Row(table, "", Hint("Halbtransparente Flächen mit Titel, auf die Benutzer ihre Desktop-Symbole legen – rein optisch, unter Overlays und Panel.\r\nX/Y = Abstand von der gewählten Ecke, alle Maße in Pixeln bei 100 % Skalierung. Farbe als #RRGGBBAA. Ecken, Rahmen und Titelschrift\r\n(cornerRadius, borderColor, titleColor, titleSize) stehen in der Datei. Die Bereiche bleiben auch bei ausgeblendetem Panel."));
+
         Heading(table, "Mehrere Monitore");
         Row(table, "Bilder", Combo(new[]
         {
@@ -1007,9 +1045,14 @@ public sealed partial class MainForm : Form
         Row(table, "Info-Panel", Combo(new[]
         {
             (PanelMonitors.All, "Auf jedem Monitor"),
-            (PanelMonitors.Primary, "Nur einmal, auf dem primären Monitor")
+            (PanelMonitors.Primary, "Nur einmal, auf dem primären Monitor"),
+            (PanelMonitors.Largest, "Nur auf dem größten Monitor"),
+            (PanelMonitors.External, "Nicht auf dem eingebauten Bildschirm (Notebook angedockt)")
         }, () => _config.Monitors.Panel, v => _config.Monitors.Panel = v));
         Row(table, "", Hint("Die Vorschau zeigt den primären Monitor dieses Rechners."));
+        Row(table, "Profil je Anordnung", _layouts);
+        SetUpLayoutGrid();
+        Row(table, "", Hint("Die erste Regel, deren Bedingung passt, wählt das Profil – z. B. {externalmonitors} > 0 → „Angedockt“, {monitorcount} >= 3 → „Arbeitsplatz“.\r\n„Standardprofil“ = ohne Profil. Mit Autostart „… reagieren (--watch)“ gilt das neue Profil gleich nach dem An- oder Abdocken."));
 
         return ScrollPage("Hintergrund", table);
     }
@@ -1843,6 +1886,53 @@ public sealed partial class MainForm : Form
             }
         }));
         Row(table, "", Hint("Die Werte stammen aus dem Benutzerkontext – sie sind selbst gemeldet, nicht manipulationssicher.\r\nIn den Ordner müssen alle Benutzer schreiben dürfen; je Rechner wird die Datei bei jedem Lauf ersetzt."));
+
+        Heading(table, "Sperrbildschirm");
+        var lockProfile = TextField(() => _config.LockScreen?.Profile ?? "", v =>
+        {
+            _config.LockScreen ??= new LockScreenConfig();
+            _config.LockScreen.Profile = string.IsNullOrWhiteSpace(v) ? null : v.Trim();
+        });
+        lockProfile.PlaceholderText = "leer = Profil des Rechners";
+        Row(table, "Profil", lockProfile);
+        var lockResolution = TextField(() => _config.LockScreen?.Resolution ?? "1920x1080", v =>
+        {
+            _config.LockScreen ??= new LockScreenConfig();
+            _config.LockScreen.Resolution = string.IsNullOrWhiteSpace(v) ? "1920x1080" : v.Trim();
+        });
+        lockResolution.Width = 110;
+        Row(table, "Auflösung", lockResolution);
+        Row(table, "Skalierung in %", Number(50, 500, () => _config.LockScreen?.Scaling ?? 100, v =>
+        {
+            _config.LockScreen ??= new LockScreenConfig();
+            _config.LockScreen.Scaling = (int)v;
+        }));
+        Row(table, "", Action("Vorschau des Sperrbildschirms speichern…", () =>
+        {
+            using var dialog = new SaveFileDialog { Filter = "PNG-Bild (*.png)|*.png|JPEG-Bild (*.jpg)|*.jpg", FileName = "sperrbildschirm.png" };
+            if (dialog.ShowDialog(this) == DialogResult.OK && ((!_dirty && _path != null) || Save(false)))
+            {
+                RunTool($"--lockscreen --preview \"{dialog.FileName}\" --config \"{_path}\"", $"Vorschau gespeichert: {dialog.FileName}");
+            }
+        }));
+        Row(table, "", Hint("Eingerichtet wird je Rechner in einer Konsole „Als Administrator“: BGInfo-Reloaded.exe --register-lockscreen-task --config <Datei>\r\n(Task als SYSTEM, beim Systemstart und alle 60 Minuten; die Konfiguration muss für das Computerkonto lesbar sein).\r\nWindows wertet das Sperrbild nur in Enterprise/Education (bzw. neueren Pro-Fassungen) aus; eine Gruppenrichtlinie für das Sperrbild hat Vorrang.\r\nPlatzhalter wie {username} zeigen dort SYSTEM."));
+
+        Heading(table, "Abrufe per HTTP ({http:…})");
+        var windowsAuth = TextField(() => string.Join(", ", _config.Http?.WindowsAuth ?? new List<string>()), v =>
+        {
+            var hosts = v.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            _config.Http ??= new HttpConfig();
+            _config.Http.WindowsAuth = hosts.Count > 0 ? hosts : null;
+        });
+        windowsAuth.Width = 420;
+        windowsAuth.PlaceholderText = "z. B. cmdb.firma.local, *.firma.local   (leer = nie)";
+        Row(table, "Windows-Anmeldung an", windowsAuth);
+        Row(table, "Zeitlimit in Sekunden", Number(1, 120, () => _config.Http?.TimeoutSeconds ?? 10, v =>
+        {
+            _config.Http ??= new HttpConfig();
+            _config.Http.TimeoutSeconds = (int)v;
+        }));
+        Row(table, "", Hint("Nur an diese Hosts geht die Anmeldung des Benutzers (Kerberos/NTLM), an alle anderen nie. Ist eine Quelle nicht erreichbar,\r\ngilt der zuletzt gelesene Wert. Beispiel: {http:https://cmdb.firma.local/api/pc/{hostname}|$.owner}"));
 
         Heading(table, "Werkzeuge");
         Row(table, "", Action("Vorschau als Bilddatei speichern…", () =>
@@ -2872,7 +2962,149 @@ public sealed partial class MainForm : Form
     };
 
     private static readonly (PanelMonitors? Value, string Text)[] OverlayMonitorChoices =
-        { (null, "wie das Panel"), (PanelMonitors.All, "jeder Monitor"), (PanelMonitors.Primary, "nur primärer") };
+    {
+        (null, "wie das Panel"), (PanelMonitors.All, "jeder Monitor"), (PanelMonitors.Primary, "nur primärer"),
+        (PanelMonitors.Largest, "nur größter"), (PanelMonitors.External, "nicht eingebauter")
+    };
+
+    // ------------------------------------------------------------------ Bereiche (zones)
+
+    private void SetUpZoneGrid()
+    {
+        _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = "title", HeaderText = "Titel", Width = LogicalToDeviceUnits(170) });
+        var position = new DataGridViewComboBoxColumn { Name = "position", HeaderText = "Ecke", Width = LogicalToDeviceUnits(110), FlatStyle = FlatStyle.Flat };
+        position.Items.AddRange(OverlayPositions.Select(p => (object)p.Text).ToArray());
+        _zones.Columns.Add(position);
+        foreach (var (name, header) in new[] { ("x", "X"), ("y", "Y"), ("width", "Breite"), ("height", "Höhe") })
+        {
+            _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = header, Width = LogicalToDeviceUnits(55) });
+        }
+        _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = "background", HeaderText = "Farbe", Width = LogicalToDeviceUnits(90), ToolTipText = "#RRGGBBAA, z. B. #FFFFFF20" });
+        var monitors = new DataGridViewComboBoxColumn { Name = "monitors", HeaderText = "Monitore", Width = LogicalToDeviceUnits(120), FlatStyle = FlatStyle.Flat };
+        monitors.Items.AddRange(OverlayMonitorChoices.Select(m => (object)m.Text).ToArray());
+        _zones.Columns.Add(monitors);
+        _zones.Size = new Size(LogicalToDeviceUnits(820), LogicalToDeviceUnits(130));
+        _zones.CurrentCellDirtyStateChanged += (_, _) =>
+        {
+            if (_zones.IsCurrentCellDirty && _zones.CurrentCell is DataGridViewComboBoxCell)
+            {
+                _zones.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        };
+        _zones.CellValueChanged += (_, _) => StoreZones();
+        _zones.RowsRemoved += (_, _) => StoreZones();
+        _zones.DataError += (_, e) => e.ThrowException = false;
+        _loaders.Add(FillZones);
+    }
+
+    private void FillZones()
+    {
+        _fillingZones = true;
+        try
+        {
+            _zones.Rows.Clear();
+            foreach (var zone in _config.Zones ?? new List<ZoneConfig>())
+            {
+                var index = _zones.Rows.Add(zone.Title ?? "",
+                    OverlayPositions.First(p => p.Value == zone.Position).Text,
+                    zone.X.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    zone.Y.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    zone.Width.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    zone.Height.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    zone.Background,
+                    OverlayMonitorChoices.First(m => m.Value == zone.Monitors).Text);
+                // Werte, die die Tabelle nicht zeigt (Ecken, Rahmen, Titelschrift), bleiben am Objekt.
+                _zones.Rows[index].Tag = zone;
+            }
+        }
+        finally
+        {
+            _fillingZones = false;
+        }
+    }
+
+    private void StoreZones()
+    {
+        if (_fillingZones || _loading)
+        {
+            return;
+        }
+        static int? Number(object? value) =>
+            int.TryParse(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)?.Trim(), out var number) ? number : null;
+
+        var list = new List<ZoneConfig>();
+        foreach (DataGridViewRow row in _zones.Rows)
+        {
+            var zone = row.Tag as ZoneConfig ?? new ZoneConfig();
+            var position = row.Cells["position"].Value as string;
+            var monitors = row.Cells["monitors"].Value as string;
+            zone.Title = (row.Cells["title"].Value as string ?? "").Trim();
+            zone.Position = OverlayPositions.FirstOrDefault(p => p.Text == position, OverlayPositions[0]).Value;
+            zone.X = Math.Clamp(Number(row.Cells["x"].Value) ?? 40, -10000, 10000);
+            zone.Y = Math.Clamp(Number(row.Cells["y"].Value) ?? 40, -10000, 10000);
+            zone.Width = Math.Clamp(Number(row.Cells["width"].Value) ?? 400, 10, 10000);
+            zone.Height = Math.Clamp(Number(row.Cells["height"].Value) ?? 300, 10, 10000);
+            zone.Background = (row.Cells["background"].Value as string)?.Trim() is { Length: > 0 } color ? color : "#FFFFFF20";
+            zone.Monitors = OverlayMonitorChoices.FirstOrDefault(m => m.Text == monitors, OverlayMonitorChoices[0]).Value;
+            list.Add(zone);
+        }
+        _config.Zones = list.Count > 0 ? list : null;
+        Changed();
+    }
+
+    // ------------------------------------------------------------------ Profil je Bildschirmanordnung
+
+    private void SetUpLayoutGrid()
+    {
+        _layouts.Columns.Add(new DataGridViewTextBoxColumn { Name = "when", HeaderText = "Bedingung", Width = LogicalToDeviceUnits(300) });
+        _layouts.Columns.Add(new DataGridViewTextBoxColumn { Name = "profile", HeaderText = "Profil", Width = LogicalToDeviceUnits(180) });
+        _layouts.Size = new Size(LogicalToDeviceUnits(540), LogicalToDeviceUnits(100));
+        _layouts.CellValueChanged += (_, _) => StoreLayouts();
+        _layouts.RowsRemoved += (_, _) => StoreLayouts();
+        _layouts.DataError += (_, e) => e.ThrowException = false;
+        _loaders.Add(FillLayouts);
+    }
+
+    private void FillLayouts()
+    {
+        _fillingLayouts = true;
+        try
+        {
+            _layouts.Rows.Clear();
+            foreach (var rule in _config.Monitors.Layouts ?? new List<LayoutRule>())
+            {
+                _layouts.Rows.Add(rule.When ?? "", rule.Profile ?? "");
+            }
+        }
+        finally
+        {
+            _fillingLayouts = false;
+        }
+    }
+
+    private void StoreLayouts()
+    {
+        if (_fillingLayouts || _loading)
+        {
+            return;
+        }
+        var list = new List<LayoutRule>();
+        foreach (DataGridViewRow row in _layouts.Rows)
+        {
+            if (row.IsNewRow)
+            {
+                continue;
+            }
+            var when = (row.Cells["when"].Value as string ?? "").Trim();
+            var profile = (row.Cells["profile"].Value as string ?? "").Trim();
+            if (when.Length > 0 || profile.Length > 0)
+            {
+                list.Add(new LayoutRule { When = when, Profile = profile });
+            }
+        }
+        _config.Monitors.Layouts = list.Count > 0 ? list : null;
+        Changed();
+    }
 
     /// <summary>Spalten der Overlay-Tabelle anlegen und die Ereignisse verbinden (einmal beim Aufbau).</summary>
     private void SetUpOverlayGrid()

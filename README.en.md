@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.29.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.30.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -140,6 +140,10 @@ is a trademark of Microsoft.
 - Event log: last blue screen, unexpected shutdowns, number of errors per log, last event of an ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`).
 - Hide the panel before sharing the screen: `--hide [duration]`, `--show`, `--toggle` (start menu shortcut), automatically during a presentation/full screen (`panel.hideInPresentation`).
 - System information as text: `--copy-info` (clipboard, with a start menu shortcut via `--register-shortcut`) and `--print-info` – for pasting into a ticket.
+- Values from the network: `{http:URL|$.path}` reads a value from an HTTP or JSON response (e.g. a CMDB), with a cache of the last value and Windows sign-in only to approved hosts.
+- Lock screen: `--lockscreen` or `--register-lockscreen-task` (task as SYSTEM) with its own profile and a fixed resolution (`lockScreen`).
+- Panel per monitor arrangement: only on the largest monitor or not on the built-in notebook screen (`monitors.panel`), profile per arrangement (`monitors.layouts`, `{monitorcount}`, `{externalmonitors}`).
+- Labelled areas (`zones`): semi-transparent areas with a title on which users arrange their desktop icons.
 - Panel looks: rounded corners, drop shadow, placement above or next to the taskbar.
 - Version and description of the configuration file (`version`, `description`, `{configversion}`);
   saved files get explanatory default comments.

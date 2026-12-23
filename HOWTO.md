@@ -41,7 +41,13 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
   wird passend skaliert und wirkt auf jedem Monitor gleich groß.
 - **Eigenes Hintergrundbild je Auflösung** – z. B. `wallpaper_3440x1440.jpg`, sonst das Standardbild.
 - **Mehrere Monitore** – je Monitor ein eigenes Bild in dessen Auflösung; das Panel wahlweise auf
-  allen Monitoren oder nur einmal auf dem primären.
+  allen Monitoren, nur auf dem primären, dem größten oder – beim angedockten Notebook – nicht auf dem
+  eingebauten Bildschirm. Je Bildschirmanordnung lässt sich ein eigenes Profil wählen.
+- **Beschriftete Bereiche** – halbtransparente Flächen mit Titel („Projekte“, „Werkzeuge“), auf die
+  Benutzer ihre Desktop-Symbole legen.
+- **Sperrbildschirm** – das Panel auch auf dem Sperrbildschirm, mit eigenem Profil (`--lockscreen`).
+- **Werte aus dem Netz** – `{http:…}` holt einen Wert aus einer HTTP-Antwort oder einem JSON-Feld,
+  z. B. den zuständigen Betreuer aus der CMDB.
 - **Reagiert auf Auflösungswechsel** – im Überwachungsmodus (`--watch`) wird bei Änderung von
   Auflösung oder Skalierung automatisch neu gerendert.
 - **QR-Code im Panel** – Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
@@ -211,6 +217,9 @@ BGInfo-Reloaded.exe --register-task            4. künftig automatisch aktualisi
 | `--copy-info` | dasselbe in die Zwischenablage, mit kurzer Meldung |
 | `--register-shortcut` / `--unregister-shortcut` | Verknüpfungen „Systeminfos kopieren“ und „Systeminfos aus-einblenden“ im Startmenü des Benutzers anlegen bzw. entfernen |
 | `--hide [dauer]` / `--show` / `--toggle` | Panel ausblenden (bis `--show`, zur nächsten Anmeldung oder für `30m`/`2h`/`1d`), wieder einblenden, umschalten – siehe „Panel ausblenden“ |
+| `--lockscreen` | Panel auf den Sperrbildschirm (als Administrator bzw. SYSTEM); mit `--preview <bild.png>` nur in eine Datei rendern – siehe „Sperrbildschirm“ |
+| `--register-lockscreen-task [--interval-minutes 60]` | Task als SYSTEM einrichten: Sperrbildschirm beim Systemstart und alle 60 Minuten (als Administrator) |
+| `--unregister-lockscreen-task` | diesen Task entfernen und das eigene Sperrbild zurücknehmen |
 | `--register-task` | Autostart einrichten: bei Anmeldung + alle 30 Minuten |
 | `--register-task --interval-minutes <n>` | eigenes Intervall; `0` = nur bei Anmeldung |
 | `--register-task --config <pfad\|url>` | Autostart mit fester Konfigurationsquelle |
@@ -568,7 +577,8 @@ Hintergrund, z. B. ein Firmenlogo:
 - `height`: Höhe in Pixeln, ohne Angabe die Originalgröße. Rand und Höhe gelten bei 100 % und wachsen
   mit der Windows-Skalierung; zu groß für den Bildschirm wird verkleinert.
 - `opacity`: Deckkraft 0–100 (Standard 100).
-- `monitors`: `All` (jeder Monitor) oder `Primary` (nur der primäre); ohne Angabe wie `monitors.panel`.
+- `monitors`: `All` (jeder Monitor), `Primary` (nur der primäre), `Largest` (nur der größte) oder
+  `External` (nicht der eingebaute Bildschirm); ohne Angabe wie `monitors.panel`.
 - Overlays liegen unter dem Panel und halten mit `panel.avoidTaskbar` ebenfalls Abstand zur Taskleiste.
   Auf Rechnern, für die eine Rechnergruppe das Panel abschaltet, erscheinen sie nicht.
 
@@ -581,6 +591,34 @@ Hintergrund, z. B. ein Firmenlogo:
 - Im Editor: Reiter „Inhalt“, Knopf „+ Bild“ (Höhe, Ausrichtung, Datei wählen), und Reiter
   „Hintergrund“, Abschnitt „Bilder auf dem Hintergrund (Overlays)“. Gewählte Dateien im Ordner der
   Konfiguration oder darunter werden relativ eingetragen.
+
+### Beschriftete Bereiche (`zones`)
+
+Seit 2.30.0 lassen sich auf dem Hintergrund Bereiche mit Titel zeichnen – halbtransparente Flächen,
+auf die Benutzer ihre Desktop-Symbole ordnen (rein optisch, die Symbole bleiben, wo sie sind):
+
+```jsonc
+"zones": [
+  { "title": "Projekte", "position": "TopLeft", "x": 40, "y": 40, "width": 420, "height": 300 },
+  { "title": "Werkzeuge", "position": "TopLeft", "x": 40, "y": 370, "width": 420, "height": 220,
+    "background": "#2060C040", "borderColor": "#FFFFFF60", "cornerRadius": 16 }
+]
+```
+
+- `position`: Ecke bzw. Kante wie beim Panel (`TopLeft` … `BottomRight`, Standard `TopLeft`); `x`/`y`
+  sind der Abstand von dieser Ecke (bei `TopCenter`, `Center` usw. der Versatz von der Mitte).
+- `x`, `y`, `width`, `height` in Pixeln bei 100 % – sie wachsen mit der Windows-Skalierung. Gemessen
+  wird im Arbeitsbereich, mit `panel.avoidTaskbar` also neben der Taskleiste.
+- `background`: Füllfarbe als `#RRGGBBAA` (Standard `#FFFFFF20`), `cornerRadius` (Standard 12),
+  `borderColor` (ohne Angabe kein Rahmen).
+- `title` steht oben links im Bereich, fett in der Schrift des Panels; `titleColor` (Standard weiß)
+  und `titleSize` (ohne Angabe `font.headerSize`).
+- `monitors`: wie bei `overlays`; ohne Angabe wie `monitors.panel`.
+- Bereiche liegen unter Overlays und Panel und bleiben auch, wenn das Panel ausgeblendet ist oder eine
+  Rechnergruppe es abschaltet. Sie richten sich nicht nach dem Symbolraster von Windows – bei anderer
+  Auflösung oder Skalierung liegen die Symbole eventuell nicht mehr genau darin.
+- Im Editor: Reiter „Hintergrund“, Abschnitt „Beschriftete Bereiche (Zones)“. Ecken, Rahmen und
+  Titelschrift stehen nur in der Datei.
 
 ### Pfad des Hintergrundbilds (`wallpaper.path`)
 
@@ -672,6 +710,13 @@ eingetragen, wie es heißt, und steht in der Liste als „Standardbild (die ausg
 | | `Single` | ein Bild für den primären Monitor; Windows zeigt dasselbe Bild auf allen Monitoren |
 | `panel` | `All` (Standard) | Info-Panel auf jedem Monitor |
 | | `Primary` | Info-Panel nur einmal, auf dem primären Monitor; die übrigen bekommen nur den Hintergrund |
+| | `Largest` | Info-Panel nur auf dem größten Monitor (Pixelfläche; bei Gleichstand der primäre) |
+| | `External` | nicht auf dem eingebauten Bildschirm: der primäre, wenn er extern ist, sonst der größte externe; ohne externen Monitor der primäre (für angedockte Notebooks) |
+| `layouts` | Liste von Regeln | Profil je Bildschirmanordnung, siehe unten |
+
+Ob ein Bildschirm eingebaut ist, meldet Windows (Anschlussart „intern“ bzw. eingebettetes
+DisplayPort). Der Entwicklungsrechner hat nur einen Monitor – echte Mehrmonitor-Anordnungen sind
+nicht getestet.
 
 `panel` wirkt nur bei `PerMonitor` – bei `Single` erscheint das eine Bild samt Panel zwangsläufig auf
 allen Monitoren. Steht Windows auf „Übergreifend“, wird bei `PerMonitor` auf „Ausfüllen“ umgestellt,
@@ -679,6 +724,31 @@ weil sich ein übergreifendes Bild nicht mit Bildern je Monitor verträgt. Ist d
 Windows-Schnittstelle nicht verfügbar (z. B. Server Core), wird automatisch wie bei `Single`
 gearbeitet; im Log steht dann eine Warnung. Mit `--preview bild.png` entsteht je Monitor eine Datei
 (`bild.png` für den primären, `bild_m2.png` usw. für die übrigen).
+
+**Profil je Bildschirmanordnung (`monitors.layouts`, seit 2.30.0):** die erste Regel, deren
+Bedingung passt, wählt ein Profil derselben Datei – z. B. ein großes Panel am Arbeitsplatz mit drei
+Monitoren und ein kleines unterwegs:
+
+```jsonc
+"monitors": {
+  "panel": "External",
+  "layouts": [
+    { "when": "{monitorcount} >= 3", "profile": "Arbeitsplatz" },
+    { "when": "{externalmonitors} > 0", "profile": "Angedockt" },
+    { "when": "{monitorcount} = 1", "profile": "Standardprofil" }
+  ]
+}
+```
+
+- Bedingungen wie bei `when` einer Zeile; dazu passen `{monitorcount}` (Anzahl der Monitore) und
+  `{externalmonitors}` (Anzahl der nicht eingebauten).
+- `profile`: ein Profil aus `profiles` dieser Datei, `Standardprofil` für die Datei ohne Profil.
+- Ausgewertet wird nach der Rechnergruppe und genau eine Stufe tief: die Regeln stehen im
+  Standardprofil (bzw. im Profil der Gruppe), die des gewählten Profils werden nicht mehr geprüft.
+  Bei einer Gruppe mit eigener Datei (`config`) gelten die Regeln und Profile dieser Datei.
+- Mit dem Autostart „… reagiert auf Auflösungswechsel“ (`--watch`) gilt das neue Profil gleich nach
+  dem An- oder Abdocken, sonst beim nächsten Lauf. Im Log steht, welche Regel gegriffen hat.
+- Im Editor: Reiter „Hintergrund“, Abschnitt „Mehrere Monitore“.
 
 Als Hintergrundbild funktionieren JPG, PNG, BMP, GIF und TIFF. WebP wird nicht gelesen – dann
 erscheint das Panel auf der einfarbigen Fläche aus `backgroundColor`.
@@ -924,6 +994,7 @@ stehen.
 | `{gpu}`, `{disk}` | Grafikkarte, physische Datenträger mit Größe |
 | `{rampercent}`, `{battery}` | belegter Arbeitsspeicher und Akkustand in Prozent |
 | `{monitors}` | Anzahl und Auflösung aller Monitore |
+| `{monitorcount}`, `{externalmonitors}` | Anzahl der Monitore bzw. der nicht eingebauten, als Zahl (für `monitors.layouts`) |
 | `{now}` | aktuelles Datum und Uhrzeit |
 | `{appversion}` | Version von BGInfo-Reloaded |
 | `{configversion}` | Version der Konfigurationsdatei – der Wert von `"version"` ganz oben in der Datei |
@@ -945,6 +1016,32 @@ stehen.
 | `{unexpectedshutdowns:Zeitraum}` | `{unexpectedshutdowns:30d}` – unerwartete Abschaltungen im Zeitraum (`30m`, `24h`, `7d`) |
 | `{eventcount:Protokoll,Stufe,Zeitraum}` | `{eventcount:System,Error,24h}` – Anzahl Ereignisse; Stufe `Critical`, `Error`, `Warning`, `Information`, `Verbose` (auch deutsch) oder `*` für alle |
 | `{lastevent:Protokoll,ID}` | `{lastevent:Application,1000}` – Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID, z. B. `2026-12-20 14:03 (Application Error: outlook.exe)`; leer, wenn keins |
+| `{http:URL\|$.pfad}` | `{http:https://cmdb.firma.local/api/pc/{hostname}\|$.owner.name}` – Wert aus einer HTTP-Antwort, siehe unten |
+
+**Werte aus dem Netz (`{http:…}`, seit 2.30.0):** ruft die Adresse ab und setzt einen Wert der
+Antwort ein – ohne `|` die erste nicht-leere Zeile, mit `|$.pfad` ein Feld aus JSON:
+
+| Pfad | Bedeutung |
+|---|---|
+| `$` | die ganze Antwort |
+| `$.owner.name` | Feld `name` im Objekt `owner` |
+| `$.rooms[0].number` | erstes Element einer Liste |
+| `$['mit punkt']` | Feldname mit Sonderzeichen |
+
+- Platzhalter in der Adresse werden URL-kodiert eingesetzt (`{hostname}`, `{serial}` …). `http://`
+  und `https://` sind erlaubt; je Lauf wird jede Adresse nur einmal abgerufen, auch wenn mehrere
+  Zeilen verschiedene Felder daraus lesen.
+- Text erscheint ohne Anführungszeichen, Zahlen und `true`/`false` wie geschrieben, Objekte und
+  Listen als JSON; fehlt das Feld, steht `n/a` da.
+- Ist die Quelle nicht erreichbar (Zeitlimit `http.timeoutSeconds`, Standard 10 s, Fehlerstatus,
+  oder eine HTML-Seite wie die Anmeldeseite eines WLANs), gilt der zuletzt gelesene Wert – zeitlich
+  unbegrenzt, je Benutzer in `%LOCALAPPDATA%\BGInfo-Reloaded\http-cache.json`. Gab es noch keinen,
+  steht `n/a` da.
+- Die Windows-Anmeldung (Kerberos/NTLM) geht nur an Hosts aus `http.windowsAuth`, z. B.
+  `"http": { "windowsAuth": [ "cmdb.firma.local", "*.firma.local" ] }`; an alle anderen nie. Mit
+  Anmeldung folgt der Abruf keiner Weiterleitung.
+- Ein Abfrageteil der Adresse (`?token=…`) erscheint nicht im Log. Zugangsdaten gehören trotzdem
+  nicht in eine Konfiguration, die alle Benutzer lesen.
 
 **Ereignisprotokoll** (seit 2.29.0): `{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}` und
 `{lastevent:…}` lesen das Windows-Ereignisprotokoll – nur lesend, je Abfrage höchstens 15 Sekunden.
@@ -1200,6 +1297,45 @@ Bildschirmpräsentation, ein Video im Vollbild). Das wirkt mit dem Autostart „
 Auflösungswechsel“ (`--watch`) binnen 15 Sekunden, sonst erst beim nächsten Lauf. Ob gerade in Teams
 o. Ä. geteilt wird, erkennt Windows nicht – dafür ist `--toggle` gedacht.
 
+## Sperrbildschirm (`--lockscreen`)
+
+Seit 2.30.0 kann das Panel auch auf den Sperrbildschirm – etwa Rechnername und Helpdesk-Nummer für
+jemanden, der vor einem gesperrten Gerät steht. Eingerichtet wird je Rechner einmal, in einer Konsole
+„Als Administrator“:
+
+```
+BGInfo-Reloaded.exe --register-lockscreen-task --config \\fileserver.example.com\share\BGInfo-Reloaded.json
+```
+
+Das legt den Task „BGInfo-Reloaded - Lockscreen“ an: als SYSTEM, beim Systemstart und danach alle
+60 Minuten (`--interval-minutes`, `0` = nur beim Systemstart), und startet ihn einmal. Entfernen mit
+`--unregister-lockscreen-task` – das nimmt auch das Sperrbild zurück.
+
+```jsonc
+"lockScreen": {
+  "profile": "Sperrbildschirm",   // weglassen = Profil des Rechners (Rechnergruppe bzw. Standardprofil)
+  "resolution": "1920x1080",      // Größe des Bilds
+  "scaling": 100                  // Skalierung für Schrift und Abstände in Prozent
+}
+```
+
+- Der Task läuft ohne angemeldeten Benutzer und kennt dessen Bildschirm nicht – deshalb die feste
+  Auflösung. Windows passt das Bild an den Bildschirm an.
+- Ein eigenes Profil empfiehlt sich: Platzhalter wie `{username}` zeigen dort `SYSTEM`, und
+  benutzerbezogene Werte (`{http:…}` mit Anmeldung, `HKCU`) fehlen.
+- Hintergrund ist `wallpaper.path` des Profils; ohne Angabe eine einfarbige Fläche
+  (`wallpaper.backgroundColor`) – das Wallpaper eines Benutzers gibt es dort nicht.
+- Das Bild liegt unter `%ProgramData%\BGInfo-Reloaded\lockscreen\` (je Lauf mit neuem Namen) und wird
+  über den Registry-Schlüssel `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\PersonalizationCSP`
+  gesetzt. Den wertet Windows nur in Enterprise und Education (bzw. neueren Pro-Fassungen) aus.
+- Gibt eine Gruppenrichtlinie das Sperrbild vor („Bestimmtes Standardbild für den Sperrbildschirm
+  erzwingen“), lässt BGInfo-Reloaded es mit einer Warnung im Log unverändert.
+- Auf Rechnern, für die eine Rechnergruppe das Panel abschaltet, bleibt der Sperrbildschirm unverändert.
+- Die Konfiguration muss für das Computerkonto lesbar sein (Share-Rechte für „Domänencomputer“).
+- Log des Tasks: `%SystemRoot%\System32\config\systemprofile\AppData\Local\BGInfo-Reloaded\bginfo.log`.
+- Ausprobieren ohne Administratorrechte: `BGInfo-Reloaded.exe --lockscreen --preview sperr.png`
+  rendert nur in eine Datei. Im Editor: Reiter „Autostart und Werkzeuge“, Abschnitt „Sperrbildschirm“.
+
 ## Autostart
 
 ```
@@ -1272,6 +1408,7 @@ Ab 256 KB wird die Datei zu `bginfo.log.old`; es bleibt genau eine Vorgängerdat
 | `original_copy.jpg` | gesicherte Kopie des Originals, falls Windows nur eine eigene Arbeitskopie kannte |
 | `config.cache.json` | letzte erfolgreich geladene zentrale Konfiguration |
 | `include.cache.json` | letzte erfolgreich geladene zentrale `include`-Datei |
+| `http-cache.json` | zuletzt gelesene Werte von `{http:…}` (Schlüssel als Hash der Adresse) |
 | `bginfo.log`, `bginfo.log.old` | Protokoll |
 | `update.json` | gemerktes Repository für `--update` |
 

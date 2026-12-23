@@ -41,7 +41,12 @@ public sealed class ValueResolver
     public ValueResolver(AppConfig config, FormatConfig format) : this(config.Fields, config.Version, format)
     {
         _profileName = config.ActiveProfile;
+        _http = config.Http;
     }
+
+    /// <summary>Einstellungen fuer {http:...} und die Antworten dieses Laufs (je Adresse einmal abrufen).</summary>
+    private readonly HttpConfig? _http;
+    private readonly Dictionary<string, string?> _httpBodies = new(StringComparer.Ordinal);
 
     /// <summary>Das Profil, aus dem die Konfiguration stammt - null = Standardprofil.</summary>
     private readonly string? _profileName;
@@ -94,7 +99,8 @@ public sealed class ValueResolver
         ("{uptime:Format}", "Laufzeit mit eigenem Format"),
         ("{unexpectedshutdowns:30d}", "Unerwartete Abschaltungen (Kernel-Power 41) im Zeitraum: 30m, 24h, 7d"),
         ("{eventcount:System,Error,24h}", "Anzahl Ereignisse je Protokoll, Stufe (Critical, Error, Warning, Information, *) und Zeitraum"),
-        ("{lastevent:Application,1000}", "Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID (leer, wenn keins)")
+        ("{lastevent:Application,1000}", "Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID (leer, wenn keins)"),
+        ("{http:https://server/api?pc={hostname}|$.owner}", "Wert aus einer HTTP-Antwort (JSON-Pfad nach |, ohne | die erste Zeile)")
     };
 
     /// <summary>
@@ -164,6 +170,8 @@ public sealed class ValueResolver
         new("rampercent", "Belegter Arbeitsspeicher in Prozent", GetRamPercent),
         new("battery", "Ladestand des Akkus", () => WithUnit(ReadWmi("Win32_Battery", "EstimatedChargeRemaining", null), "%")),
         new("monitors", "Anzahl und Auflösung aller Monitore", () => { var all = WallpaperInterop.GetMonitors(); return $"{all.Count}: {string.Join(", ", all.Select(m => $"{m.Width} x {m.Height}"))}"; }),
+        new("monitorcount", "Anzahl der Monitore (Zahl, z. B. für monitors.layouts)", () => WallpaperInterop.GetMonitors().Count.ToString()),
+        new("externalmonitors", "Anzahl der Monitore, die nicht eingebaut sind (Notebook angedockt: > 0)", () => WallpaperInterop.CountExternalMonitors().ToString()),
         new("now", "Aktuelles Datum und Uhrzeit", () => ValueFormat.FormatDateTime(DateTime.Now)),
         new("appversion", "Version von BGInfo-Reloaded", () => GitHubUpdater.CurrentVersion.ToString()),
         // Den Wert liefert ResolveUncached aus der Konfiguration; hier steht nur der Rueckfall ohne Angabe.
@@ -186,8 +194,77 @@ public sealed class ValueResolver
         }
         // Vor jedem Aufloesen: ein anderer Resolver kann auf diesem Thread inzwischen seine gesetzt haben.
         ValueFormat.Current = _format;
-        return TokenPattern.Replace(template, match =>
+        if (template.Contains("{http:", StringComparison.OrdinalIgnoreCase))
+        {
+            return ExpandWithHttp(template, encode);
+        }
+        return ExpandSimple(template, encode);
+    }
+
+    private string ExpandSimple(string template, Func<string, string>? encode) =>
+        TokenPattern.Replace(template, match =>
             Resolve(match.Groups[1].Value.Trim()) is { } value ? encode?.Invoke(value) ?? value : match.Value);
+
+    /// <summary>
+    /// {http:...} darf selbst Platzhalter enthalten ({http:https://srv/api?pc={hostname}|$.owner}) - die
+    /// werden zuerst URL-kodiert eingesetzt, dann wird abgerufen. Das Ergebnis wird nicht noch einmal
+    /// nach Platzhaltern durchsucht (eine Antwort darf geschweifte Klammern enthalten).
+    /// </summary>
+    private string ExpandWithHttp(string template, Func<string, string>? encode)
+    {
+        var result = new System.Text.StringBuilder();
+        var position = 0;
+        while (position < template.Length)
+        {
+            var start = template.IndexOf("{http:", position, StringComparison.OrdinalIgnoreCase);
+            if (start < 0)
+            {
+                break;
+            }
+            // Passende schliessende Klammer suchen (innere Platzhalter mitzaehlen).
+            var depth = 0;
+            var end = -1;
+            for (var i = start; i < template.Length; i++)
+            {
+                if (template[i] == '{')
+                {
+                    depth++;
+                }
+                else if (template[i] == '}' && --depth == 0)
+                {
+                    end = i;
+                    break;
+                }
+            }
+            if (end < 0)
+            {
+                break;
+            }
+            result.Append(ExpandSimple(template[position..start], encode));
+            var inner = template[(start + "{http:".Length)..end];
+            var (url, path) = HttpTags.Split(inner);
+            // Ein angehaengtes Kuerzen ({http:...|$.a,20}) gehoert zum Pfad bzw. zur Adresse - abtrennen.
+            var cutSuffix = "";
+            var cutSource = path ?? url;
+            if (CutPattern.Match(cutSource) is { Success: true } cut)
+            {
+                cutSuffix = cutSource[cut.Index..];
+                if (path != null)
+                {
+                    path = path[..cut.Index];
+                }
+                else
+                {
+                    url = url[..cut.Index];
+                }
+            }
+            var token = "http:" + ExpandSimple(url, UrlEncode) + (path != null ? "|" + path : "") + cutSuffix;
+            var value = Resolve(token) ?? NotAvailable;
+            result.Append(encode?.Invoke(value) ?? value);
+            position = end + 1;
+        }
+        result.Append(ExpandSimple(template[position..], encode));
+        return result.ToString();
     }
 
     /// <summary>URL-Kodierung eines eingesetzten Werts fuer "urlEncode" (Leerzeichen als %20).</summary>
@@ -284,6 +361,7 @@ public sealed class ValueResolver
                 case "unexpectedshutdowns": return EventLogTags.UnexpectedShutdowns(argument);
                 case "eventcount": return EventLogTags.EventCount(argument);
                 case "lastevent": return EventLogTags.LastEvent(argument);
+                case "http": return HttpTags.Read(argument, _http, _httpBodies);
                 default: return null;
             }
         }

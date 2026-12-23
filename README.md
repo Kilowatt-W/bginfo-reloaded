@@ -13,7 +13,7 @@ einer einzigen, fensterlosen `BGInfo-Reloaded.exe` (self-contained, auf dem Ziel
 vorinstalliert sein, kein PowerShell zur Laufzeit). Inhalt und Aussehen des Panels kommen aus einer
 zentral verteilbaren `BGInfo-Reloaded.json`, die sich mit dem mitgelieferten Editor bearbeiten lässt.
 
-Stand: Version 2.29.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
+Stand: Version 2.30.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
 
 - **Bedienung, alle Aufrufe, Konfiguration und Fehlersuche:** [HOWTO.md](HOWTO.md)
   ([English](HOWTO.en.md))
@@ -137,6 +137,10 @@ Windows ist eine Marke von Microsoft.
 - Ereignisprotokoll: letzter Bluescreen, unerwartete Abschaltungen, Anzahl Fehler je Protokoll, letztes Ereignis einer ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`).
 - Panel ausblenden vor einer Bildschirmfreigabe: `--hide [Dauer]`, `--show`, `--toggle` (Startmenü-Verknüpfung), automatisch bei Präsentation/Vollbild (`panel.hideInPresentation`).
 - Systeminfos als Text: `--copy-info` (Zwischenablage, mit Startmenü-Verknüpfung über `--register-shortcut`) und `--print-info` – zum Einfügen ins Ticket.
+- Werte aus dem Netz: `{http:URL|$.pfad}` liest einen Wert aus einer HTTP- bzw. JSON-Antwort (z. B. CMDB), mit Cache des letzten Werts und Windows-Anmeldung nur an freigegebene Hosts.
+- Sperrbildschirm: `--lockscreen` bzw. `--register-lockscreen-task` (Task als SYSTEM) mit eigenem Profil und fester Auflösung (`lockScreen`).
+- Panel je Bildschirmanordnung: nur auf dem größten Monitor oder nicht auf dem eingebauten Notebook-Bildschirm (`monitors.panel`), Profil je Anordnung (`monitors.layouts`, `{monitorcount}`, `{externalmonitors}`).
+- Beschriftete Bereiche (`zones`): halbtransparente Flächen mit Titel, auf die Benutzer ihre Desktop-Symbole legen.
 - Panel-Optik: abgerundete Ecken, Schlagschatten, Platzierung über bzw. neben der Taskleiste.
 - Version und Beschreibung der Konfigurationsdatei (`version`, `description`, `{configversion}`);
   gespeicherte Dateien bekommen erläuternde Standardkommentare.
