@@ -96,7 +96,12 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   `SupportedOSPlatform("windows")`-Analyzer sauber frei für die WMI/Registry/P-Invoke-Aufrufe, ohne
   eine echte Windows-Desktop-SDK-Abhängigkeit (WPF/WinForms) zu brauchen. Nicht auf `net10.0` zurück
   ändern, sonst tauchen CA1416-Warnungen für jeden Windows-API-Aufruf auf. Beim nächsten Wechsel
-  (.NET 12 LTS, Ende 2027) Workflow (`dotnet-version`) und die Paketversionen mitziehen.
+  (.NET 12 LTS, Ende 2027) Workflow (`dotnet-version`) und die Paketversionen mitziehen. .NET 11 (STS) bringt
+  nichts: gleiches Support-Ende 2028-11-14 wie .NET 10.
+- **Self-contained: die Laufzeit kommt vom Build-SDK.** Die exe enthält die .NET-Laufzeit, die das SDK beim
+  `dotnet publish` als neueste kennt (2.26.0 mit SDK 11.0.100: 10.0.15; 2.26.1 mit SDK 11.0.101: 10.0.16).
+  Monatliche .NET-Sicherheitspatches erreichen die Clients also nur über ein aktuelles SDK auf dem
+  Build-Rechner und einen neuen Build. Der Release-Workflow holt mit `dotnet-version: 10.0.x` immer das neueste.
 - **Single-File ohne `IncludeAllContentForSelfExtract`** (seit 2.23.0): die Assemblys laufen aus dem
   Speicher, nicht mehr aus einem Entpackordner unter `%TEMP%` (SDK-Warnung NETSDK1244, schnellerer
   Start). `AppContext.BaseDirectory` zeigt trotzdem nicht verlässlich auf den Programmordner – weiter
@@ -173,6 +178,8 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
 - **Signieren (`Build.ps1 -SignCertThumbprint`, seit 2.22.2)**: nur lokal, der Fingerabdruck kommt
   ausschließlich als Parameter (keine Einstellungsdatei im Repo, weil das Zertifikat Firmennamen
   trägt; welches Zertifikat, steht in `CLAUDE.local.md`). Der Release-Workflow baut unsigniert.
+  Immer mit `-TimestampServer` signieren (seit 2.26.1): ohne Zeitstempel wird die Signatur aller
+  verteilten exe mit Ablauf des Zertifikats ungültig, und das Ordner-Update vergleicht Signaturen.
   `$OutputDirectory` wird erst im Rumpf vorbelegt – Windows PowerShell 5.1 lässt `$PSScriptRoot`
   im param-Block bei `-File` leer.
 - **`src/nuget.config`** bindet nuget.org projektlokal ein, weil auf dem

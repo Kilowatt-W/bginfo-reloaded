@@ -23,8 +23,8 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <PublishTrimmed>false</PublishTrimmed>
 
-    <Version>2.26.0</Version>
-    <FileVersion>2.26.0.0</FileVersion>
+    <Version>2.26.1</Version>
+    <FileVersion>2.26.1.0</FileVersion>
     <Product>BGInfo-Reloaded</Product>
     <AssemblyTitle>BGInfo-Reloaded</AssemblyTitle>
     <Description>Eigenstaendiger, quelloffener BGInfo-Ersatz ohne PowerShell- oder Installer-Abhaengigkeit.</Description>
@@ -39,8 +39,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Drawing.Common" Version="10.0.12" />
-    <PackageReference Include="System.Management" Version="10.0.12" />
+    <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

@@ -24,8 +24,8 @@
     <PublishTrimmed>false</PublishTrimmed>
 
     <!-- Gleiche Versionsnummer wie BGInfo-Reloaded.csproj fuehren. -->
-    <Version>2.26.0</Version>
-    <FileVersion>2.26.0.0</FileVersion>
+    <Version>2.26.1</Version>
+    <FileVersion>2.26.1.0</FileVersion>
     <Product>BGInfo-Reloaded Editor</Product>
     <AssemblyTitle>BGInfo-Reloaded Editor</AssemblyTitle>
     <ApplicationIcon>..\icons\BGInfo-Reloaded-Editor.ico</ApplicationIcon>
@@ -44,7 +44,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Management" Version="10.0.12" />
+    <PackageReference Include="System.Management" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

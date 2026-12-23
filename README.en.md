@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.26.0 (2026-12-04). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.26.1 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -164,8 +164,10 @@ is a trademark of Microsoft.
 ```
 
 Requires the [.NET SDK](https://dotnet.microsoft.com/download) (10 or newer; built and tested with
-SDK 11.0.100, target framework `net10.0-windows` – .NET 10 is the LTS release supported until
-November 2028, .NET 8 no longer receives updates since 2026-11-10). The result is a `BGInfo-Reloaded.exe` of
+SDK 11.0.101, target framework `net10.0-windows` – .NET 10 is the LTS release supported until
+November 2028, .NET 8 no longer receives updates since 2026-11-10). The exe carries its own .NET runtime,
+the one the build SDK knows – so a current SDK means current security patches for the clients (2.26.1:
+runtime 10.0.16). The result is a `BGInfo-Reloaded.exe` of
 about 39 MB (self-contained, single-file, win-x64) in the folder `publish_tmp/`. The folder is not
 emptied; a `BGInfo-Reloaded.json` and background images lying there are kept. By hand:
 
@@ -187,7 +189,9 @@ the switch to `System.Drawing.Common`.
 
 signs both exe files with Authenticode (SHA-256) after building. The code signing certificate must
 be in `CurrentUser\My` or `LocalMachine\My` together with its private key; if it is not found, the
-build stops. Without `-TimestampServer` the signature ends when the certificate expires. The files
+build stops. Without `-TimestampServer` the signature ends when the certificate expires – including that
+of exe files already distributed; so build with a timestamp (e.g. `http://timestamp.digicert.com`, only a
+hash value is sent). The files
 attached to a GitHub release are built by the workflow and are unsigned – a signed version for your
 own network is built locally and distributed e.g. via `update.path`.
 
@@ -237,15 +241,16 @@ used.
 
 ## Dependencies
 
-Checked with `dotnet list package --outdated/--vulnerable/--deprecated` on 2026-11-22: no known
+Checked with `dotnet list package --outdated/--vulnerable/--deprecated` on 2026-12-23: no known
 vulnerabilities, no packages marked as deprecated.
 
 | Package | Version | License | Purpose |
 |---|---|---|---|
-| System.Drawing.Common | 10.0.12 | MIT (Microsoft) | rendering through GDI+ (part of Windows Forms in the editor) |
-| System.Management | 10.0.12 | MIT (Microsoft) | WMI queries |
+| System.Drawing.Common | 10.0.16 | MIT (Microsoft) | rendering through GDI+ (part of Windows Forms in the editor) |
+| System.Management | 10.0.16 | MIT (Microsoft) | WMI queries |
 
-Both follow the runtime (.NET 10); the 11.0 packages belong to .NET 11 (not LTS). Registry access
+Both follow the runtime (.NET 10); the 11.0 packages belong to .NET 11. .NET 11 is not LTS and has
+the same end of support as .NET 10 (2028-11-14) – so the next switch is .NET 12 LTS. Registry access
 is part of the .NET runtime; the former package `Microsoft.Win32.Registry` was removed in 2.23.0.
 
 **No SixLabors ImageSharp any more:** until 2026-10-01 rendering was done with ImageSharp. It is

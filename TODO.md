@@ -24,8 +24,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 
 ### Release
 
-- [ ] Release-Lauf für `v2.3.0` auf GitHub prüfen (Actions grün, `BGInfo-Reloaded.exe` am Release)
-- [ ] `--update` gegen das Release `v2.3.1` testen (von einer älteren exe aus)
 - [ ] Selbst-Update aus einem Ordner (`update.path`) im echten Betrieb prüfen: UNC-Share, Lauf aus
       dem Autostart-Task mit `update.auto`, Programmordner ohne Schreibrechte für den Benutzer
 - [ ] Editor, Reiter „Autostart und Werkzeuge“: Tooltips der vier Update-Kästchen und des
@@ -48,13 +46,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 
 ### Sonstiges
 
-- [ ] `publish_tmp\BGInfo-Reloaded.aus-bginfo_ps.json` sichten: die zuletzt in `bginfo_ps`
-      bearbeitete Konfiguration (20:15 Uhr, neuer als die hiesige) weicht ab (Überschriftenfarbe,
-      `{hostname}` statt `{fqdn}`, Überschriften in Großbuchstaben, `{allips}` und eigene Zeile für
-      die Subnetzmaske) – übernehmen oder löschen
-- [ ] Autostart-Tasks und Zustandsordner prüfen: Tasks, die noch auf `BgInfoReloaded.exe` in
-      `bginfo_ps\publish_tmp` zeigen, neu einrichten; `%LOCALAPPDATA%\BgInfoReloaded` ist überholt
-
 - [ ] `include` mit UNC-Pfad und http(s)-URL testen (bisher nur lokaler Pfad und Cache-Rückfall)
 - [ ] Cross-Build unter Linux nach der Umstellung auf `System.Drawing.Common` erneut prüfen (nur
       relevant, falls ein Linux-Buildserver/CI genutzt wird)
@@ -65,12 +56,8 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       unterschiedliche Auflösungen/Skalierungen, Bild je Auflösung (Testrechner hat nur einen Monitor)
 - [ ] `--watch` bei echtem Auflösungs- und Skalierungswechsel prüfen (Docking, RDP, Skalierung > 100 %)
 - [ ] `--config` mit http(s)-URL testen
-- [ ] `--update` end-to-end gegen `Kilowatt-W/bginfo-reloaded` testen (braucht das erste Release)
+- [ ] `--update` end-to-end gegen `Kilowatt-W/bginfo-reloaded` testen (von einer älteren exe aus)
 - [ ] `--update-source` gegen das GitHub-Repo testen
-- [ ] Ergebnis des ersten Release-Laufs prüfen: Tag `v2.2.0` ist gepusht (2026-10-02); ob der
-      Workflow durchlief und das Release das Asset `BGInfo-Reloaded.exe` trägt, ist ungeprüft
-- [ ] Sichtbarkeit des GitHub-Repos klären: es ist derzeit privat (anonymer Abruf liefert 404) –
-      `--update` und die Links in der README funktionieren für andere erst, wenn es öffentlich ist
 - [ ] Programm selbst zweisprachig machen: Konsolenausgabe, Log, Editor-Oberfläche und Werte wie
       `ja`/`nein` sind nur deutsch, ebenso die Kommentare in den Beispielkonfigurationen
 - [ ] Bildschirmfoto eines echten Panels und des Editors für die README (ohne interne Rechnerdaten)
@@ -253,6 +240,11 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 - [x] 2026-11-28 Version 2.25.0: Inventar-Bericht (`report`, `--export-inventory`) – alle Werte je Rechner als JSON/CSV,
       lokal je Benutzer unter `%ProgramData%\BGInfo-Reloaded\inventory\<SID>.json` für einen Inventar-Agent
       und/oder je Rechner in einen Ordner; Editor-Abschnitt „Inventar-Bericht“
+- [x] 2026-12-23 Aufgeräumt: Release-Läufe v2.2.0/v2.3.0 überholt (seit v2.23 wird jeder Lauf geprüft), Repo ist
+      öffentlich, `aus-bginfo_ps.json` und alte Autostart-Tasks/Zustandsordner gibt es nicht mehr
+- [x] 2026-12-23 Version 2.26.1: Technik-Update – .NET-Laufzeit in der exe 10.0.15 → 10.0.16 (Sicherheitspatches
+      Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
+      Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig)
 - [x] 2026-12-04 Version 2.26.0: Farbe je Bedingung (`colorWhen` je Zeile: `color`, `barColor`, `labelColor`, erste
       zutreffende Regel; bei Laufwerken je Laufwerk), Bedingungen mit Zahlenvergleich (`>`, `>=`, `<`, `<=`, auch für
       `when`), Platzhalter `{lastupdatedays}`; Editor: Feld „Farbe wenn“ mit Regel-Tabelle und Farbwähler
