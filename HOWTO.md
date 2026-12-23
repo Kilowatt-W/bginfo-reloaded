@@ -1226,8 +1226,8 @@ BGInfo-Reloaded.exe --update-source https://github.com/Kilowatt-W/bginfo-reloade
 ```
 
 Ohne `--repo` und ohne `--from` gilt: zuerst der Ordner aus `update.path`, sonst `update.repo`,
-sonst das gemerkte GitHub-Repository. Die beiden Wege über GitHub und den Quellcode sind bisher nicht gegen ein echtes
-Repository getestet; das Update aus einem Ordner ist getestet.
+sonst das gemerkte GitHub-Repository. Alle drei Wege sind getestet: aus einem Ordner, über GitHub-Releases und aus dem
+Quellcode (die beiden letzten mit 2.26.0 → 2.26.1 gegen dieses Repository).
 
 ## Selbst bauen
 

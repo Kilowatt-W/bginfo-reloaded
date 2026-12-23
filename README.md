@@ -362,6 +362,8 @@ Auf Windows 11 Enterprise (VM) geprüft:
 - fensterlose exe: Ausgabe und Exit-Code über Pipe und Dateiumleitung (UTF-8, Umlaute korrekt)
   sowie Ausgabe in einer interaktiven PowerShell-Konsole
 - Logdatei bei konsolenlosem Start: Erfolgs- und Fehlerlauf, Rotation
+- `--update` aus GitHub (mit `--repo`, `--check-only`, gemerktem Repository, Aufräumen der `.old`) und
+  `--update-source` (Klon und Neubau) gegen dieses Repository: 2.26.0 → 2.26.1
 
 Noch nicht geprüft:
 
@@ -375,7 +377,6 @@ Noch nicht geprüft:
 - `--watch` bei einem echten Auflösungs- oder Skalierungswechsel (bisher nur Start und Leerlauf)
 - Skalierung über 100 % (Testrechner hat 100 %)
 - `--config` mit http(s)-URL
-- `--update` und `--update-source` gegen ein echtes Repository
 - Mehrere Monitore: der Testrechner hat nur einen. Die Zuordnung Bild ↔ Monitor, `panel = Primary`
   und unterschiedliche Auflösungen/Skalierungen je Monitor sind ungetestet.
 - Sicherung des Originals, wenn Windows nur `TranscodedWallpaper` kennt (Diashow, Bilder je Monitor)

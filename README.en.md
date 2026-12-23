@@ -371,6 +371,8 @@ Verified on Windows 11 Enterprise (VM):
 - windowless exe: output and exit code through a pipe and file redirection (UTF-8, umlauts correct)
   as well as output in an interactive PowerShell console
 - log file when started without a console: successful and failing run, rotation
+- `--update` from GitHub (with `--repo`, `--check-only`, remembered repository, cleanup of the `.old`) and
+  `--update-source` (clone and rebuild) against this repository: 2.26.0 → 2.26.1
 
 Not verified yet:
 
@@ -383,7 +385,6 @@ Not verified yet:
 - `--watch` with a real change of resolution or scaling (so far only start and idle)
 - scaling above 100 % (the test machine has 100 %)
 - `--config` with an http(s) URL
-- `--update` and `--update-source` against a real repository
 - multiple monitors: the test machine has only one. The assignment image ↔ monitor,
   `panel = Primary` and different resolutions/scalings per monitor are untested.
 - backing up the original when Windows only knows `TranscodedWallpaper` (slideshow, images per

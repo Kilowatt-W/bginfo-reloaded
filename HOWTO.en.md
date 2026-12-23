@@ -1230,8 +1230,8 @@ BGInfo-Reloaded.exe --update-source https://github.com/Kilowatt-W/bginfo-reloade
 ```
 
 Without `--repo` and without `--from`: first the folder from `update.path`, otherwise `update.repo`,
-otherwise the remembered GitHub repository. The two paths through GitHub and the source code have not been tested against a
-real repository yet; the update from a folder has been tested.
+otherwise the remembered GitHub repository. All three paths have been tested: from a folder, through GitHub releases and
+from the source code (the last two with 2.26.0 → 2.26.1 against this repository).
 
 ## Building it yourself
 

@@ -317,8 +317,8 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
 ## Offene Punkte / nächste Schritte
 
 Die offenen Punkte stehen in `TODO.md` (Quelle), der Teststand in `README.md` → „Teststand“.
-Kurzfassung: ungetestet sind echter Mehrmonitor-Betrieb, `--watch` bei echtem Auflösungswechsel,
-beide Update-Wege und der CI-Workflow für Releases (`.github/workflows/release.yml`).
+Kurzfassung: ungetestet sind echter Mehrmonitor-Betrieb und `--watch` bei echtem Auflösungswechsel.
+Geprüft sind alle Update-Wege (Ordner, GitHub, Quellcode) und der Release-Workflow (`.github/workflows/release.yml`).
 
 ## Lokal testen
 

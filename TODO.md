@@ -56,8 +56,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       unterschiedliche Auflösungen/Skalierungen, Bild je Auflösung (Testrechner hat nur einen Monitor)
 - [ ] `--watch` bei echtem Auflösungs- und Skalierungswechsel prüfen (Docking, RDP, Skalierung > 100 %)
 - [ ] `--config` mit http(s)-URL testen
-- [ ] `--update` end-to-end gegen `Kilowatt-W/bginfo-reloaded` testen (von einer älteren exe aus)
-- [ ] `--update-source` gegen das GitHub-Repo testen
 - [ ] Programm selbst zweisprachig machen: Konsolenausgabe, Log, Editor-Oberfläche und Werte wie
       `ja`/`nein` sind nur deutsch, ebenso die Kommentare in den Beispielkonfigurationen
 - [ ] Bildschirmfoto eines echten Panels und des Editors für die README (ohne interne Rechnerdaten)
@@ -244,7 +242,8 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       öffentlich, `aus-bginfo_ps.json` und alte Autostart-Tasks/Zustandsordner gibt es nicht mehr
 - [x] 2026-12-23 Version 2.26.1: Technik-Update – .NET-Laufzeit in der exe 10.0.15 → 10.0.16 (Sicherheitspatches
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
-      Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig)
+      Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
+      `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
 - [x] 2026-12-04 Version 2.26.0: Farbe je Bedingung (`colorWhen` je Zeile: `color`, `barColor`, `labelColor`, erste
       zutreffende Regel; bei Laufwerken je Laufwerk), Bedingungen mit Zahlenvergleich (`>`, `>=`, `<`, `<=`, auch für
       `when`), Platzhalter `{lastupdatedays}`; Editor: Feld „Farbe wenn“ mit Regel-Tabelle und Farbwähler
