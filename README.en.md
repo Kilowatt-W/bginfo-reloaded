@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.26.1 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.27.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -135,6 +135,7 @@ is a trademark of Microsoft.
   lines only on physical hardware or only on servers; conditions compare text and numbers (`{percent} > 90`).
 - Colour by condition (`colorWhen`): value, bar and label of a line change colour, e.g. a drive
   above 90 % in red, a pending restart in orange.
+- QR code in the panel (`qr`): computer data or a helpdesk link to photograph with a phone.
 - Panel looks: rounded corners, drop shadow, placement above or next to the taskbar.
 - Version and description of the configuration file (`version`, `description`, `{configversion}`);
   saved files get explanatory default comments.
@@ -248,8 +249,9 @@ vulnerabilities, no packages marked as deprecated.
 |---|---|---|---|
 | System.Drawing.Common | 10.0.16 | MIT (Microsoft) | rendering through GDI+ (part of Windows Forms in the editor) |
 | System.Management | 10.0.16 | MIT (Microsoft) | WMI queries |
+| QRCoder | 1.10.0 | MIT (Raffael Herrmann, Shane Krueger) | QR codes in the panel |
 
-Both follow the runtime (.NET 10); the 11.0 packages belong to .NET 11. .NET 11 is not LTS and has
+The two Microsoft packages follow the runtime (.NET 10); the 11.0 packages belong to .NET 11. .NET 11 is not LTS and has
 the same end of support as .NET 10 (2028-11-14) – so the next switch is .NET 12 LTS. Registry access
 is part of the .NET runtime; the former package `Microsoft.Win32.Registry` was removed in 2.23.0.
 

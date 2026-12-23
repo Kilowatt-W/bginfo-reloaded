@@ -108,6 +108,8 @@ internal static class ConfigWriter
             "Bedingungen (\"when\"): \"=\" / \"!=\" vergleichen Text (rechts mit * und ?), \">\", \">=\", \"<\", \"<=\" vergleichen Zahlen (\"{percent} > 90\").",
             "\"colorWhen\": [ { \"when\": \"{percent} > 90\", \"color\": \"#FF5050\", \"barColor\": \"#FF5050\", \"labelColor\": \"#FF5050\" }, ... ] - die erste",
             "zutreffende Regel färbt Wert, Balken bzw. Bezeichnung (nur was angegeben ist); bei \"drives\" je Laufwerk.",
+            "\"qr\": QR-Code aus dem Text (mit Platzhaltern), zentriert, \"label\" darüber; \"size\" = Kantenlänge in Pixeln (Standard 120),",
+            "\"urlEncode\": true kodiert die eingesetzten Werte für Adressen (https://helpdesk.example.com/new?host={hostname}).",
             "Block: { \"block\": \"Name\", \"when\": \"{virtual} = nein\" } ... { \"endBlock\": true } - der Inhalt erscheint nur, wenn der Filter zutrifft.",
             "\"allProfiles\": \"Top\" / \"Bottom\" (nur hier im Standardprofil): die Zeile steht auch in Profilen mit eigenen Zeilen - davor bzw. danach.",
             "Platzhalter mit aktuellen Werten: BGInfo-Reloaded.exe --list-tags   Kürzen: {cpu,30}  {cpu,30...}  {serial,-8}"

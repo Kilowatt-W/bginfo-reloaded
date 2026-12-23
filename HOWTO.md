@@ -44,6 +44,7 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
   allen Monitoren oder nur einmal auf dem primären.
 - **Reagiert auf Auflösungswechsel** – im Überwachungsmodus (`--watch`) wird bei Änderung von
   Auflösung oder Skalierung automatisch neu gerendert.
+- **QR-Code im Panel** – Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
 - **Platzhalter-Liste** – `--list-tags` zeigt alle verfügbaren Platzhalter mit ihrem aktuellen Wert.
 - **Inventar-Bericht** – alle Werte je Rechner als JSON oder CSV, lokal für einen Inventar-Agent oder
   auf einem Share (`report`, `--export-inventory`).
@@ -500,6 +501,32 @@ Rot oder ein ausstehender Neustart in Orange:
   Farbwähler, Entf leert es, ▲/▼ ändern die Reihenfolge). „Aktueller Wert“ zeigt, welche Regel auf
   diesem Rechner greift.
 
+### QR-Code im Panel (`qr`)
+
+Seit 2.27.0 kann eine Zeile ein QR-Code sein: Benutzer fotografieren ihn mit dem Handy, und der
+Helpdesk hat Rechnername und Seriennummer – oder der Code öffnet gleich das Ticketportal.
+
+```jsonc
+{ "qr": "https://helpdesk.example.com/new?host={hostname}&serial={serial}", "label": "Support", "urlEncode": true }
+{ "qr": "{hostname} {serial} {assettag}", "size": 100 }
+```
+
+- `qr`: der Text des Codes, mit Platzhaltern. Der Code steht **zentriert** im Panel, `label` als
+  Beschriftung darüber (ohne `label` nur der Code).
+- `size`: Kantenlänge in Pixeln samt weißem Rand (Standard 120). Sie wächst wie alles im Panel mit
+  der Windows-Skalierung und mit `panel.screenFraction`. Jedes Modul bekommt ganze Pixel, mindestens
+  2 – die tatsächliche Größe weicht deshalb etwas ab.
+- `urlEncode: true` kodiert die **eingesetzten** Werte für Adressen (Leerzeichen, `&`, `?` …); der
+  feste Text bleibt, wie er ist. Ohne die Option wird nichts kodiert.
+- `hideIfEmpty: true` lässt den Code weg, sobald ein Platzhalter darin `n/a` liefert.
+- Der Code ist immer schwarz auf weiß und voll deckend – unabhängig von Panel-Farbe und
+  `panel.opacity`, damit jede Handykamera ihn liest. Fehlerkorrektur M (etwa 15 %).
+- Je mehr Text, desto feiner der Code: für eine Adresse lieber kurze Parameter. Ein Text, der nicht
+  in einen QR-Code passt, fehlt mit einer Warnung im Log.
+- `split`, `bar` und `colorWhen` gelten für QR-Zeilen nicht; der Inventar-Bericht gibt sie nicht aus.
+- Im Editor (Reiter „Inhalt“): Knopf „+ QR-Code“, Feld „QR-Text“, darunter Größe und URL-Kodierung.
+  „Aktueller Wert“ zeigt den fertigen Text und die Zahl der Module.
+
 ### Pfad des Hintergrundbilds (`wallpaper.path`)
 
 Leer bedeutet: das Wallpaper des jeweiligen Benutzers. Sonst ein Pfad, der auf allen Rechnern gilt –
@@ -779,6 +806,7 @@ Profil. Die Dateien selbst bleiben unverändert und können gelöscht werden, so
 | `{ "label": "…", "value": "…", "hideIfEmpty": true }` | Zeile entfällt, wenn der Wert leer oder `n/a` ist |
 | `{ "drives": true }` | eine Zeile je Festplatte |
 | `{ "drives": true, "label": "…", "value": "…" }` | Laufwerkszeilen mit eigenem Text |
+| `{ "qr": "…", "label": "…" }` | QR-Code, zentriert, Beschriftung darüber – siehe „QR-Code im Panel“ |
 | `{ "includeItems": true }` | die Zeilen der per `include` eingebundenen zentralen Datei |
 | `{ "block": "Name", "when": "…" }` … `{ "endBlock": true }` | Block: der Inhalt dazwischen erscheint nur, wenn der Filter des Blockanfangs zutrifft |
 
@@ -789,7 +817,7 @@ In Laufwerkszeilen gibt es zusätzlich `{drive}` (z. B. `C:`), `{volume}` (Daten
 
 ### Platzhalter
 
-Platzhalter funktionieren in `section`, `label` und `value` und lassen sich mit freiem Text mischen,
+Platzhalter funktionieren in `section`, `label`, `value` und `qr` und lassen sich mit freiem Text mischen,
 z. B. `"{os} {displayversion} (Build {build})"`.
 
 Die vollständige, immer aktuelle Liste mit den Werten des jeweiligen Rechners liefert:

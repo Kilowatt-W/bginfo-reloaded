@@ -92,8 +92,24 @@ public static class WallpaperRenderer
         var maxWidth = Math.Max(1, area.Width - margin * 2);
         var maxHeight = Math.Max(1, area.Height - margin * 2);
 
+        // QR-Codes einmal je Lauf erzeugen; ein Text, der nicht in einen QR-Code passt, fehlt mit Warnung.
+        var qrCodes = new Dictionary<InfoLine, bool[,]>(ReferenceEqualityComparer.Instance);
+        foreach (var line in lines.Where(l => l.Kind == LineKind.Qr))
+        {
+            if (QrMatrix.TryCreate(line.Value) is { } matrix)
+            {
+                qrCodes[line] = matrix;
+            }
+            else
+            {
+                Console.Error.WriteLine($"Warnung: QR-Code \"{line.Label}\" lässt sich nicht erzeugen (Text zu lang?) – die Zeile entfällt.");
+            }
+        }
+        lines = lines.Where(l => l.Kind != LineKind.Qr || qrCodes.ContainsKey(l)).ToList();
+
         var valueLines = lines.Where(l => l.Kind == LineKind.Value).ToList();
         var sectionLines = lines.Where(l => l.Kind == LineKind.Section).ToList();
+        var qrLines = lines.Where(l => l.Kind == LineKind.Qr).ToList();
         // Anteil der Bezeichnungsspalte an der Innenbreite (0 = nicht vorgegeben).
         var labelShare = panel.LabelShare <= 0 ? 0f : Math.Clamp(panel.LabelShare, 10, 90) / 100f;
 
@@ -116,7 +132,8 @@ public static class WallpaperRenderer
                 SpacerHeight = (int)Math.Round(SectionSpacerHeight * scale),
                 BarHeight = Math.Max(2, (int)Math.Round(Math.Max(1, panel.BarHeight) * scale)),
                 BarGap = (int)Math.Round(fontSize * 0.35f),
-                FontSize = fontSize
+                FontSize = fontSize,
+                QrModules = qrCodes.ToDictionary(pair => pair.Key, pair => pair.Value.GetLength(0), (IEqualityComparer<InfoLine>)ReferenceEqualityComparer.Instance)
             };
             layout.MaxLabel = valueLines.Select(l => MeasureWidth(l.Label, layout.LabelFont)).DefaultIfEmpty(0).Max();
             layout.MaxValue = valueLines.Select(l => MeasureWidth(l.Value, layout.ValueFont)).DefaultIfEmpty(0).Max();
@@ -126,6 +143,9 @@ public static class WallpaperRenderer
                 layout.MaxValue = Math.Max(layout.MaxValue, 180f * scale);
             }
             var headerWidth = sectionLines.Select(l => MeasureWidth(l.Label, layout.HeaderFont)).DefaultIfEmpty(0).Max();
+            // Ein QR-Code steht zentriert ueber die ganze Innenbreite - er und seine Beschriftung muessen hineinpassen.
+            headerWidth = Math.Max(headerWidth, qrLines.Select(l => Math.Max(layout.QrSide(l, int.MaxValue), MeasureWidth(l.Label, layout.LabelFont)))
+                .DefaultIfEmpty(0).Max());
 
             float inner;
             if (labelShare > 0)
@@ -205,6 +225,9 @@ public static class WallpaperRenderer
             using var wrapFormat = (StringFormat)StringFormat.GenericTypographic.Clone();
             wrapFormat.FormatFlags |= StringFormatFlags.MeasureTrailingSpaces;
             var textFormat = wrap ? wrapFormat : format;
+            // Beschriftung eines QR-Codes: mittig ueber dem Code, zu lang mit "…" gekuerzt.
+            using var centeredFormat = (StringFormat)format.Clone();
+            centeredFormat.Alignment = StringAlignment.Center;
 
             int TextLines(string text, Font font, float width)
             {
@@ -220,6 +243,10 @@ public static class WallpaperRenderer
             // (umbrochene) mit der Zeilenhoehe der Schrift.
             var rowHeights = lines.Select(line =>
             {
+                if (line.Kind == LineKind.Qr)
+                {
+                    return layout.QrLabelHeight(line) + layout.QrSide(line, innerWidth) + layout.QrGap;
+                }
                 if (line.Kind == LineKind.Section)
                 {
                     var extra = string.IsNullOrEmpty(line.Label) ? 0 : TextLines(line.Label, layout.HeaderFont, innerWidth) - 1;
@@ -307,6 +334,16 @@ public static class WallpaperRenderer
                 {
                     DrawTextIfAny(line.Label, layout.HeaderFont, headerBrush, panelX + padding, y, innerWidth, height);
                 }
+                else if (line.Kind == LineKind.Qr)
+                {
+                    var labelHeight = layout.QrLabelHeight(line);
+                    if (labelHeight > 0)
+                    {
+                        graphics.DrawString(line.Label, layout.LabelFont, labelBrush, new RectangleF(panelX + padding, y, innerWidth, labelHeight), centeredFormat);
+                    }
+                    var side = layout.QrSide(line, innerWidth);
+                    DrawQrCode(graphics, qrCodes[line], panelX + (panelWidth - side) / 2, y + labelHeight, side / qrCodes[line].GetLength(0));
+                }
                 else
                 {
                     var colors = line.Colors;
@@ -341,6 +378,43 @@ public static class WallpaperRenderer
         {
             layout.Dispose();
         }
+    }
+
+    /// <summary>
+    /// QR-Code mit Ruhezone: weisse Flaeche, schwarze Module - immer voll deckend und ohne Kantenglaettung,
+    /// unabhaengig von Panel-Farbe und Deckkraft, damit jede Handykamera ihn liest. Zusammenhaengende
+    /// Module einer Reihe werden als ein Rechteck gezeichnet.
+    /// </summary>
+    private static void DrawQrCode(Graphics graphics, bool[,] matrix, int x, int y, int modulePixels)
+    {
+        var modules = matrix.GetLength(0);
+        var side = modules * modulePixels;
+        var state = graphics.Save();
+        graphics.SmoothingMode = SmoothingMode.None;
+        graphics.PixelOffsetMode = PixelOffsetMode.Half;
+        graphics.FillRectangle(Brushes.White, x, y, side, side);
+        var dark = new List<Rectangle>();
+        for (var row = 0; row < modules; row++)
+        {
+            for (var column = 0; column < modules; column++)
+            {
+                if (!matrix[row, column])
+                {
+                    continue;
+                }
+                var start = column;
+                while (column + 1 < modules && matrix[row, column + 1])
+                {
+                    column++;
+                }
+                dark.Add(new Rectangle(x + start * modulePixels, y + row * modulePixels, (column - start + 1) * modulePixels, modulePixels));
+            }
+        }
+        if (dark.Count > 0)
+        {
+            graphics.FillRectangles(Brushes.Black, dark.ToArray());
+        }
+        graphics.Restore(state);
     }
 
     /// <summary>
@@ -490,9 +564,34 @@ public static class WallpaperRenderer
         public int NaturalWidth;
         public int Height;
 
-        public int LineHeight(InfoLine line) => line.Kind == LineKind.Section
-            ? (string.IsNullOrEmpty(line.Label) ? SpacerHeight : SectionHeaderHeight)
-            : ValueLineHeight + BarBlock(line);
+        public int LineHeight(InfoLine line) => line.Kind switch
+        {
+            LineKind.Section => string.IsNullOrEmpty(line.Label) ? SpacerHeight : SectionHeaderHeight,
+            LineKind.Qr => QrLabelHeight(line) + QrSide(line, int.MaxValue) + QrGap,
+            _ => ValueLineHeight + BarBlock(line)
+        };
+
+        /// <summary>Anzahl der Module je Seite (samt Ruhezone) jedes QR-Codes.</summary>
+        public Dictionary<InfoLine, int> QrModules = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>Hoehe der Beschriftung ueber einem QR-Code; ohne Beschriftung keine.</summary>
+        public int QrLabelHeight(InfoLine line) => string.IsNullOrWhiteSpace(line.Label) ? 0 : ValueLineHeight;
+
+        /// <summary>Abstand unter einem QR-Code zur naechsten Zeile.</summary>
+        public int QrGap => (int)Math.Round(FontSize * 0.5f);
+
+        /// <summary>
+        /// Kantenlaenge eines QR-Codes in Pixeln: ganze Pixel je Modul (sonst verschwimmen die Kanten),
+        /// mindestens 2 - kleiner liest keine Handykamera zuverlaessig. Hoechstens <paramref name="maxSide"/>,
+        /// solange dabei 2 Pixel je Modul bleiben.
+        /// </summary>
+        public int QrSide(InfoLine line, int maxSide)
+        {
+            var modules = QrModules[line];
+            var perModule = Math.Max(2, (int)Math.Round(line.QrSize * Scale / modules));
+            perModule = Math.Max(2, Math.Min(perModule, maxSide / modules));
+            return perModule * modules;
+        }
 
         public void Dispose()
         {

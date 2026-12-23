@@ -52,6 +52,7 @@ Entstehungsgeschichte mit allen Entscheidungen steht in [`Übergabe.md`](Überga
 |---|---|---|---|
 | [System.Drawing.Common](https://www.nuget.org/packages/System.Drawing.Common) | MIT | Microsoft (.NET Foundation) | Rendering über GDI+ |
 | [System.Management](https://www.nuget.org/packages/System.Management) | MIT | Microsoft (.NET Foundation) | WMI-Abfragen |
+| [QRCoder](https://github.com/Shane32/QRCoder) | MIT | Raffael Herrmann, Shane Krueger | QR-Codes im Panel (nur die Matrix; gezeichnet wird mit GDI+) |
 | .NET 10 Runtime (samt Registry-Zugriff), Windows Forms (nur Editor) | MIT | Microsoft (.NET Foundation) | Laufzeit, in die exe eingebettet |
 
 Bis Version 1.2.0 wurde zum Rendern SixLabors ImageSharp verwendet; es ist seit dem 2026-10-01

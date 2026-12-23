@@ -641,6 +641,21 @@ public sealed class ItemConfig
     /// </summary>
     public List<ColorRule>? ColorWhen { get; set; }
 
+    /// <summary>
+    /// QR-Code-Zeile: der Text (mit Platzhaltern) wird als QR-Code zentriert ins Panel gezeichnet,
+    /// "label" steht als Beschriftung darueber. Null = keine QR-Zeile.
+    /// </summary>
+    public string? Qr { get; set; }
+
+    /// <summary>Kantenlaenge des QR-Codes in Pixeln (samt Ruhezone); wird wie das Panel skaliert. Null = <see cref="DefaultQrSize"/>.</summary>
+    public int? Size { get; set; }
+
+    /// <summary>QR-Code: die eingesetzten Platzhalterwerte URL-kodieren (fuer Adressen mit ?host={hostname}).</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UrlEncode { get; set; }
+
+    public const int DefaultQrSize = 120;
+
     /// <summary>Platzhalter-Zeile: an dieser Stelle erscheinen die "items" der per "include" eingebundenen zentralen Datei.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IncludeItems { get; set; }

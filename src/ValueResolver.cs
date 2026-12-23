@@ -167,7 +167,13 @@ public sealed class ValueResolver
         new("profile", "Profil, das auf diesem Rechner gilt (sonst \"Standardprofil\")", () => StandardProfileName)
     };
 
-    public string Expand(string? template)
+    public string Expand(string? template) => Expand(template, null);
+
+    /// <summary>
+    /// Wie <see cref="Expand(string?)"/>; <paramref name="encode"/> wird auf jeden eingesetzten Wert
+    /// angewandt (z. B. URL-Kodierung), nicht auf den festen Text dazwischen.
+    /// </summary>
+    public string Expand(string? template, Func<string, string>? encode)
     {
         if (string.IsNullOrEmpty(template))
         {
@@ -175,8 +181,12 @@ public sealed class ValueResolver
         }
         // Vor jedem Aufloesen: ein anderer Resolver kann auf diesem Thread inzwischen seine gesetzt haben.
         ValueFormat.Current = _format;
-        return TokenPattern.Replace(template, match => Resolve(match.Groups[1].Value.Trim()) ?? match.Value);
+        return TokenPattern.Replace(template, match =>
+            Resolve(match.Groups[1].Value.Trim()) is { } value ? encode?.Invoke(value) ?? value : match.Value);
     }
+
+    /// <summary>URL-Kodierung eines eingesetzten Werts fuer "urlEncode" (Leerzeichen als %20).</summary>
+    public static string UrlEncode(string value) => Uri.EscapeDataString(value);
 
     private string? Resolve(string token)
     {

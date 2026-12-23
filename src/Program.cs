@@ -427,7 +427,8 @@ static class EntryPoint
         {
             foreach (var line in lines)
             {
-                Console.WriteLine(line.Separator ? "  " + new string('-', 30) : line.Kind == LineKind.Section ? $"  {line.Label}" : $"    {line.Label,-20} {line.Value}");
+                Console.WriteLine(line.Separator ? "  " + new string('-', 30) : line.Kind == LineKind.Section ? $"  {line.Label}"
+                    : line.Kind == LineKind.Qr ? $"    [QR] {line.Label,-15} {line.Value}" : $"    {line.Label,-20} {line.Value}");
             }
         }
 

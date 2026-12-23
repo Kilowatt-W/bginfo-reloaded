@@ -222,6 +222,10 @@ public static class InventoryReport
                 }
                 continue;
             }
+            if (line.Kind == LineKind.Qr)
+            {
+                continue; // QR-Codes stehen bewusst nicht im Bericht - ihr Inhalt ist schon in den Werten
+            }
             result.Add(new JsonObject { ["label"] = line.Label, ["value"] = line.Value });
         }
         return result;

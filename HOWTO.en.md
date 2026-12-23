@@ -50,6 +50,7 @@ Technical background, license notes and the comparison with PowerBGInfo are in
   or only once on the primary one.
 - **Reacts to resolution changes** – in watch mode (`--watch`) the wallpaper is re-rendered
   automatically when resolution or scaling changes.
+- **QR code in the panel** – computer data or a helpdesk link to photograph with a phone.
 - **Placeholder list** – `--list-tags` shows all available placeholders with their current value.
 - **Inventory report** – all values per machine as JSON or CSV, locally for an inventory agent or on a
   share (`report`, `--export-inventory`).
@@ -513,6 +514,32 @@ example, or a pending restart in orange:
   picker, Delete clears it, ▲/▼ change the order). “Aktueller Wert” shows which rule applies on
   this machine.
 
+### QR code in the panel (`qr`)
+
+Since 2.27.0 a line can be a QR code: users take a picture with their phone, and the helpdesk gets
+the computer name and serial number – or the code opens the ticket portal right away.
+
+```jsonc
+{ "qr": "https://helpdesk.example.com/new?host={hostname}&serial={serial}", "label": "Support", "urlEncode": true }
+{ "qr": "{hostname} {serial} {assettag}", "size": 100 }
+```
+
+- `qr`: the text of the code, with placeholders. The code is **centered** in the panel, `label` is
+  the caption above it (without `label` only the code).
+- `size`: edge length in pixels including the white border (default 120). Like everything in the
+  panel it grows with the Windows scaling and with `panel.screenFraction`. Every module gets whole
+  pixels, at least 2 – so the actual size differs slightly.
+- `urlEncode: true` encodes the **inserted** values for addresses (spaces, `&`, `?` …); the fixed
+  text stays as it is. Without the option nothing is encoded.
+- `hideIfEmpty: true` drops the code as soon as a placeholder in it returns `n/a`.
+- The code is always black on white and fully opaque – regardless of the panel colour and
+  `panel.opacity`, so every phone camera reads it. Error correction M (about 15 %).
+- The more text, the finer the code: keep URL parameters short. A text that does not fit into a QR
+  code is left out with a warning in the log.
+- `split`, `bar` and `colorWhen` do not apply to QR lines; the inventory report does not list them.
+- In the editor (tab “Inhalt”): button “+ QR-Code”, field “QR-Text”, below it size and URL encoding.
+  “Aktueller Wert” shows the final text and the number of modules.
+
 ### Path of the background image (`wallpaper.path`)
 
 Empty means: the wallpaper of the respective user. Otherwise a path that is valid on all machines –
@@ -790,6 +817,7 @@ themselves stay unchanged and can be deleted once everything is fine.
 | `{ "label": "…", "value": "…", "hideIfEmpty": true }` | the line is omitted if the value is empty or `n/a` |
 | `{ "drives": true }` | one line per hard disk |
 | `{ "drives": true, "label": "…", "value": "…" }` | drive lines with custom text |
+| `{ "qr": "…", "label": "…" }` | QR code, centered, caption above – see “QR code in the panel” |
 | `{ "includeItems": true }` | the lines of the central file included through `include` |
 | `{ "block": "Name", "when": "…" }` … `{ "endBlock": true }` | block: the content in between only appears if the filter at the start of the block matches |
 
@@ -800,7 +828,7 @@ In drive lines there are additionally `{drive}` (e.g. `C:`), `{volume}` (volume 
 
 ### Placeholders
 
-Placeholders work in `section`, `label` and `value` and can be mixed with free text, e.g.
+Placeholders work in `section`, `label`, `value` and `qr` and can be mixed with free text, e.g.
 `"{os} {displayversion} (Build {build})"`.
 
 The complete, always current list with the values of the respective machine is printed by:

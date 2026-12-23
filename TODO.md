@@ -244,6 +244,8 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-23 Version 2.27.0: QR-Code im Panel (`qr` je Zeile mit `label` darüber, `size`, `urlEncode`; QRCoder,
+      gezeichnet mit ganzen Pixeln je Modul, schwarz auf weiß); Editor: Zeilenart „QR-Code“. Mit Decoder (100/125/150 %, screenFraction 6) und Handykamera geprüft
 - [x] 2026-12-04 Version 2.26.0: Farbe je Bedingung (`colorWhen` je Zeile: `color`, `barColor`, `labelColor`, erste
       zutreffende Regel; bei Laufwerken je Laufwerk), Bedingungen mit Zahlenvergleich (`>`, `>=`, `<`, `<=`, auch für
       `when`), Platzhalter `{lastupdatedays}`; Editor: Feld „Farbe wenn“ mit Regel-Tabelle und Farbwähler

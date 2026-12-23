@@ -53,6 +53,9 @@ public sealed partial class MainForm : Form
     private bool _fillingFieldValues;
     private readonly CheckBox _itemHide = new() { AutoSize = true, Text = "Zeile weglassen, wenn der Wert leer oder n/a ist" };
     private readonly CheckBox _itemSeparator = new() { AutoSize = true, Text = "Als Trennstrich zeichnen (sonst nur Leerraum)" };
+    // QR-Code-Zeile: Kantenlaenge und URL-Kodierung der eingesetzten Werte.
+    private readonly NumericUpDown _itemQrSize = new() { Minimum = 20, Maximum = 1000, Value = ItemConfig.DefaultQrSize, Width = 80 };
+    private readonly CheckBox _itemUrlEncode = new() { AutoSize = true, Text = "Eingesetzte Werte URL-kodieren (für Adressen)", Margin = new Padding(16, 4, 0, 0) };
     private readonly TextBox _itemOnlyOn = new() { Dock = DockStyle.Fill, PlaceholderText = "leer = überall; Muster mit Komma trennen, z. B. SRV-*, *-DC??" };
     private readonly TextBox _itemNotOn = new() { Dock = DockStyle.Fill, PlaceholderText = "Muster mit Komma trennen, z. B. KIOSK-*" };
     private readonly TextBox _itemWhen = new() { Dock = DockStyle.Fill, PlaceholderText = "z. B. {systemtype} = Server   oder   {env:STANDORT} != Berlin   oder   {rampercent} > 85" };
@@ -401,6 +404,7 @@ public sealed partial class MainForm : Form
         Add("+ Trennstrich", () => InsertItem(new ItemConfig { Separator = true }));
         Add("+ Laufwerke", () => InsertItem(new ItemConfig { Drives = true }));
         Add("+ Balken", AddBar);
+        Add("+ QR-Code", () => InsertItem(new ItemConfig { Qr = "{hostname} {serial}", Label = "Support" }));
         Add("+ Zentrale Zeilen", () => InsertItem(new ItemConfig { IncludeItems = true }));
         Add("+ Block", () =>
         {
@@ -433,6 +437,16 @@ public sealed partial class MainForm : Form
         _tips.SetToolTip(_itemBar, "Zeichnet einen Balken aus einem Prozentwert von 0 bis 100 (Platzhalter erlaubt):\r\n{percent} bei Laufwerken, {rampercent} für den Arbeitsspeicher, {battery} für den Akku.\r\nMit Text in „Value“ steht der Balken darunter; ist „Value“ leer, steht nur der Balken.\r\nFarben und Höhe: Reiter „Aussehen“.");
         _itemBar.TextChanged += (_, _) => EditSelectedItem();
         _itemBar.Enter += (_, _) => _lastItemTextBox = _itemBar;
+        detail.Controls.Add(new Label { Text = "QR-Code", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        var qrRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+        qrRow.Controls.Add(new Label { Text = "Größe in Pixeln", AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
+        qrRow.Controls.Add(_itemQrSize);
+        qrRow.Controls.Add(_itemUrlEncode);
+        detail.Controls.Add(qrRow);
+        _tips.SetToolTip(_itemQrSize, "Kantenlänge des QR-Codes samt weißem Rand, bei 100 % Skalierung.\r\nWächst mit dem Panel (Windows-Skalierung, relative Panelbreite);\r\njedes Modul bekommt ganze Pixel, mindestens 2.");
+        _tips.SetToolTip(_itemUrlEncode, "Für Adressen wie https://helpdesk.example.com/new?host={hostname}:\r\nLeerzeichen, & und ? in den eingesetzten Werten werden kodiert, der feste Text bleibt.");
+        _itemQrSize.ValueChanged += (_, _) => EditSelectedItem();
+        _itemUrlEncode.CheckedChanged += (_, _) => EditSelectedItem();
         // Was "Value" auf diesem Rechner gerade ergibt - nur Anzeige, wird nicht gespeichert.
         detail.Controls.Add(new Label { Text = "Aktueller Wert", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         detail.Controls.Add(_itemCurrent);
@@ -2137,6 +2151,11 @@ public sealed partial class MainForm : Form
         {
             return $"■ {item.Section}";
         }
+        if (item.Qr != null)
+        {
+            return $"      ▣ QR-Code{(string.IsNullOrWhiteSpace(item.Label) ? "" : $" „{item.Label}“")}:  {item.Qr}"
+                + (item.UrlEncode ? "   (URL-kodiert)" : "") + (item.HideIfEmpty ? "   (nur wenn vorhanden)" : "");
+        }
         if (item.Drives)
         {
             return "      Laufwerke – eine Zeile je Festplatte"
@@ -2175,20 +2194,24 @@ public sealed partial class MainForm : Form
         var isMarker = isBlock || item is { EndBlock: true };
         var isSection = !isMarker && item is { Section: not null, IsGap: false, IncludeItems: false };
         var isDrives = !isMarker && item is { Drives: true, IsGap: false, Section: null, IncludeItems: false };
-        var isValue = item != null && !isMarker && !item.IsGap && !item.IncludeItems && !isSection && !isDrives;
+        var isQr = !isMarker && item is { Qr: not null, IsGap: false, Section: null, Drives: false, IncludeItems: false };
+        var isValue = item != null && !isMarker && !item.IsGap && !item.IncludeItems && !isSection && !isDrives && !isQr;
 
-        _labelCaption.Text = isBlock ? "Blockname" : isSection ? "Überschrift" : "Bezeichnung";
-        _valueCaption.Text = "Value";
-        _itemLabel.Enabled = isBlock || isSection || isDrives || isValue;
-        _itemValue.Enabled = isDrives || isValue;
-        _itemHide.Enabled = isValue;
+        _labelCaption.Text = isBlock ? "Blockname" : isSection ? "Überschrift" : isQr ? "Beschriftung" : "Bezeichnung";
+        _valueCaption.Text = isQr ? "QR-Text" : "Value";
+        _itemLabel.Enabled = isBlock || isSection || isDrives || isValue || isQr;
+        _itemValue.Enabled = isDrives || isValue || isQr;
+        _itemHide.Enabled = isValue || isQr;
+        _itemQrSize.Enabled = _itemUrlEncode.Enabled = isQr;
+        _itemQrSize.Value = isQr ? Math.Clamp(item!.Size ?? ItemConfig.DefaultQrSize, (int)_itemQrSize.Minimum, (int)_itemQrSize.Maximum) : ItemConfig.DefaultQrSize;
+        _itemUrlEncode.Checked = isQr && item!.UrlEncode;
         _itemSplit.Enabled = isDrives || isValue;
         _itemSplit.Text = isDrives || isValue ? item!.Split ?? "" : "";
         _itemBar.Enabled = isDrives || isValue;
         _itemBar.Text = isDrives || isValue ? item!.Bar ?? "" : "";
         _itemLabel.Text = isBlock ? item!.Block : isSection ? item!.Section : isMarker ? "" : item?.Label ?? "";
-        _itemValue.Text = isSection || isMarker ? "" : item?.Value ?? "";
-        _itemHide.Checked = isValue && item!.HideIfEmpty;
+        _itemValue.Text = isSection || isMarker ? "" : isQr ? item!.Qr : item?.Value ?? "";
+        _itemHide.Checked = (isValue || isQr) && item!.HideIfEmpty;
         _itemSeparator.Enabled = !isMarker && item is { IsGap: true };
         _itemSeparator.Checked = !isMarker && item is { Separator: true };
         _itemOnlyOn.Enabled = _itemNotOn.Enabled = _itemWhen.Enabled = item is { EndBlock: false };
@@ -2198,7 +2221,8 @@ public sealed partial class MainForm : Form
         _itemColorWhenEdit.Enabled = isDrives || isValue;
         _itemColorWhen.Text = isDrives || isValue ? DescribeColorRules(item!.ColorWhen) : "";
         _itemLabel.PlaceholderText = isDrives ? "Standard: Laufwerk {drive}" : "";
-        _itemValue.PlaceholderText = isDrives ? "Standard: {used} GB / {total} GB belegt ({free} GB frei)" : "";
+        _itemValue.PlaceholderText = isDrives ? "Standard: {used} GB / {total} GB belegt ({free} GB frei)"
+            : isQr ? "z. B. https://helpdesk.example.com/new?host={hostname}   oder   {hostname} {serial}" : "";
         ShowSharedState(item);
 
         _loading = wasLoading;
@@ -2322,6 +2346,16 @@ public sealed partial class MainForm : Form
         {
             return resolver.Expand(item.Section) + hidden;
         }
+        if (item.Qr != null)
+        {
+            var text = SystemInfoCollector.QrText(item, resolver);
+            if (text == null)
+            {
+                return "QR-Code entfällt auf diesem Rechner (Text leer" + (item.HideIfEmpty ? " oder ein Wert n/a)" : ")") + hidden;
+            }
+            var modules = QrMatrix.TryCreate(text)?.GetLength(0);
+            return text + (modules is { } count ? $"   [{count - 8} × {count - 8} Module]" : "   [zu lang für einen QR-Code – entfällt]") + hidden;
+        }
         if (item.Drives)
         {
             var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
@@ -2397,6 +2431,15 @@ public sealed partial class MainForm : Form
         else if (item.Section != null)
         {
             item.Section = _itemLabel.Text;
+        }
+        else if (item.Qr != null)
+        {
+            item.Label = string.IsNullOrWhiteSpace(_itemLabel.Text) ? null : _itemLabel.Text;
+            item.Qr = _itemValue.Text;
+            item.HideIfEmpty = _itemHide.Checked;
+            item.UrlEncode = _itemUrlEncode.Checked;
+            // Die Vorgabe nicht ausdruecklich speichern - aendert sie sich, gilt die neue.
+            item.Size = (int)_itemQrSize.Value == ItemConfig.DefaultQrSize ? null : (int)_itemQrSize.Value;
         }
         else if (item.Drives)
         {

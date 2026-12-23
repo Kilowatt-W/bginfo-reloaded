@@ -52,6 +52,7 @@ is in [`Übergabe.md`](Übergabe.md) (German only).
 |---|---|---|---|
 | [System.Drawing.Common](https://www.nuget.org/packages/System.Drawing.Common) | MIT | Microsoft (.NET Foundation) | rendering through GDI+ |
 | [System.Management](https://www.nuget.org/packages/System.Management) | MIT | Microsoft (.NET Foundation) | WMI queries |
+| [QRCoder](https://github.com/Shane32/QRCoder) | MIT | Raffael Herrmann, Shane Krueger | QR codes in the panel (matrix only; drawn with GDI+) |
 | .NET 10 runtime (including registry access), Windows Forms (editor only) | MIT | Microsoft (.NET Foundation) | runtime, embedded in the exe |
 
 Up to version 1.2.0, SixLabors ImageSharp was used for rendering; it was removed completely on

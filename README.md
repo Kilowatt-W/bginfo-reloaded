@@ -13,7 +13,7 @@ einer einzigen, fensterlosen `BGInfo-Reloaded.exe` (self-contained, auf dem Ziel
 vorinstalliert sein, kein PowerShell zur Laufzeit). Inhalt und Aussehen des Panels kommen aus einer
 zentral verteilbaren `BGInfo-Reloaded.json`, die sich mit dem mitgelieferten Editor bearbeiten lässt.
 
-Stand: Version 2.26.1 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
+Stand: Version 2.27.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
 
 - **Bedienung, alle Aufrufe, Konfiguration und Fehlersuche:** [HOWTO.md](HOWTO.md)
   ([English](HOWTO.en.md))
@@ -132,6 +132,7 @@ Windows ist eine Marke von Microsoft.
   nur auf echter Hardware oder nur auf Servern; Bedingungen vergleichen Text und Zahlen (`{percent} > 90`).
 - Farbe je Bedingung (`colorWhen`): Wert, Balken und Bezeichnung einer Zeile wechseln die Farbe,
   z. B. Laufwerk über 90 % rot, ausstehender Neustart orange.
+- QR-Code im Panel (`qr`): Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
 - Panel-Optik: abgerundete Ecken, Schlagschatten, Platzierung über bzw. neben der Taskleiste.
 - Version und Beschreibung der Konfigurationsdatei (`version`, `description`, `{configversion}`);
   gespeicherte Dateien bekommen erläuternde Standardkommentare.
@@ -243,8 +244,9 @@ keine bekannten Schwachstellen, keine als veraltet markierten Pakete.
 |---|---|---|---|
 | System.Drawing.Common | 10.0.16 | MIT (Microsoft) | Rendering über GDI+ (im Editor Teil von Windows Forms) |
 | System.Management | 10.0.16 | MIT (Microsoft) | WMI-Abfragen |
+| QRCoder | 1.10.0 | MIT (Raffael Herrmann, Shane Krueger) | QR-Codes im Panel |
 
-Beide folgen der Laufzeit (.NET 10); die 11.0er-Pakete gehören zu .NET 11. .NET 11 ist kein LTS und hat
+Die beiden Microsoft-Pakete folgen der Laufzeit (.NET 10); die 11.0er-Pakete gehören zu .NET 11. .NET 11 ist kein LTS und hat
 dasselbe Support-Ende wie .NET 10 (2028-11-14) – der nächste Wechsel ist deshalb .NET 12 LTS. Der
 Registry-Zugriff ist Teil der .NET-Laufzeit, das frühere Paket `Microsoft.Win32.Registry` ist
 seit 2.23.0 entfernt.

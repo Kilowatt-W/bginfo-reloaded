@@ -3,18 +3,21 @@ using System.Runtime.Versioning;
 namespace BgInfoReloaded;
 
 /// <summary>
-/// Art einer Zeile im Info-Panel: Section = Zwischenüberschrift, Value = "Label: Wert"-Zeile.
+/// Art einer Zeile im Info-Panel: Section = Zwischenüberschrift, Value = "Label: Wert"-Zeile,
+/// Qr = QR-Code aus <see cref="InfoLine.Value"/>, zentriert, mit der Bezeichnung darüber.
 /// </summary>
 public enum LineKind
 {
     Section,
-    Value
+    Value,
+    Qr
 }
 
 /// <param name="Bar">Balken unter bzw. statt des Werts: Anteil 0 bis 1 (belegt), null = kein Balken.</param>
 /// <param name="Colors">Farben aus der zutreffenden Regel von "colorWhen", null = die Panel-Farben.</param>
+/// <param name="QrSize">Nur bei <see cref="LineKind.Qr"/>: Kantenlänge in Pixeln bei Skalierung 1.</param>
 public sealed record InfoLine(LineKind Kind, string Label, string Value = "", double? Bar = null, bool Separator = false,
-    ColorRule? Colors = null);
+    ColorRule? Colors = null, int QrSize = 0);
 
 /// <summary>
 /// Baut aus den "items" der Konfiguration die fertigen Panel-Zeilen. Die eigentlichen Werte kommen
@@ -76,6 +79,13 @@ public static class SystemInfoCollector
             {
                 lines.AddRange(SafeGet(() => GetFixedDrives(item, resolver), new List<InfoLine>()));
             }
+            else if (item.Qr != null)
+            {
+                if (QrLine(item, resolver) is { } qr)
+                {
+                    lines.Add(qr);
+                }
+            }
             else
             {
                 var value = resolver.Expand(item.Value);
@@ -90,6 +100,31 @@ public static class SystemInfoCollector
 
         return lines;
     }
+
+    /// <summary>
+    /// Der Inhalt einer QR-Zeile: der Text mit eingesetzten Platzhaltern (mit "urlEncode" URL-kodiert).
+    /// Null, wenn nichts zu codieren bleibt oder "hideIfEmpty" bei einem fehlenden Wert greift.
+    /// </summary>
+    public static string? QrText(ItemConfig item, ValueResolver resolver)
+    {
+        var text = resolver.Expand(item.Qr, item.UrlEncode ? ValueResolver.UrlEncode : null).Trim();
+        if (text.Length == 0)
+        {
+            return null;
+        }
+        // "hideIfEmpty": weglassen, sobald ein Platzhalter hier keinen Wert hat - ein Code mit "n/a"
+        // statt der Seriennummer hilft niemandem.
+        if (item.HideIfEmpty && resolver.Expand(item.Qr).Contains(ValueResolver.NotAvailable, StringComparison.Ordinal))
+        {
+            return null;
+        }
+        return text;
+    }
+
+    private static InfoLine? QrLine(ItemConfig item, ValueResolver resolver) =>
+        QrText(item, resolver) is { } text
+            ? new InfoLine(LineKind.Qr, resolver.Expand(item.Label), text, QrSize: Math.Clamp(item.Size ?? ItemConfig.DefaultQrSize, 20, 1000))
+            : null;
 
     /// <summary>
     /// Teilt einen Wert an den Trennzeichen aus "split" (mehrere mit | getrennt); Leerraum um die

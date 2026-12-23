@@ -312,6 +312,12 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   dieselbe Auswertung über `MatchColor`, bei `drives` mit `FormatDrive` je Laufwerk; die Farben reisen
   als `InfoLine.Colors` zum Renderer (leer = Panel-Farbe, `panel.opacity` gilt). Der Inventar-Bericht
   gibt die Farben nicht aus.
+- **QR-Code-Zeilen** (`ItemConfig.Qr`/`Size`/`UrlEncode`, `LineKind.Qr`, seit 2.27.0): QRCoder (MIT) liefert nur
+  die Modulmatrix (`QrMatrix.TryCreate`, Fehlerkorrektur M, Ruhezone inklusive); gezeichnet wird selbst
+  (`WallpaperRenderer.DrawQrCode`) – ganze Pixel je Modul (mindestens 2, `PanelLayout.QrSide`), ohne
+  Kantenglättung, immer schwarz auf weiß und voll deckend (bewusst ohne `panel.opacity`). Die Beschriftung steht
+  zentriert darüber. `urlEncode` kodiert nur eingesetzte Werte (`ValueResolver.Expand(text, encode)`). Der
+  Inventar-Bericht gibt QR-Zeilen nicht aus. Der Editor braucht das Paket ebenfalls (er bindet `src\*.cs` ein).
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte
