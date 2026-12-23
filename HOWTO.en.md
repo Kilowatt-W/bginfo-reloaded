@@ -51,6 +51,7 @@ Technical background, license notes and the comparison with PowerBGInfo are in
 - **Reacts to resolution changes** – in watch mode (`--watch`) the wallpaper is re-rendered
   automatically when resolution or scaling changes.
 - **QR code in the panel** – computer data or a helpdesk link to photograph with a phone.
+- **Logo and pictures** – a picture as a line in the panel or freely positioned on the background.
 - **Placeholder list** – `--list-tags` shows all available placeholders with their current value.
 - **Inventory report** – all values per machine as JSON or CSV, locally for an inventory agent or on a
   share (`report`, `--export-inventory`).
@@ -540,6 +541,49 @@ the computer name and serial number – or the code opens the ticket portal righ
 - In the editor (tab “Inhalt”): button “+ QR-Code”, field “QR-Text”, below it size and URL encoding.
   “Aktueller Wert” shows the final text and the number of modules.
 
+### Logo and pictures (`image`, `overlays`)
+
+Since 2.28.0 pictures can be added – as a line in the panel or freely positioned on the background,
+e.g. a company logo:
+
+```jsonc
+"items": [
+  { "image": "backgrounds\\logo.png", "height": 48 },                  // picture in the panel, centered
+  { "image": "backgrounds\\logo.png", "height": 32, "align": "Left" },  // left-aligned
+  ...
+],
+"overlays": [
+  { "path": "backgrounds\\logo.png", "position": "BottomLeft", "margin": 40, "height": 80, "opacity": 80 }
+]
+```
+
+**In the panel (`image`):**
+- `height`: height in pixels (default 48), the width follows the aspect ratio. Like everything in the
+  panel it grows with the Windows scaling and with `panel.screenFraction`; a picture wider than the
+  panel is scaled down as a whole.
+- `align`: `Left`, `Center` (default) or `Right`.
+- The picture is always fully opaque – `panel.opacity` does not apply to it.
+
+**On the background (`overlays`):**
+- `path`: the picture file. `position` as for the panel (`TopLeft` … `BottomRight`, default
+  `TopLeft`), `margin` = distance to the edge (default 40).
+- `height`: height in pixels, without it the original size. Margin and height apply at 100 % and grow
+  with the Windows scaling; too large for the screen is scaled down.
+- `opacity`: 0–100 (default 100).
+- `monitors`: `All` (every monitor) or `Primary` (only the primary one); without it as `monitors.panel`.
+- Overlays lie below the panel and with `panel.avoidTaskbar` keep clear of the taskbar as well. On
+  machines where a host group switches the panel off they do not appear.
+
+**For both:**
+- PNG with transparency, also JPG, BMP and GIF. Windows (GDI+) does not read SVG and WebP here.
+- Paths as for `wallpaper.path`: relative to the folder of the configuration, UNC or with environment
+  variables; in the panel also with placeholders. A picture in the subfolder `backgrounds\` next to the
+  configuration is distributed by `update.backgrounds`.
+- A missing or unreadable picture leaves a warning in the log; the rest is drawn.
+- In the editor: tab “Inhalt”, button “+ Bild” (height, alignment, choose file), and tab
+  “Hintergrund”, section “Bilder auf dem Hintergrund (Overlays)”. Chosen files in or below the folder of
+  the configuration are entered relatively.
+
 ### Path of the background image (`wallpaper.path`)
 
 Empty means: the wallpaper of the respective user. Otherwise a path that is valid on all machines –
@@ -818,6 +862,7 @@ themselves stay unchanged and can be deleted once everything is fine.
 | `{ "drives": true }` | one line per hard disk |
 | `{ "drives": true, "label": "…", "value": "…" }` | drive lines with custom text |
 | `{ "qr": "…", "label": "…" }` | QR code, centered, caption above – see “QR code in the panel” |
+| `{ "image": "logo.png", "height": 48 }` | picture in the panel, e.g. a logo – see “Logo and pictures” |
 | `{ "includeItems": true }` | the lines of the central file included through `include` |
 | `{ "block": "Name", "when": "…" }` … `{ "endBlock": true }` | block: the content in between only appears if the filter at the start of the block matches |
 
@@ -828,7 +873,7 @@ In drive lines there are additionally `{drive}` (e.g. `C:`), `{volume}` (volume 
 
 ### Placeholders
 
-Placeholders work in `section`, `label`, `value` and `qr` and can be mixed with free text, e.g.
+Placeholders work in `section`, `label`, `value`, `qr` and `image` and can be mixed with free text, e.g.
 `"{os} {displayversion} (Build {build})"`.
 
 The complete, always current list with the values of the respective machine is printed by:

@@ -222,9 +222,9 @@ public static class InventoryReport
                 }
                 continue;
             }
-            if (line.Kind == LineKind.Qr)
+            if (line.Kind is LineKind.Qr or LineKind.Image)
             {
-                continue; // QR-Codes stehen bewusst nicht im Bericht - ihr Inhalt ist schon in den Werten
+                continue; // QR-Codes und Bilder stehen bewusst nicht im Bericht - sie tragen keinen eigenen Wert
             }
             result.Add(new JsonObject { ["label"] = line.Label, ["value"] = line.Value });
         }

@@ -110,9 +110,17 @@ internal static class ConfigWriter
             "zutreffende Regel färbt Wert, Balken bzw. Bezeichnung (nur was angegeben ist); bei \"drives\" je Laufwerk.",
             "\"qr\": QR-Code aus dem Text (mit Platzhaltern), zentriert, \"label\" darüber; \"size\" = Kantenlänge in Pixeln (Standard 120),",
             "\"urlEncode\": true kodiert die eingesetzten Werte für Adressen (https://helpdesk.example.com/new?host={hostname}).",
+            "\"image\": Bild im Panel (PNG mit Transparenz, Pfad relativ zur Konfiguration), \"height\" in Pixeln (Standard 48),",
+            "\"align\": Left / Center / Right (Standard Center); immer voll deckend.",
             "Block: { \"block\": \"Name\", \"when\": \"{virtual} = nein\" } ... { \"endBlock\": true } - der Inhalt erscheint nur, wenn der Filter zutrifft.",
             "\"allProfiles\": \"Top\" / \"Bottom\" (nur hier im Standardprofil): die Zeile steht auch in Profilen mit eigenen Zeilen - davor bzw. danach.",
             "Platzhalter mit aktuellen Werten: BGInfo-Reloaded.exe --list-tags   Kürzen: {cpu,30}  {cpu,30...}  {serial,-8}"
+        },
+        ["overlays"] = new[]
+        {
+            "Frei positionierte Bilder auf dem Hintergrund (unter dem Panel): \"path\" (relativ zur Konfiguration, z. B. backgrounds\\\\logo.png),",
+            "\"position\" wie beim Panel, \"margin\" und \"height\" in Pixeln bei 100 % (ohne height: Originalgröße), \"opacity\" 0-100,",
+            "\"monitors\": All / Primary (ohne Angabe wie monitors.panel)."
         },
         ["profiles"] = new[]
         {
@@ -300,6 +308,16 @@ internal static class ConfigWriter
                         depth++;
                     }
                     text.AppendLine($"{indent}{Row(rows[j], compact)}{(j < rows.Count - 1 ? "," : "")}");
+                }
+                text.AppendLine($"  ]{comma}");
+            }
+            else if (value is JsonArray overlays && name.Equals("overlays", StringComparison.OrdinalIgnoreCase) && overlays.Count > 0)
+            {
+                // Ein Bild je Zeile, wie bei "items".
+                text.AppendLine($"  {Quote(name)}: [");
+                for (var j = 0; j < overlays.Count; j++)
+                {
+                    text.AppendLine($"    {Row(overlays[j], compact)}{(j < overlays.Count - 1 ? "," : "")}");
                 }
                 text.AppendLine($"  ]{comma}");
             }

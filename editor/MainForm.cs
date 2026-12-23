@@ -56,6 +56,19 @@ public sealed partial class MainForm : Form
     // QR-Code-Zeile: Kantenlaenge und URL-Kodierung der eingesetzten Werte.
     private readonly NumericUpDown _itemQrSize = new() { Minimum = 20, Maximum = 1000, Value = ItemConfig.DefaultQrSize, Width = 80 };
     private readonly CheckBox _itemUrlEncode = new() { AutoSize = true, Text = "Eingesetzte Werte URL-kodieren (für Adressen)", Margin = new Padding(16, 4, 0, 0) };
+    // Bild-Zeile: Hoehe, Ausrichtung, Datei waehlen.
+    private readonly NumericUpDown _itemImageHeight = new() { Minimum = 4, Maximum = 2000, Value = ItemConfig.DefaultImageHeight, Width = 80 };
+    private readonly ComboBox _itemImageAlign = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Margin = new Padding(16, 2, 0, 0) };
+    private readonly Button _itemImageBrowse = new() { Text = "Datei wählen…", AutoSize = true, Margin = new Padding(16, 0, 0, 0) };
+    private static readonly (ImageAlign Value, string Text)[] ImageAlignChoices =
+        { (ImageAlign.Left, "Links"), (ImageAlign.Center, "Mittig"), (ImageAlign.Right, "Rechts") };
+    // Reiter "Hintergrund": frei positionierte Bilder (overlays).
+    private readonly DataGridView _overlays = new()
+    {
+        AllowUserToAddRows = false, AllowUserToResizeRows = false, RowHeadersWidth = 24, SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
+    };
+    private bool _fillingOverlays;
     private readonly TextBox _itemOnlyOn = new() { Dock = DockStyle.Fill, PlaceholderText = "leer = überall; Muster mit Komma trennen, z. B. SRV-*, *-DC??" };
     private readonly TextBox _itemNotOn = new() { Dock = DockStyle.Fill, PlaceholderText = "Muster mit Komma trennen, z. B. KIOSK-*" };
     private readonly TextBox _itemWhen = new() { Dock = DockStyle.Fill, PlaceholderText = "z. B. {systemtype} = Server   oder   {env:STANDORT} != Berlin   oder   {rampercent} > 85" };
@@ -405,6 +418,13 @@ public sealed partial class MainForm : Form
         Add("+ Laufwerke", () => InsertItem(new ItemConfig { Drives = true }));
         Add("+ Balken", AddBar);
         Add("+ QR-Code", () => InsertItem(new ItemConfig { Qr = "{hostname} {serial}", Label = "Support" }));
+        Add("+ Bild", () =>
+        {
+            if (ChooseImageFile("Bild für das Panel wählen") is { } file)
+            {
+                InsertItem(new ItemConfig { Image = file });
+            }
+        });
         Add("+ Zentrale Zeilen", () => InsertItem(new ItemConfig { IncludeItems = true }));
         Add("+ Block", () =>
         {
@@ -447,6 +467,26 @@ public sealed partial class MainForm : Form
         _tips.SetToolTip(_itemUrlEncode, "Für Adressen wie https://helpdesk.example.com/new?host={hostname}:\r\nLeerzeichen, & und ? in den eingesetzten Werten werden kodiert, der feste Text bleibt.");
         _itemQrSize.ValueChanged += (_, _) => EditSelectedItem();
         _itemUrlEncode.CheckedChanged += (_, _) => EditSelectedItem();
+        detail.Controls.Add(new Label { Text = "Bild", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        var imageRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
+        imageRow.Controls.Add(new Label { Text = "Höhe in Pixeln", AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
+        imageRow.Controls.Add(_itemImageHeight);
+        imageRow.Controls.Add(_itemImageAlign);
+        imageRow.Controls.Add(_itemImageBrowse);
+        detail.Controls.Add(imageRow);
+        _itemImageAlign.Items.AddRange(ImageAlignChoices.Select(choice => (object)choice.Text).ToArray());
+        _tips.SetToolTip(_itemImageHeight, "Höhe des Bilds bei 100 % Skalierung; die Breite folgt dem Seitenverhältnis.\r\nWächst mit dem Panel (Windows-Skalierung, relative Panelbreite).");
+        _tips.SetToolTip(_itemImageAlign, "Lage des Bilds in der Zeile");
+        _tips.SetToolTip(_itemImageBrowse, "Bilddatei wählen (PNG mit Transparenz, JPG, BMP, GIF).\r\nLiegt sie im Ordner der Konfiguration oder darunter, wird sie relativ eingetragen –\r\nim Unterordner backgrounds\\ verteilt „update.backgrounds“ sie mit.");
+        _itemImageHeight.ValueChanged += (_, _) => EditSelectedItem();
+        _itemImageAlign.SelectedIndexChanged += (_, _) => EditSelectedItem();
+        _itemImageBrowse.Click += (_, _) =>
+        {
+            if (ChooseImageFile("Bild für das Panel wählen") is { } file)
+            {
+                _itemValue.Text = file; // loest EditSelectedItem aus
+            }
+        };
         // Was "Value" auf diesem Rechner gerade ergibt - nur Anzeige, wird nicht gespeichert.
         detail.Controls.Add(new Label { Text = "Aktueller Wert", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         detail.Controls.Add(_itemCurrent);
@@ -943,6 +983,19 @@ public sealed partial class MainForm : Form
         Row(table, "", Hint("Als Standardbild gilt die oben ausgewählte Datei – auch wenn sie eine Auflösung im Namen trägt. Gibt es sie nicht, gilt die Datei ohne Auflösung\r\nim Namen (bild.jpg), sonst die Fassung mit 1920x1080 im Namen. Gefunden werden Dateien neben dem Bild, die dessen Namen mit angehängter\r\nAuflösung tragen (bild_3440x1440.jpg) – gesucht wird unter dem Namen ohne Auflösung.\r\nEine eigene Zuordnung hat Vorrang und gilt auch für Auflösungen ohne passende Datei. Gespeichert werden nur die eigenen Zuordnungen;\r\ndie Dateien im Ordner sucht das Programm bei jedem Lauf frisch – auch nach einem Wechsel der Auflösung."));
         _loaders.Add(RefreshResolutionList);
         path.TextChanged += (_, _) => RefreshResolutionList();
+
+        Heading(table, "Bilder auf dem Hintergrund (Overlays)");
+        SetUpOverlayGrid();
+        var overlayButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
+        var addOverlay = new Button { Text = "Bild hinzufügen…", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        addOverlay.Click += (_, _) => AddOverlay();
+        var removeOverlay = new Button { Text = "Entfernen", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        removeOverlay.Click += (_, _) => RemoveOverlay();
+        overlayButtons.Controls.Add(addOverlay);
+        overlayButtons.Controls.Add(removeOverlay);
+        Row(table, "", _overlays);
+        Row(table, "", overlayButtons);
+        Row(table, "", Hint("Z. B. ein Firmenlogo in einer Ecke – liegt unter dem Info-Panel. Rand und Höhe in Pixeln bei 100 % Skalierung (Höhe leer = Originalgröße),\r\nDeckkraft 0–100. PNG mit Transparenz; relativ zum Ordner der Konfiguration, im Unterordner backgrounds\\ verteilt „update.backgrounds“ es mit."));
 
         Heading(table, "Mehrere Monitore");
         Row(table, "Bilder", Combo(new[]
@@ -2151,6 +2204,11 @@ public sealed partial class MainForm : Form
         {
             return $"■ {item.Section}";
         }
+        if (item.Image != null)
+        {
+            return $"      ▨ Bild:  {item.Image}   ({item.Height ?? ItemConfig.DefaultImageHeight} px, "
+                + (ImageAlignChoices.First(choice => choice.Value == (item.Align ?? ImageAlign.Center)).Text.ToLowerInvariant()) + ")";
+        }
         if (item.Qr != null)
         {
             return $"      ▣ QR-Code{(string.IsNullOrWhiteSpace(item.Label) ? "" : $" „{item.Label}“")}:  {item.Qr}"
@@ -2195,12 +2253,16 @@ public sealed partial class MainForm : Form
         var isSection = !isMarker && item is { Section: not null, IsGap: false, IncludeItems: false };
         var isDrives = !isMarker && item is { Drives: true, IsGap: false, Section: null, IncludeItems: false };
         var isQr = !isMarker && item is { Qr: not null, IsGap: false, Section: null, Drives: false, IncludeItems: false };
-        var isValue = item != null && !isMarker && !item.IsGap && !item.IncludeItems && !isSection && !isDrives && !isQr;
+        var isImage = !isMarker && !isQr && item is { Image: not null, IsGap: false, Section: null, Drives: false, IncludeItems: false };
+        var isValue = item != null && !isMarker && !item.IsGap && !item.IncludeItems && !isSection && !isDrives && !isQr && !isImage;
 
         _labelCaption.Text = isBlock ? "Blockname" : isSection ? "Überschrift" : isQr ? "Beschriftung" : "Bezeichnung";
-        _valueCaption.Text = isQr ? "QR-Text" : "Value";
+        _valueCaption.Text = isQr ? "QR-Text" : isImage ? "Bilddatei" : "Value";
         _itemLabel.Enabled = isBlock || isSection || isDrives || isValue || isQr;
-        _itemValue.Enabled = isDrives || isValue || isQr;
+        _itemValue.Enabled = isDrives || isValue || isQr || isImage;
+        _itemImageHeight.Enabled = _itemImageAlign.Enabled = _itemImageBrowse.Enabled = isImage;
+        _itemImageHeight.Value = isImage ? Math.Clamp(item!.Height ?? ItemConfig.DefaultImageHeight, (int)_itemImageHeight.Minimum, (int)_itemImageHeight.Maximum) : ItemConfig.DefaultImageHeight;
+        _itemImageAlign.SelectedIndex = isImage ? Array.FindIndex(ImageAlignChoices, choice => choice.Value == (item!.Align ?? ImageAlign.Center)) : -1;
         _itemHide.Enabled = isValue || isQr;
         _itemQrSize.Enabled = _itemUrlEncode.Enabled = isQr;
         _itemQrSize.Value = isQr ? Math.Clamp(item!.Size ?? ItemConfig.DefaultQrSize, (int)_itemQrSize.Minimum, (int)_itemQrSize.Maximum) : ItemConfig.DefaultQrSize;
@@ -2210,7 +2272,11 @@ public sealed partial class MainForm : Form
         _itemBar.Enabled = isDrives || isValue;
         _itemBar.Text = isDrives || isValue ? item!.Bar ?? "" : "";
         _itemLabel.Text = isBlock ? item!.Block : isSection ? item!.Section : isMarker ? "" : item?.Label ?? "";
-        _itemValue.Text = isSection || isMarker ? "" : isQr ? item!.Qr : item?.Value ?? "";
+        _itemValue.Text = isSection || isMarker ? "" : isQr ? item!.Qr : isImage ? item!.Image : item?.Value ?? "";
+        if (isImage)
+        {
+            _itemLabel.Text = "";
+        }
         _itemHide.Checked = (isValue || isQr) && item!.HideIfEmpty;
         _itemSeparator.Enabled = !isMarker && item is { IsGap: true };
         _itemSeparator.Checked = !isMarker && item is { Separator: true };
@@ -2222,7 +2288,8 @@ public sealed partial class MainForm : Form
         _itemColorWhen.Text = isDrives || isValue ? DescribeColorRules(item!.ColorWhen) : "";
         _itemLabel.PlaceholderText = isDrives ? "Standard: Laufwerk {drive}" : "";
         _itemValue.PlaceholderText = isDrives ? "Standard: {used} GB / {total} GB belegt ({free} GB frei)"
-            : isQr ? "z. B. https://helpdesk.example.com/new?host={hostname}   oder   {hostname} {serial}" : "";
+            : isQr ? "z. B. https://helpdesk.example.com/new?host={hostname}   oder   {hostname} {serial}"
+            : isImage ? @"z. B. backgrounds\logo.png – relativ zum Ordner der Konfiguration" : "";
         ShowSharedState(item);
 
         _loading = wasLoading;
@@ -2346,6 +2413,25 @@ public sealed partial class MainForm : Form
         {
             return resolver.Expand(item.Section) + hidden;
         }
+        if (item.Image != null)
+        {
+            string? file;
+            try
+            {
+                file = config.ResolvePath(resolver.Expand(item.Image));
+            }
+            catch (Exception ex)
+            {
+                return $"ungültiger Pfad: {ex.Message}" + hidden;
+            }
+            if (file == null || !File.Exists(file))
+            {
+                return $"Bild nicht gefunden: {file} – die Zeile entfällt" + hidden;
+            }
+            return WallpaperRenderer.TryGetImageSize(file) is { } size
+                ? $"{file}   [{size.Width} × {size.Height} Pixel]{hidden}"
+                : $"{file}   [kein lesbares Bild – die Zeile entfällt]{hidden}";
+        }
         if (item.Qr != null)
         {
             var text = SystemInfoCollector.QrText(item, resolver);
@@ -2431,6 +2517,13 @@ public sealed partial class MainForm : Form
         else if (item.Section != null)
         {
             item.Section = _itemLabel.Text;
+        }
+        else if (item.Image != null && item.Qr == null)
+        {
+            item.Image = _itemValue.Text.Trim();
+            item.Height = (int)_itemImageHeight.Value == ItemConfig.DefaultImageHeight ? null : (int)_itemImageHeight.Value;
+            var align = _itemImageAlign.SelectedIndex >= 0 ? ImageAlignChoices[_itemImageAlign.SelectedIndex].Value : ImageAlign.Center;
+            item.Align = align == ImageAlign.Center ? null : align;
         }
         else if (item.Qr != null)
         {
@@ -2734,6 +2827,147 @@ public sealed partial class MainForm : Form
 
     /// <summary>Ordner, auf den sich relative Pfade beziehen - bei einer noch ungespeicherten Datei der Ordner des Editors.</summary>
     private string ConfigDirectory => _path != null ? Path.GetDirectoryName(_path)! : Path.GetDirectoryName(Environment.ProcessPath) ?? "";
+
+    /// <summary>
+    /// Bilddatei waehlen (Bild-Zeile, Overlay). Liegt sie im Ordner der Konfiguration oder darunter, wird
+    /// sie relativ eingetragen (.\logo.png, backgrounds\logo.png) - so laesst sich das Paar aus Datei und
+    /// Bild in jeden Ordner verteilen. Null bei Abbruch.
+    /// </summary>
+    private string? ChooseImageFile(string title)
+    {
+        using var dialog = new OpenFileDialog
+        {
+            Title = title,
+            InitialDirectory = ConfigDirectory,
+            Filter = "Bilder (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Alle Dateien|*.*"
+        };
+        if (dialog.ShowDialog(this) != DialogResult.OK)
+        {
+            return null;
+        }
+        if (_path == null)
+        {
+            return dialog.FileName;
+        }
+        var relative = Path.GetRelativePath(ConfigDirectory, dialog.FileName);
+        if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative))
+        {
+            return dialog.FileName;
+        }
+        return relative.Contains(Path.DirectorySeparatorChar) ? relative : @".\" + relative;
+    }
+
+    // ------------------------------------------------------------------ Overlays
+
+    private static readonly (PanelPosition Value, string Text)[] OverlayPositions =
+    {
+        (PanelPosition.TopLeft, "Oben links"), (PanelPosition.TopCenter, "Oben Mitte"), (PanelPosition.TopRight, "Oben rechts"),
+        (PanelPosition.MiddleLeft, "Mitte links"), (PanelPosition.Center, "Mitte"), (PanelPosition.MiddleRight, "Mitte rechts"),
+        (PanelPosition.BottomLeft, "Unten links"), (PanelPosition.BottomCenter, "Unten Mitte"), (PanelPosition.BottomRight, "Unten rechts")
+    };
+
+    private static readonly (PanelMonitors? Value, string Text)[] OverlayMonitorChoices =
+        { (null, "wie das Panel"), (PanelMonitors.All, "jeder Monitor"), (PanelMonitors.Primary, "nur primärer") };
+
+    /// <summary>Spalten der Overlay-Tabelle anlegen und die Ereignisse verbinden (einmal beim Aufbau).</summary>
+    private void SetUpOverlayGrid()
+    {
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "path", HeaderText = "Bilddatei", Width = LogicalToDeviceUnits(260) });
+        var position = new DataGridViewComboBoxColumn { Name = "position", HeaderText = "Lage", Width = LogicalToDeviceUnits(110), FlatStyle = FlatStyle.Flat };
+        position.Items.AddRange(OverlayPositions.Select(p => (object)p.Text).ToArray());
+        _overlays.Columns.Add(position);
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "margin", HeaderText = "Rand", Width = LogicalToDeviceUnits(55) });
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "height", HeaderText = "Höhe", Width = LogicalToDeviceUnits(55), ToolTipText = "leer = Originalgröße" });
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "opacity", HeaderText = "Deckkraft %", Width = LogicalToDeviceUnits(80) });
+        var monitors = new DataGridViewComboBoxColumn { Name = "monitors", HeaderText = "Monitore", Width = LogicalToDeviceUnits(120), FlatStyle = FlatStyle.Flat };
+        monitors.Items.AddRange(OverlayMonitorChoices.Select(m => (object)m.Text).ToArray());
+        _overlays.Columns.Add(monitors);
+        _overlays.Size = new Size(LogicalToDeviceUnits(820), LogicalToDeviceUnits(130));
+
+        // Auswahllisten sofort uebernehmen, nicht erst beim Verlassen der Zelle.
+        _overlays.CurrentCellDirtyStateChanged += (_, _) =>
+        {
+            if (_overlays.IsCurrentCellDirty && _overlays.CurrentCell is DataGridViewComboBoxCell)
+            {
+                _overlays.CommitEdit(DataGridViewDataErrorContexts.Commit);
+            }
+        };
+        _overlays.CellValueChanged += (_, _) => StoreOverlays();
+        _overlays.RowsRemoved += (_, _) => StoreOverlays();
+        _overlays.DataError += (_, e) => e.ThrowException = false;
+        _loaders.Add(FillOverlays);
+    }
+
+    private void FillOverlays()
+    {
+        _fillingOverlays = true;
+        try
+        {
+            _overlays.Rows.Clear();
+            foreach (var overlay in _config.Overlays ?? new List<OverlayConfig>())
+            {
+                _overlays.Rows.Add(overlay.Path ?? "",
+                    OverlayPositions.First(p => p.Value == overlay.Position).Text,
+                    overlay.Margin.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    overlay.Height?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+                    overlay.Opacity.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    OverlayMonitorChoices.First(m => m.Value == overlay.Monitors).Text);
+            }
+        }
+        finally
+        {
+            _fillingOverlays = false;
+        }
+    }
+
+    /// <summary>Die Tabelle nach _config.Overlays zurueckschreiben; unlesbare Zahlen gelten als Standardwert.</summary>
+    private void StoreOverlays()
+    {
+        if (_fillingOverlays || _loading)
+        {
+            return;
+        }
+        static int? Number(object? value) =>
+            int.TryParse(Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture)?.Trim(), out var number) ? number : null;
+
+        var list = new List<OverlayConfig>();
+        foreach (DataGridViewRow row in _overlays.Rows)
+        {
+            var text = row.Cells["position"].Value as string;
+            var monitors = row.Cells["monitors"].Value as string;
+            list.Add(new OverlayConfig
+            {
+                Path = (row.Cells["path"].Value as string ?? "").Trim(),
+                Position = OverlayPositions.FirstOrDefault(p => p.Text == text, OverlayPositions[0]).Value,
+                Margin = Math.Clamp(Number(row.Cells["margin"].Value) ?? 40, 0, 2000),
+                Height = Number(row.Cells["height"].Value) is { } height and > 0 ? Math.Min(height, 4000) : null,
+                Opacity = Math.Clamp(Number(row.Cells["opacity"].Value) ?? 100, 0, 100),
+                Monitors = OverlayMonitorChoices.FirstOrDefault(m => m.Text == monitors, OverlayMonitorChoices[0]).Value
+            });
+        }
+        _config.Overlays = list.Count > 0 ? list : null;
+        Changed();
+    }
+
+    private void AddOverlay()
+    {
+        if (ChooseImageFile("Bild für den Hintergrund wählen") is not { } file)
+        {
+            return;
+        }
+        _config.Overlays ??= new List<OverlayConfig>();
+        _config.Overlays.Add(new OverlayConfig { Path = file });
+        FillOverlays();
+        Changed();
+    }
+
+    private void RemoveOverlay()
+    {
+        if (_overlays.CurrentRow is { } row)
+        {
+            _overlays.Rows.Remove(row); // RowsRemoved schreibt zurueck
+        }
+    }
 
     // ------------------------------------------------------------------ Bilder je Aufloesung
 

@@ -13,7 +13,7 @@ einer einzigen, fensterlosen `BGInfo-Reloaded.exe` (self-contained, auf dem Ziel
 vorinstalliert sein, kein PowerShell zur Laufzeit). Inhalt und Aussehen des Panels kommen aus einer
 zentral verteilbaren `BGInfo-Reloaded.json`, die sich mit dem mitgelieferten Editor bearbeiten lässt.
 
-Stand: Version 2.27.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
+Stand: Version 2.28.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
 
 - **Bedienung, alle Aufrufe, Konfiguration und Fehlersuche:** [HOWTO.md](HOWTO.md)
   ([English](HOWTO.en.md))
@@ -133,6 +133,7 @@ Windows ist eine Marke von Microsoft.
 - Farbe je Bedingung (`colorWhen`): Wert, Balken und Bezeichnung einer Zeile wechseln die Farbe,
   z. B. Laufwerk über 90 % rot, ausstehender Neustart orange.
 - QR-Code im Panel (`qr`): Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
+- Logo und Bilder: als Zeile im Panel (`image`) oder frei positioniert auf dem Hintergrund (`overlays`), PNG mit Transparenz.
 - Panel-Optik: abgerundete Ecken, Schlagschatten, Platzierung über bzw. neben der Taskleiste.
 - Version und Beschreibung der Konfigurationsdatei (`version`, `description`, `{configversion}`);
   gespeicherte Dateien bekommen erläuternde Standardkommentare.

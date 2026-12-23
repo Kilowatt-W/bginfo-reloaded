@@ -17,6 +17,38 @@ public enum PanelPosition
     BottomRight
 }
 
+/// <summary>Lage eines Bilds in seiner Panel-Zeile.</summary>
+public enum ImageAlign
+{
+    Left,
+    Center,
+    Right
+}
+
+/// <summary>
+/// Ein frei positioniertes Bild auf dem Hintergrund ("overlays"), z. B. ein Firmenlogo in einer Ecke.
+/// Es liegt unter dem Panel und gehoert nicht zu ihm: eigene Position, eigener Rand, eigene Deckkraft.
+/// </summary>
+public sealed class OverlayConfig
+{
+    /// <summary>Pfad zum Bild, relativ zum Ordner der Konfiguration wie wallpaper.path; Umgebungsvariablen erlaubt.</summary>
+    public string? Path { get; set; }
+
+    public PanelPosition Position { get; set; } = PanelPosition.TopLeft;
+
+    /// <summary>Abstand zum Bildschirmrand in Pixeln bei 100 %, waechst mit der Windows-Skalierung.</summary>
+    public int Margin { get; set; } = 40;
+
+    /// <summary>Hoehe in Pixeln bei 100 %, die Breite folgt dem Seitenverhaeltnis. Null = Originalgroesse.</summary>
+    public int? Height { get; set; }
+
+    /// <summary>Deckkraft 0 bis 100.</summary>
+    public int Opacity { get; set; } = 100;
+
+    /// <summary>All = auf jedem Monitor, Primary = nur auf dem primaeren. Null = wie monitors.panel.</summary>
+    public PanelMonitors? Monitors { get; set; }
+}
+
 public sealed class PanelConfig
 {
     public PanelPosition Position { get; set; } = PanelPosition.TopRight;
@@ -656,6 +688,20 @@ public sealed class ItemConfig
 
     public const int DefaultQrSize = 120;
 
+    /// <summary>
+    /// Bild-Zeile: Pfad zu einem Bild (PNG mit Transparenz, JPG, BMP, GIF; Platzhalter erlaubt), relativ
+    /// zum Ordner der Konfiguration wie wallpaper.path. Null = keine Bild-Zeile.
+    /// </summary>
+    public string? Image { get; set; }
+
+    /// <summary>Hoehe des Bilds in Pixeln bei Skalierung 1, die Breite folgt dem Seitenverhaeltnis. Null = <see cref="DefaultImageHeight"/>.</summary>
+    public int? Height { get; set; }
+
+    /// <summary>Lage des Bilds in der Zeile. Null = zentriert.</summary>
+    public ImageAlign? Align { get; set; }
+
+    public const int DefaultImageHeight = 48;
+
     /// <summary>Platzhalter-Zeile: an dieser Stelle erscheinen die "items" der per "include" eingebundenen zentralen Datei.</summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool IncludeItems { get; set; }
@@ -1136,6 +1182,9 @@ public sealed class AppConfig
     public FormatConfig Format { get; set; } = new();
     public BorderConfig Border { get; set; } = new();
 
+    /// <summary>Frei positionierte Bilder auf dem Hintergrund (unter dem Panel). Null/leer = keine.</summary>
+    public List<OverlayConfig>? Overlays { get; set; }
+
     /// <summary>
     /// Zentrale Datei (Pfad, UNC oder http(s)-URL; relativ zu <see cref="BaseDirectory"/>) mit
     /// gemeinsam genutzten "fields" und "items". Ihre Felder gelten zusaetzlich zu den eigenen (bei
@@ -1217,13 +1266,19 @@ public sealed class AppConfig
     /// relativ zu <see cref="BaseDirectory"/> - nicht zum Arbeitsverzeichnis, das im Scheduled Task
     /// ein anderes ist. Null, wenn kein Bild konfiguriert ist.
     /// </summary>
-    public string? ResolveWallpaperPath()
+    public string? ResolveWallpaperPath() => ResolvePath(Wallpaper.Path);
+
+    /// <summary>
+    /// Ein Pfad aus der Konfiguration (Bild, Overlay) mit aufgeloesten Umgebungsvariablen; relativ gilt
+    /// er zu <see cref="BaseDirectory"/>. Null bei leerer Angabe.
+    /// </summary>
+    public string? ResolvePath(string? configured)
     {
-        if (string.IsNullOrWhiteSpace(Wallpaper.Path))
+        if (string.IsNullOrWhiteSpace(configured))
         {
             return null;
         }
-        var path = Environment.ExpandEnvironmentVariables(Wallpaper.Path.Trim());
+        var path = Environment.ExpandEnvironmentVariables(configured.Trim());
         return Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(BaseDirectory, path));
     }
 

@@ -23,8 +23,11 @@ public static class WallpaperRenderer
     /// Rendert das Bild fuer einen Monitor. Eine leere Zeilenliste ergibt nur den (angepassten)
     /// Hintergrund ohne Panel - fuer Monitore, auf denen die Info nicht erscheinen soll.
     /// Gibt die Lage des Panels im Bild zurueck (leer, wenn keins gezeichnet wurde).
+    /// <paramref name="drawOverlays"/>: die frei positionierten Bilder ("overlays") zeichnen - nicht auf
+    /// Rechnern, auf denen das Panel abgeschaltet ist.
     /// </summary>
-    public static Rectangle Render(IReadOnlyList<InfoLine> lines, string outputImagePath, string? baseImagePath, AppConfig config, MonitorTarget target)
+    public static Rectangle Render(IReadOnlyList<InfoLine> lines, string outputImagePath, string? baseImagePath, AppConfig config, MonitorTarget target,
+        bool drawOverlays = true)
     {
         var panel = config.Panel;
         var fallbackBackground = ParseColor(config.Wallpaper.BackgroundColor, "wallpaper.backgroundColor");
@@ -49,12 +52,6 @@ public static class WallpaperRenderer
         using Bitmap image = toScreen
             ? FitToScreen(LoadBaseImage(baseImagePath, fallbackBackground, target), config.Wallpaper.Fit, fallbackBackground, target)
             : LoadBaseImage(baseImagePath, fallbackBackground, target);
-
-        if (lines.Count == 0)
-        {
-            Save(image, outputImagePath);
-            return Rectangle.Empty;
-        }
 
         // Nur in Bildschirmaufloesung entspricht ein Bildpixel einem Bildschirmpixel - nur dann ist DPI-Skalierung sinnvoll.
         var baseScale = toScreen && panel.ScaleWithDpi ? target.Dpi / 96f : 1f;
@@ -92,6 +89,29 @@ public static class WallpaperRenderer
         var maxWidth = Math.Max(1, area.Width - margin * 2);
         var maxHeight = Math.Max(1, area.Height - margin * 2);
 
+        // Overlays liegen unter dem Panel - deshalb zuerst. Auch auf Monitoren ohne Panel, wenn gewuenscht.
+        if (drawOverlays)
+        {
+            DrawOverlays(graphics, config, target, area, baseScale);
+        }
+
+        if (lines.Count == 0)
+        {
+            Save(image, outputImagePath);
+            return Rectangle.Empty;
+        }
+
+        // Bilder der Panel-Zeilen einmal laden; ein fehlendes oder unlesbares Bild fehlt mit Warnung.
+        using var pictures = new PictureSet();
+        foreach (var line in lines.Where(l => l.Kind == LineKind.Image))
+        {
+            if (TryLoadPicture(line.Value, "Bild-Zeile") is { } picture)
+            {
+                pictures.Add(line, picture);
+            }
+        }
+        lines = lines.Where(l => l.Kind != LineKind.Image || pictures.ContainsKey(l)).ToList();
+
         // QR-Codes einmal je Lauf erzeugen; ein Text, der nicht in einen QR-Code passt, fehlt mit Warnung.
         var qrCodes = new Dictionary<InfoLine, bool[,]>(ReferenceEqualityComparer.Instance);
         foreach (var line in lines.Where(l => l.Kind == LineKind.Qr))
@@ -110,6 +130,7 @@ public static class WallpaperRenderer
         var valueLines = lines.Where(l => l.Kind == LineKind.Value).ToList();
         var sectionLines = lines.Where(l => l.Kind == LineKind.Section).ToList();
         var qrLines = lines.Where(l => l.Kind == LineKind.Qr).ToList();
+        var imageLines = lines.Where(l => l.Kind == LineKind.Image).ToList();
         // Anteil der Bezeichnungsspalte an der Innenbreite (0 = nicht vorgegeben).
         var labelShare = panel.LabelShare <= 0 ? 0f : Math.Clamp(panel.LabelShare, 10, 90) / 100f;
 
@@ -133,7 +154,8 @@ public static class WallpaperRenderer
                 BarHeight = Math.Max(2, (int)Math.Round(Math.Max(1, panel.BarHeight) * scale)),
                 BarGap = (int)Math.Round(fontSize * 0.35f),
                 FontSize = fontSize,
-                QrModules = qrCodes.ToDictionary(pair => pair.Key, pair => pair.Value.GetLength(0), (IEqualityComparer<InfoLine>)ReferenceEqualityComparer.Instance)
+                QrModules = qrCodes.ToDictionary(pair => pair.Key, pair => pair.Value.GetLength(0), (IEqualityComparer<InfoLine>)ReferenceEqualityComparer.Instance),
+                PictureSizes = pictures.ToDictionary(pair => pair.Key, pair => pair.Value.Size, (IEqualityComparer<InfoLine>)ReferenceEqualityComparer.Instance)
             };
             layout.MaxLabel = valueLines.Select(l => MeasureWidth(l.Label, layout.LabelFont)).DefaultIfEmpty(0).Max();
             layout.MaxValue = valueLines.Select(l => MeasureWidth(l.Value, layout.ValueFont)).DefaultIfEmpty(0).Max();
@@ -146,6 +168,8 @@ public static class WallpaperRenderer
             // Ein QR-Code steht zentriert ueber die ganze Innenbreite - er und seine Beschriftung muessen hineinpassen.
             headerWidth = Math.Max(headerWidth, qrLines.Select(l => Math.Max(layout.QrSide(l, int.MaxValue), MeasureWidth(l.Label, layout.LabelFont)))
                 .DefaultIfEmpty(0).Max());
+            // Ebenso ein Bild in seiner vollen Groesse.
+            headerWidth = Math.Max(headerWidth, imageLines.Select(l => layout.PictureSize(l, int.MaxValue).Width).DefaultIfEmpty(0).Max());
 
             float inner;
             if (labelShare > 0)
@@ -247,6 +271,10 @@ public static class WallpaperRenderer
                 {
                     return layout.QrLabelHeight(line) + layout.QrSide(line, innerWidth) + layout.QrGap;
                 }
+                if (line.Kind == LineKind.Image)
+                {
+                    return layout.PictureSize(line, innerWidth).Height + layout.QrGap;
+                }
                 if (line.Kind == LineKind.Section)
                 {
                     var extra = string.IsNullOrEmpty(line.Label) ? 0 : TextLines(line.Label, layout.HeaderFont, innerWidth) - 1;
@@ -344,6 +372,18 @@ public static class WallpaperRenderer
                     var side = layout.QrSide(line, innerWidth);
                     DrawQrCode(graphics, qrCodes[line], panelX + (panelWidth - side) / 2, y + labelHeight, side / qrCodes[line].GetLength(0));
                 }
+                else if (line.Kind == LineKind.Image)
+                {
+                    var size = layout.PictureSize(line, innerWidth);
+                    var x = line.Align switch
+                    {
+                        ImageAlign.Left => panelX + padding,
+                        ImageAlign.Right => panelX + panelWidth - padding - size.Width,
+                        _ => panelX + (panelWidth - size.Width) / 2
+                    };
+                    // Immer voll deckend - panel.opacity gilt fuer Bilder bewusst nicht.
+                    DrawPicture(graphics, pictures[line], new Rectangle(x, y, size.Width, size.Height), 1f);
+                }
                 else
                 {
                     var colors = line.Colors;
@@ -377,6 +417,123 @@ public static class WallpaperRenderer
         finally
         {
             layout.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Die frei positionierten Bilder ("overlays") auf den Hintergrund: Groesse und Rand wachsen mit der
+    /// Windows-Skalierung, Lage wie beim Panel (innerhalb von <paramref name="area"/>, also auf Wunsch
+    /// neben der Taskleiste). Je Overlay "monitors": All oder Primary, ohne Angabe wie monitors.panel.
+    /// </summary>
+    private static void DrawOverlays(Graphics graphics, AppConfig config, MonitorTarget target, Rectangle area, float scale)
+    {
+        foreach (var overlay in config.Overlays ?? new List<OverlayConfig>())
+        {
+            var monitors = overlay.Monitors ?? config.Monitors.Panel;
+            if (monitors == PanelMonitors.Primary && !target.IsPrimary)
+            {
+                continue;
+            }
+            string? path;
+            try
+            {
+                path = config.ResolvePath(overlay.Path);
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"Warnung: Overlay \"{overlay.Path}\": ungültiger Pfad ({ex.Message}) – wird ausgelassen.");
+                continue;
+            }
+            if (path == null)
+            {
+                continue;
+            }
+            using var picture = TryLoadPicture(path, "Overlay");
+            if (picture == null)
+            {
+                continue;
+            }
+            var height = (overlay.Height is > 0 ? overlay.Height.Value : picture.Height) * scale;
+            var width = height * picture.Width / Math.Max(1, picture.Height);
+            var margin = (int)Math.Round(Math.Max(0, overlay.Margin) * scale);
+            // Nie groesser als die Flaeche abzueglich Rand - sonst ragte es aus dem Bildschirm.
+            var fit = Math.Min(1f, Math.Min((area.Width - margin * 2) / width, (area.Height - margin * 2) / height));
+            var size = new Size(Math.Max(1, (int)Math.Round(width * fit)), Math.Max(1, (int)Math.Round(height * fit)));
+            var (x, y) = GetPanelOrigin(overlay.Position, margin, area.Width, area.Height, size.Width, size.Height);
+            DrawPicture(graphics, picture, new Rectangle(area.Left + x, area.Top + y, size.Width, size.Height), Math.Clamp(overlay.Opacity, 0, 100) / 100f);
+        }
+    }
+
+    /// <summary>Ein Bild in ein Rechteck, hochwertig skaliert und mit der Deckkraft <paramref name="opacity"/> (0 bis 1).</summary>
+    private static void DrawPicture(Graphics graphics, Bitmap picture, Rectangle target, float opacity)
+    {
+        if (opacity <= 0)
+        {
+            return;
+        }
+        var state = graphics.Save();
+        graphics.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.CompositingQuality = CompositingQuality.HighQuality;
+        // TileFlipXY: kein heller/dunkler Saum am Rand beim Skalieren (wie beim Hintergrundbild).
+        using var attributes = new ImageAttributes();
+        attributes.SetWrapMode(WrapMode.TileFlipXY);
+        if (opacity < 1)
+        {
+            attributes.SetColorMatrix(new ColorMatrix { Matrix33 = opacity });
+        }
+        graphics.DrawImage(picture, target, 0, 0, picture.Width, picture.Height, GraphicsUnit.Pixel, attributes);
+        graphics.Restore(state);
+    }
+
+    /// <summary>
+    /// Laedt ein Bild wie das Hintergrundbild (Stream, eigene 32-Bit-Kopie, keine Dateisperre). Fehlt es
+    /// oder ist es nicht lesbar (z. B. SVG, WebP), gibt es eine Warnung und null.
+    /// </summary>
+    private static Bitmap? TryLoadPicture(string path, string what)
+    {
+        if (!File.Exists(path))
+        {
+            Console.Error.WriteLine($"Warnung: {what}: Bild nicht gefunden: {path} – wird ausgelassen.");
+            return null;
+        }
+        Bitmap? copy = null;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var source = Image.FromStream(stream);
+            copy = new Bitmap(source.Width, source.Height, PixelFormat.Format32bppArgb);
+            copy.SetResolution(96, 96);
+            using (var g = Graphics.FromImage(copy))
+            {
+                g.DrawImage(source, 0, 0, source.Width, source.Height);
+            }
+            var loaded = copy;
+            copy = null;
+            return loaded;
+        }
+        catch (Exception ex)
+        {
+            copy?.Dispose();
+            Console.Error.WriteLine($"Warnung: {what}: Bild nicht lesbar: {path} ({ex.Message}) – wird ausgelassen.");
+            return null;
+        }
+    }
+
+    /// <summary>Die geladenen Bilder der Panel-Zeilen eines Laufs - am Ende alle freigegeben.</summary>
+    private sealed class PictureSet : Dictionary<InfoLine, Bitmap>, IDisposable
+    {
+        public PictureSet() : base(ReferenceEqualityComparer.Instance)
+        {
+        }
+
+        public void Dispose()
+        {
+            foreach (var picture in Values)
+            {
+                picture.Dispose();
+            }
+            Clear();
         }
     }
 
@@ -568,8 +725,29 @@ public static class WallpaperRenderer
         {
             LineKind.Section => string.IsNullOrEmpty(line.Label) ? SpacerHeight : SectionHeaderHeight,
             LineKind.Qr => QrLabelHeight(line) + QrSide(line, int.MaxValue) + QrGap,
+            LineKind.Image => PictureSize(line, int.MaxValue).Height + QrGap,
             _ => ValueLineHeight + BarBlock(line)
         };
+
+        /// <summary>Originalgroesse jedes Bilds der Panel-Zeilen.</summary>
+        public Dictionary<InfoLine, Size> PictureSizes = new(ReferenceEqualityComparer.Instance);
+
+        /// <summary>
+        /// Groesse eines Bilds im Panel: die eingestellte Hoehe mal Skalierung, Breite im Seitenverhaeltnis;
+        /// breiter als <paramref name="maxWidth"/> wird es im Ganzen verkleinert.
+        /// </summary>
+        public Size PictureSize(InfoLine line, int maxWidth)
+        {
+            var original = PictureSizes[line];
+            var height = Math.Max(1f, line.Size * Scale);
+            var width = height * original.Width / Math.Max(1, original.Height);
+            if (width > maxWidth)
+            {
+                height *= maxWidth / width;
+                width = maxWidth;
+            }
+            return new Size(Math.Max(1, (int)Math.Round(width)), Math.Max(1, (int)Math.Round(height)));
+        }
 
         /// <summary>Anzahl der Module je Seite (samt Ruhezone) jedes QR-Codes.</summary>
         public Dictionary<InfoLine, int> QrModules = new(ReferenceEqualityComparer.Instance);
@@ -588,7 +766,7 @@ public static class WallpaperRenderer
         public int QrSide(InfoLine line, int maxSide)
         {
             var modules = QrModules[line];
-            var perModule = Math.Max(2, (int)Math.Round(line.QrSize * Scale / modules));
+            var perModule = Math.Max(2, (int)Math.Round(line.Size * Scale / modules));
             perModule = Math.Max(2, Math.Min(perModule, maxSide / modules));
             return perModule * modules;
         }

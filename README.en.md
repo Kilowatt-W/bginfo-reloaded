@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.27.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.28.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -136,6 +136,7 @@ is a trademark of Microsoft.
 - Colour by condition (`colorWhen`): value, bar and label of a line change colour, e.g. a drive
   above 90 % in red, a pending restart in orange.
 - QR code in the panel (`qr`): computer data or a helpdesk link to photograph with a phone.
+- Logo and pictures: as a line in the panel (`image`) or freely positioned on the background (`overlays`), PNG with transparency.
 - Panel looks: rounded corners, drop shadow, placement above or next to the taskbar.
 - Version and description of the configuration file (`version`, `description`, `{configversion}`);
   saved files get explanatory default comments.

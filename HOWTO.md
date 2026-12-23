@@ -45,6 +45,7 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
 - **Reagiert auf Auflösungswechsel** – im Überwachungsmodus (`--watch`) wird bei Änderung von
   Auflösung oder Skalierung automatisch neu gerendert.
 - **QR-Code im Panel** – Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
+- **Logo und Bilder** – ein Bild als Zeile im Panel oder frei positioniert auf dem Hintergrund.
 - **Platzhalter-Liste** – `--list-tags` zeigt alle verfügbaren Platzhalter mit ihrem aktuellen Wert.
 - **Inventar-Bericht** – alle Werte je Rechner als JSON oder CSV, lokal für einen Inventar-Agent oder
   auf einem Share (`report`, `--export-inventory`).
@@ -527,6 +528,49 @@ Helpdesk hat Rechnername und Seriennummer – oder der Code öffnet gleich das T
 - Im Editor (Reiter „Inhalt“): Knopf „+ QR-Code“, Feld „QR-Text“, darunter Größe und URL-Kodierung.
   „Aktueller Wert“ zeigt den fertigen Text und die Zahl der Module.
 
+### Logo und Bilder (`image`, `overlays`)
+
+Seit 2.28.0 lassen sich Bilder einbinden – als Zeile im Panel oder frei positioniert auf dem
+Hintergrund, z. B. ein Firmenlogo:
+
+```jsonc
+"items": [
+  { "image": "backgrounds\\logo.png", "height": 48 },                  // Bild im Panel, mittig
+  { "image": "backgrounds\\logo.png", "height": 32, "align": "Left" },  // links bündig
+  ...
+],
+"overlays": [
+  { "path": "backgrounds\\logo.png", "position": "BottomLeft", "margin": 40, "height": 80, "opacity": 80 }
+]
+```
+
+**Im Panel (`image`):**
+- `height`: Höhe in Pixeln (Standard 48), die Breite folgt dem Seitenverhältnis. Sie wächst wie alles
+  im Panel mit der Windows-Skalierung und mit `panel.screenFraction`; ist das Bild breiter als das
+  Panel, wird es im Ganzen verkleinert.
+- `align`: `Left`, `Center` (Standard) oder `Right`.
+- Das Bild ist immer voll deckend – `panel.opacity` gilt dafür nicht.
+
+**Auf dem Hintergrund (`overlays`):**
+- `path`: die Bilddatei. `position` wie beim Panel (`TopLeft` … `BottomRight`, Standard `TopLeft`),
+  `margin` = Abstand zum Rand (Standard 40).
+- `height`: Höhe in Pixeln, ohne Angabe die Originalgröße. Rand und Höhe gelten bei 100 % und wachsen
+  mit der Windows-Skalierung; zu groß für den Bildschirm wird verkleinert.
+- `opacity`: Deckkraft 0–100 (Standard 100).
+- `monitors`: `All` (jeder Monitor) oder `Primary` (nur der primäre); ohne Angabe wie `monitors.panel`.
+- Overlays liegen unter dem Panel und halten mit `panel.avoidTaskbar` ebenfalls Abstand zur Taskleiste.
+  Auf Rechnern, für die eine Rechnergruppe das Panel abschaltet, erscheinen sie nicht.
+
+**Für beide:**
+- PNG mit Transparenz, außerdem JPG, BMP und GIF. SVG und WebP liest Windows (GDI+) hier nicht.
+- Pfade wie bei `wallpaper.path`: relativ zum Ordner der Konfiguration, UNC oder mit
+  Umgebungsvariablen; im Panel auch mit Platzhaltern. Liegt das Bild im Unterordner `backgrounds\`
+  neben der Konfiguration, verteilt `update.backgrounds` es mit.
+- Fehlt ein Bild oder ist es nicht lesbar, steht eine Warnung im Log; der Rest wird gezeichnet.
+- Im Editor: Reiter „Inhalt“, Knopf „+ Bild“ (Höhe, Ausrichtung, Datei wählen), und Reiter
+  „Hintergrund“, Abschnitt „Bilder auf dem Hintergrund (Overlays)“. Gewählte Dateien im Ordner der
+  Konfiguration oder darunter werden relativ eingetragen.
+
 ### Pfad des Hintergrundbilds (`wallpaper.path`)
 
 Leer bedeutet: das Wallpaper des jeweiligen Benutzers. Sonst ein Pfad, der auf allen Rechnern gilt –
@@ -807,6 +851,7 @@ Profil. Die Dateien selbst bleiben unverändert und können gelöscht werden, so
 | `{ "drives": true }` | eine Zeile je Festplatte |
 | `{ "drives": true, "label": "…", "value": "…" }` | Laufwerkszeilen mit eigenem Text |
 | `{ "qr": "…", "label": "…" }` | QR-Code, zentriert, Beschriftung darüber – siehe „QR-Code im Panel“ |
+| `{ "image": "logo.png", "height": 48 }` | Bild im Panel, z. B. ein Logo – siehe „Logo und Bilder“ |
 | `{ "includeItems": true }` | die Zeilen der per `include` eingebundenen zentralen Datei |
 | `{ "block": "Name", "when": "…" }` … `{ "endBlock": true }` | Block: der Inhalt dazwischen erscheint nur, wenn der Filter des Blockanfangs zutrifft |
 
@@ -817,7 +862,7 @@ In Laufwerkszeilen gibt es zusätzlich `{drive}` (z. B. `C:`), `{volume}` (Daten
 
 ### Platzhalter
 
-Platzhalter funktionieren in `section`, `label`, `value` und `qr` und lassen sich mit freiem Text mischen,
+Platzhalter funktionieren in `section`, `label`, `value`, `qr` und `image` und lassen sich mit freiem Text mischen,
 z. B. `"{os} {displayversion} (Build {build})"`.
 
 Die vollständige, immer aktuelle Liste mit den Werten des jeweiligen Rechners liefert:

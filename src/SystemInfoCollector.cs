@@ -10,14 +10,17 @@ public enum LineKind
 {
     Section,
     Value,
-    Qr
+    Qr,
+    Image
 }
 
 /// <param name="Bar">Balken unter bzw. statt des Werts: Anteil 0 bis 1 (belegt), null = kein Balken.</param>
 /// <param name="Colors">Farben aus der zutreffenden Regel von "colorWhen", null = die Panel-Farben.</param>
-/// <param name="QrSize">Nur bei <see cref="LineKind.Qr"/>: Kantenlänge in Pixeln bei Skalierung 1.</param>
+/// <param name="Size">Nur bei <see cref="LineKind.Qr"/>: Kantenlänge in Pixeln bei Skalierung 1;
+/// bei <see cref="LineKind.Image"/> die Höhe des Bilds (Value ist dann der volle Pfad).</param>
+/// <param name="Align">Nur bei <see cref="LineKind.Image"/>: Lage in der Zeile.</param>
 public sealed record InfoLine(LineKind Kind, string Label, string Value = "", double? Bar = null, bool Separator = false,
-    ColorRule? Colors = null, int QrSize = 0);
+    ColorRule? Colors = null, int Size = 0, ImageAlign Align = ImageAlign.Center);
 
 /// <summary>
 /// Baut aus den "items" der Konfiguration die fertigen Panel-Zeilen. Die eigentlichen Werte kommen
@@ -86,6 +89,14 @@ public static class SystemInfoCollector
                     lines.Add(qr);
                 }
             }
+            else if (item.Image != null)
+            {
+                if (SafeGet(() => config.ResolvePath(resolver.Expand(item.Image)), null) is { } path)
+                {
+                    lines.Add(new InfoLine(LineKind.Image, "", path, Size: Math.Clamp(item.Height ?? ItemConfig.DefaultImageHeight, 4, 2000),
+                        Align: item.Align ?? ImageAlign.Center));
+                }
+            }
             else
             {
                 var value = resolver.Expand(item.Value);
@@ -123,7 +134,7 @@ public static class SystemInfoCollector
 
     private static InfoLine? QrLine(ItemConfig item, ValueResolver resolver) =>
         QrText(item, resolver) is { } text
-            ? new InfoLine(LineKind.Qr, resolver.Expand(item.Label), text, QrSize: Math.Clamp(item.Size ?? ItemConfig.DefaultQrSize, 20, 1000))
+            ? new InfoLine(LineKind.Qr, resolver.Expand(item.Label), text, Size: Math.Clamp(item.Size ?? ItemConfig.DefaultQrSize, 20, 1000))
             : null;
 
     /// <summary>

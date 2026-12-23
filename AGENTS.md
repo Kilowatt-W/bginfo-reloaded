@@ -318,6 +318,14 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   Kantenglättung, immer schwarz auf weiß und voll deckend (bewusst ohne `panel.opacity`). Die Beschriftung steht
   zentriert darüber. `urlEncode` kodiert nur eingesetzte Werte (`ValueResolver.Expand(text, encode)`). Der
   Inventar-Bericht gibt QR-Zeilen nicht aus. Der Editor braucht das Paket ebenfalls (er bindet `src\*.cs` ein).
+- **Bilder (`ItemConfig.Image`/`Height`/`Align`, `LineKind.Image`, `AppConfig.Overlays`, seit 2.28.0)**: geladen
+  über `WallpaperRenderer.TryLoadPicture` (Stream, eigene 32-Bit-Kopie, keine Dateisperre; fehlt oder unlesbar →
+  Warnung, Zeile bzw. Overlay entfällt), gezeichnet über `DrawPicture`. Bild-Zeilen sind immer voll deckend
+  (bewusst ohne `panel.opacity`), ihre Höhe hängt am Panel-Faktor (`PanelLayout.PictureSize`). Overlays zeichnet
+  `DrawOverlays` vor dem Panel (darunter), auch auf Monitoren ohne Panel; Größe und Rand nur mit der DPI skaliert,
+  Lage innerhalb von `area` (also mit `avoidTaskbar`). `Render(…, drawOverlays: panelAllowed)` – auf Rechnern
+  ohne Panel (Rechnergruppe) keine Overlays. Pfade über `AppConfig.ResolvePath` (wie `wallpaper.path`).
+  `InfoLine.Size` ist bei QR die Kantenlänge, bei Bildern die Höhe.
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte

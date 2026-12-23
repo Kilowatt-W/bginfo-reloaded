@@ -428,7 +428,8 @@ static class EntryPoint
             foreach (var line in lines)
             {
                 Console.WriteLine(line.Separator ? "  " + new string('-', 30) : line.Kind == LineKind.Section ? $"  {line.Label}"
-                    : line.Kind == LineKind.Qr ? $"    [QR] {line.Label,-15} {line.Value}" : $"    {line.Label,-20} {line.Value}");
+                    : line.Kind == LineKind.Qr ? $"    [QR] {line.Label,-15} {line.Value}"
+                    : line.Kind == LineKind.Image ? $"    [Bild] {line.Value}" : $"    {line.Label,-20} {line.Value}");
             }
         }
 
@@ -487,7 +488,8 @@ static class EntryPoint
                     ? $"Hinweis: {Path.GetFileName(image)} ist {imageSize.Width}x{imageSize.Height}, der Monitor {monitor.Width}x{monitor.Height}. Bei wallpaper.fit = None skaliert Windows das Bild samt Panel selbst und schneidet je nach eigener Einstellung einen Teil ab - mit Fit oder Stretch bleibt alles sichtbar."
                     : $"Hinweis: {Path.GetFileName(image)} ist {imageSize.Width}x{imageSize.Height}, der Monitor {monitor.Width}x{monitor.Height}. Bei wallpaper.fit = {config.Wallpaper.Fit} ist nicht das ganze Bild zu sehen - mit Fit oder Stretch bleibt alles sichtbar.");
             }
-            WallpaperRenderer.Render(withPanel ? lines : noLines, outputPath, image, config, monitor);
+            // Overlays gehoeren zur Info-Anzeige: auf einem Rechner ohne Panel (Rechnergruppe) fehlen auch sie.
+            WallpaperRenderer.Render(withPanel ? lines : noLines, outputPath, image, config, monitor, drawOverlays: panelAllowed);
             rendered.Add((monitor, outputPath));
         }
 
