@@ -4,7 +4,7 @@
 
 [Deutsch](README.md) | **English**
 
-![BGInfo-Reloaded – System information. Your way.](backgrounds/background_1920x1080.jpg)
+![Panel with sample data on the demo background (German labels)](docs/screenshots/panel.jpg)
 
 **BGInfo-Reloaded** is an independent, modern replacement for
 [Sysinternals BGInfo](https://learn.microsoft.com/sysinternals/downloads/bginfo): a .NET application
@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.31.0 (2026-12-24). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.31.1 (2026-12-24). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -69,6 +69,10 @@ run it – no installation required. The editor is not part of the release and i
 .\publish_tmp\BGInfo-Reloaded.exe --register-task --watch   # set up autostart
 ```
 
+The editor with the same configuration – lines on the left, placeholders in the middle, preview on the right (the user interface is German for now):
+
+![Editor with the demo configuration](docs/screenshots/editor.png)
+
 ## Files
 
 | File/folder | Purpose |
@@ -78,6 +82,7 @@ run it – no installation required. The editor is not part of the release and i
 | `Build.ps1` | builds both programs into `publish_tmp/` (`-SkipEditor` leaves out the editor, `-SignCertThumbprint` signs both) |
 | `BGInfo-Reloaded.sample.json` | commented sample configuration with all options; uses the demo backgrounds |
 | `backgrounds/` | demo backgrounds per resolution (1920×1080, 3440×1440, 3840×2160, 5120×1440) |
+| `docs/screenshots/` | screenshots of this README and the demo configuration for them (made-up values only; to regenerate see `docs/screenshots/README.md`) |
 | `icons/` | program icons; embedded into `BGInfo-Reloaded.exe` and `BGInfo-Reloaded-Editor.exe` at build time |
 | `policies/` | group policy template (ADMX, ADML de-DE/en-US) for the configuration and self-update |
 | `BGInfo-Reloaded.central.sample.json` | template for a central file with shared fields and lines (`include`) |
@@ -342,6 +347,10 @@ Verified on Windows 11 Enterprise (VM):
   instance) – without admin rights
 - custom fields, central file (`include`) including cache fallback, all filter variants and nested
   blocks – through `--preview` and the log
+- central sources (2.31.1): `--config` via http (`update.path`/`auto` from it discarded) and https (release
+  asset with redirect), `include` via http, https and UNC (`\\localhost`); cache fallback per source with the server
+  switched off, an HTML answer (captive portal) and a missing UNC path. Found and fixed on the way: the cache of
+  `--config` and `include` was one shared file for all sources
 - truncating placeholders, `{configversion}`, WQL queries; commented output can be read back
 - rounded corners, shadow and distance to the taskbar (bottom) – preview images inspected
 - editor through UI automation: typing in value and filter fields, WMI dialog, display of blocks;
@@ -379,8 +388,8 @@ Verified on Windows 11 Enterprise (VM):
   (reproduced in the editor through UI automation)
 - list files (`hosts.excludeFile`, `hosts.includeFile`): a real file on a UNC share (134 entries),
   relative path, combination of list and file, cache fallback after deleting the file, separate
-  cache per source, file entries do not end up in the saved configuration. Not verified: a file
-  through an http(s) URL
+  cache per source, file entries do not end up in the saved configuration; since 2.31.1 also via
+  http (group with `matchFile` and the old `excludeFile`) including cache fallback
 - `--list-tags`, also with `wmi:` and `reg:`, error message for an unknown WMI class
 - `--watch` (with `--preview`): renders on start, stays active, a second instance exits immediately
 - windowless exe: output and exit code through a pipe and file redirection (UTF-8, umlauts correct)
@@ -399,7 +408,6 @@ Not verified yet:
 - start of the logon task through a real logon (so far only triggered by hand)
 - `--watch` with a real change of resolution or scaling (so far only start and idle)
 - scaling above 100 % (the test machine has 100 %)
-- `--config` with an http(s) URL
 - multiple monitors: the test machine has only one. The assignment image ↔ monitor,
   `panel = Primary` and different resolutions/scalings per monitor are untested.
 - backing up the original when Windows only knows `TranscodedWallpaper` (slideshow, images per

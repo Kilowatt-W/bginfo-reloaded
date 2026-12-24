@@ -1,0 +1,45 @@
+// Demo-Konfiguration fuer die Bildschirmfotos in README.md/README.en.md - nur erfundene, feste Werte
+// (kein Platzhalter liest Daten des Rechners). Neu erzeugen: siehe docs/screenshots/README.md.
+{
+  "configFormat": 2,
+  "description": "Demo für die Bildschirmfotos der README (erfundene Werte)",
+  "panel": {
+    "position": "BottomRight",
+    "margin": 40,
+    "padding": 22,
+    "columnGap": 24,
+    "background": "#0C0E12A5",
+    "cornerRadius": 14,
+    "shadowSize": 18,
+    "shadowColor": "#00000055",
+    "avoidTaskbar": false,
+    "scaleWithDpi": false
+  },
+  "font": { "family": "Segoe UI", "size": 15, "headerSize": 19 },
+  "colors": { "header": "#FFD700", "label": "#FFFFFF", "value": "#82DCD2", "barUsed": "#FFD700", "barFree": "#FFFFFF30" },
+  "wallpaper": { "path": "..\\..\\backgrounds\\background_1920x1080.jpg", "fit": "Fill", "resolutionVariants": false, "backgroundColor": "#101218" },
+  "monitors": { "mode": "Single", "panel": "All" },
+  "items": [
+    { "section": "PC-4711" },
+    { "label": "Benutzer", "value": "FIRMA\\m.muster" },
+    { "label": "IPv4", "value": "10.0.20.47" },
+    { "label": "Betriebssystem", "value": "Windows 11 Enterprise 24H2 (Build 26100)" },
+    { "label": "Letzter Boot", "value": "2026-12-23 07:58" },
+    { "label": "Laufzeit", "value": "1 Tag, 4 Std." },
+    { "separator": true },
+    { "section": "HARDWARE" },
+    { "label": "Modell", "value": "Beispiel AG Office 7" },
+    { "label": "Seriennummer", "value": "DEMO-0047" },
+    { "label": "CPU", "value": "Intel Core i5 (6 Kerne)" },
+    { "label": "RAM", "value": "16 GB" },
+    { "label": "Laufwerk C:", "value": "118 GB frei von 476 GB (75 % belegt)", "bar": "75" },
+    { "label": "Laufwerk D:", "value": "38 GB frei von 931 GB (96 % belegt)", "bar": "96", "colorWhen": [ { "when": "96 > 90", "color": "#FF5050", "barColor": "#FF5050" } ] },
+    { "spacer": true },
+    { "section": "UMGEBUNG" },
+    { "label": "Standort", "value": "Zentrale, 3. OG" },
+    { "label": "Neustart ausstehend", "value": "ja", "colorWhen": [ { "when": "ja = ja", "color": "#FFB000" } ] },
+    { "label": "Letztes Update", "value": "2026-12-10" },
+    { "spacer": true },
+    { "qr": "https://helpdesk.example.com/new?host=PC-4711", "label": "IT-Support: scannen" }
+  ]
+}

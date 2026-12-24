@@ -1133,7 +1133,7 @@ provides shared `fields` and `items` – template: `BGInfo-Reloaded.central.samp
 - Everything else (appearance, background, `hosts`) remains the business of the including file. If
   the whole configuration is to be kept centrally, keep using `--config` (see "Central
   distribution").
-- The file is read on every run and cached in `%LOCALAPPDATA%\BGInfo-Reloaded\include.cache.json`.
+- The file is read on every run and cached in `%LOCALAPPDATA%\BGInfo-Reloaded\include.<id>.cache.json` (one file per source).
   If it cannot be reached, the cache applies; the log states what was used.
 
 ### Filtering lines (`onlyOn`, `notOn`, `when`)
@@ -1202,7 +1202,7 @@ Alternatively set the group policy “Configuration” (see below) or the enviro
 `BGINFORELOADED_CONFIG`; the call then needs no `--config`.
 
 After every successful load a central source is copied to
-`%LOCALAPPDATA%\BGInfo-Reloaded\config.cache.json`. If it cannot be reached (notebook on the road,
+`%LOCALAPPDATA%\BGInfo-Reloaded\config.<id>.cache.json` – since 2.31.1 one file per source; before, a shared `config.cache.json` would have supplied the content of another file loaded in between. If it cannot be reached (notebook on the road,
 server down), this cache is used; if there is none yet, the default values apply. In both cases the
 run does not fail; the log contains a warning. Since 2.24.0 the same applies when a network source
 (URL, UNC) delivers something unusable – an HTML page (e.g. the sign-in page of a captive portal) or
@@ -1506,8 +1506,9 @@ From 256 KB on the file becomes `bginfo.log.old`; exactly one predecessor file i
 | `wallpaper_bginfo_m1_….jpg` etc. | the generated wallpapers per monitor (the name changes on every run, old ones are removed); with `Single` the file is called `wallpaper_bginfo.jpg` |
 | `original.txt` | path of the unmodified original wallpaper |
 | `original_copy.jpg` | saved copy of the original in case Windows only knew its own working copy |
-| `config.cache.json` | the last central configuration that was loaded successfully |
-| `include.cache.json` | the last central `include` file that was loaded successfully |
+| `config.….cache.json` | the last configuration loaded successfully, per source (`--config`, group policy, environment variable; since 2.31.1 – an old `config.cache.json` is no longer used) |
+| `include.….cache.json` | the last `include` file loaded successfully, per source (since 2.31.1, before `include.cache.json`) |
+| `group.….cache.json`, `hosts.….cache.txt` | the last version of a host group's configuration file or list file, per source |
 | `http-cache.json` | last values read by `{http:…}` (keys as a hash of the address) |
 | `bginfo.log`, `bginfo.log.old` | log |
 | `update.json` | remembered repository for `--update` |

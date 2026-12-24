@@ -1124,7 +1124,7 @@ liefert gemeinsam genutzte `fields` und `items` – Vorlage: `BGInfo-Reloaded.ce
 - Alles andere (Aussehen, Hintergrund, `hosts`) bleibt Sache der einbindenden Datei. Soll die ganze
   Konfiguration zentral liegen, weiterhin `--config` verwenden (siehe „Zentrale Verteilung“).
 - Die Datei wird bei jedem Lauf gelesen und nach
-  `%LOCALAPPDATA%\BGInfo-Reloaded\include.cache.json` zwischengespeichert. Ist sie nicht erreichbar,
+  `%LOCALAPPDATA%\BGInfo-Reloaded\include.<Kennung>.cache.json` zwischengespeichert (je Quelle eine Datei). Ist sie nicht erreichbar,
   gilt der Cache; das Log nennt, was verwendet wurde.
 
 ### Zeilen filtern (`onlyOn`, `notOn`, `when`)
@@ -1194,7 +1194,7 @@ Alternativ die Gruppenrichtlinie „Konfiguration“ (siehe unten) oder die Umge
 `BGINFORELOADED_CONFIG` setzen, dann braucht der Aufruf kein `--config`.
 
 Eine zentrale Quelle wird nach jedem erfolgreichen Laden nach
-`%LOCALAPPDATA%\BGInfo-Reloaded\config.cache.json` kopiert. Ist sie nicht erreichbar (Notebook
+`%LOCALAPPDATA%\BGInfo-Reloaded\config.<Kennung>.cache.json` kopiert – seit 2.31.1 je Quelle eine eigene Datei, vorher eine gemeinsame `config.cache.json`, die nach dem Laden einer anderen Datei deren Inhalt als Ersatz geliefert hätte. Ist sie nicht erreichbar (Notebook
 unterwegs, Server down), wird dieser Cache benutzt; gibt es noch keinen, gelten die Standardwerte.
 Der Lauf schlägt in beiden Fällen nicht fehl, im Log steht eine Warnung. Seit 2.24.0 gilt dasselbe,
 wenn eine Netzquelle (URL, UNC) etwas Unbrauchbares liefert – eine HTML-Seite (z. B. die Anmeldeseite
@@ -1503,8 +1503,9 @@ Ab 256 KB wird die Datei zu `bginfo.log.old`; es bleibt genau eine Vorgängerdat
 | `wallpaper_bginfo_m1_….jpg` usw. | die erzeugten Wallpaper je Monitor (Name wechselt bei jedem Lauf, alte werden entfernt); bei `Single` heißt die Datei `wallpaper_bginfo.jpg` |
 | `original.txt` | Pfad des unveränderten Original-Wallpapers |
 | `original_copy.jpg` | gesicherte Kopie des Originals, falls Windows nur eine eigene Arbeitskopie kannte |
-| `config.cache.json` | letzte erfolgreich geladene zentrale Konfiguration |
-| `include.cache.json` | letzte erfolgreich geladene zentrale `include`-Datei |
+| `config.….cache.json` | letzte erfolgreich geladene Konfiguration je Quelle (`--config`, Gruppenrichtlinie, Umgebungsvariable; seit 2.31.1 – eine alte `config.cache.json` wird nicht mehr benutzt) |
+| `include.….cache.json` | letzte erfolgreich geladene `include`-Datei je Quelle (seit 2.31.1, vorher `include.cache.json`) |
+| `group.….cache.json`, `hosts.….cache.txt` | letzte Fassung der Konfigurationsdatei bzw. Listendatei einer Rechnergruppe, je Quelle |
 | `http-cache.json` | zuletzt gelesene Werte von `{http:…}` (Schlüssel als Hash der Adresse) |
 | `bginfo.log`, `bginfo.log.old` | Protokoll |
 | `update.json` | gemerktes Repository für `--update` |

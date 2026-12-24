@@ -1352,9 +1352,16 @@ public sealed class AppConfig
         // Nicht AppContext.BaseDirectory: bei Single-File mit Self-Extract zeigt das ins Temp-Entpackverzeichnis.
         Path.GetDirectoryName(Environment.ProcessPath) ?? Environment.CurrentDirectory;
 
-    private static string CacheFile => Path.Combine(WallpaperState.StateDirectory, "config.cache.json");
-
-    private static string IncludeCacheFile => Path.Combine(WallpaperState.StateDirectory, "include.cache.json");
+    /// <summary>
+    /// Cache-Datei fuer genau eine Quelle (Kennung aus der Quelle im Dateinamen): ein Rueckfall darf nie den
+    /// Inhalt einer anderen Quelle liefern - etwa einer Testdatei, die zuletzt mit --config geladen wurde.
+    /// </summary>
+    private static string SourceCacheFile(string kind, string source, string extension = "json")
+    {
+        var sourceId = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(
+            System.Text.Encoding.UTF8.GetBytes(source.ToLowerInvariant())))[..8];
+        return Path.Combine(WallpaperState.StateDirectory, $"{kind}.{sourceId}.cache.{extension}");
+    }
 
     private static List<ItemConfig> DefaultItems() => new()
     {
@@ -1710,9 +1717,7 @@ public sealed class AppConfig
         {
             source = Path.GetFullPath(Path.Combine(BaseDirectory, source));
         }
-        var sourceId = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(
-            System.Text.Encoding.UTF8.GetBytes(source.ToLowerInvariant())))[..8];
-        var cacheFile = Path.Combine(WallpaperState.StateDirectory, $"group.{sourceId}.cache.json");
+        var cacheFile = SourceCacheFile("group", source);
 
         var shownSource = source;
         AppConfig config;
@@ -1774,9 +1779,7 @@ public sealed class AppConfig
 
         // Der Cache gehoert zu genau dieser Quelle (Kennung aus dem Pfad im Dateinamen): wird spaeter
         // eine andere Datei eingetragen, darf nicht der Inhalt der alten als Ersatz dienen.
-        var sourceId = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(
-            System.Text.Encoding.UTF8.GetBytes(source.ToLowerInvariant())))[..8];
-        var cacheFile = Path.Combine(WallpaperState.StateDirectory, $"{cacheName}.{sourceId}.cache.txt");
+        var cacheFile = SourceCacheFile(cacheName, source, "txt");
         try
         {
             var text = ReadSource(source);
@@ -1817,6 +1820,7 @@ public sealed class AppConfig
             source = Path.GetFullPath(Path.Combine(BaseDirectory, source));
         }
 
+        var cacheFile = SourceCacheFile("include", source);
         string note;
         IncludeFile? central;
         try
@@ -1825,16 +1829,16 @@ public sealed class AppConfig
             // Erst pruefen, dann cachen: eine kaputte Antwort darf den letzten guten Stand nicht ersetzen.
             central = DeserializeInclude(json, source);
             note = $"Zentrale Datei: {source}";
-            TryWriteCache(IncludeCacheFile, json);
+            TryWriteCache(cacheFile, json);
         }
         catch (Exception ex) when (IsUnavailable(ex, source))
         {
             var problem = ex is InvalidOperationException ? "nicht lesbar" : "nicht erreichbar";
-            if (!File.Exists(IncludeCacheFile))
+            if (!File.Exists(cacheFile))
             {
                 return $"Warnung: zentrale Datei '{source}' {problem} ({ex.Message}) und kein Cache vorhanden - ihre Felder und Zeilen fehlen.";
             }
-            central = DeserializeInclude(File.ReadAllText(IncludeCacheFile), IncludeCacheFile);
+            central = DeserializeInclude(File.ReadAllText(cacheFile), cacheFile);
             note = $"Warnung: zentrale Datei '{source}' {problem} ({ex.Message}) - verwende lokalen Cache.";
         }
 
@@ -1896,6 +1900,7 @@ public sealed class AppConfig
         if (!string.IsNullOrWhiteSpace(central))
         {
             central = Environment.ExpandEnvironmentVariables(central.Trim());
+            var cacheFile = SourceCacheFile("config", IsUrl(central) ? central : Path.GetFullPath(central));
             string json;
             AppConfig config;
             try
@@ -1907,16 +1912,16 @@ public sealed class AppConfig
             catch (Exception ex) when (IsUnavailable(ex, central))
             {
                 var problem = ex is InvalidOperationException ? "nicht lesbar" : "nicht erreichbar";
-                if (File.Exists(CacheFile))
+                if (File.Exists(cacheFile))
                 {
                     Console.WriteLine($"Warnung: Konfiguration '{central}' {problem} ({ex.Message}) - verwende lokalen Cache.");
-                    var cached = Parse(File.ReadAllText(CacheFile), CacheFile);
+                    var cached = Parse(File.ReadAllText(cacheFile), cacheFile);
                     cached.BaseDirectory = DirectoryOfSource(central);
                     if (forRun)
                     {
                         cached.IgnoreUpdateFromInsecureSource(central);
                     }
-                    return (cached, $"{CacheFile} (Cache von {central})");
+                    return (cached, $"{cacheFile} (Cache von {central})");
                 }
                 Console.WriteLine($"Warnung: Konfiguration '{central}' {problem} ({ex.Message}) und kein Cache vorhanden - verwende Standardwerte.");
                 return (new AppConfig(), "eingebaute Standardwerte");
@@ -1925,7 +1930,7 @@ public sealed class AppConfig
             {
                 config.IgnoreUpdateFromInsecureSource(central);
             }
-            TryWriteCache(CacheFile, json);
+            TryWriteCache(cacheFile, json);
             return (config, central);
         }
 

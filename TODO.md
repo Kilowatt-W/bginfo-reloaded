@@ -31,7 +31,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 
 - [ ] Editor, Reiter „Rechner“: „Importieren…“ (anhängen/ersetzen) und „Exportieren…“ bedienen,
       Listendatei über „…“ wählen
-- [ ] `hosts.excludeFile`/`includeFile` per http(s)-URL testen
 - [ ] Editor-Startabfrage: „Vorhandene Konfiguration laden…“ und „Ohne Datei beginnen“ bedienen;
       Verhalten bei nicht beschreibbarem Programmordner
 
@@ -62,7 +61,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 
 ### Sonstiges
 
-- [ ] `include` mit UNC-Pfad und http(s)-URL testen (bisher nur lokaler Pfad und Cache-Rückfall)
 - [ ] Cross-Build unter Linux nach der Umstellung auf `System.Drawing.Common` erneut prüfen (nur
       relevant, falls ein Linux-Buildserver/CI genutzt wird)
 - [ ] Merken des Benutzer-Originals (`original.txt`, `original_copy.jpg`) im echten Betrieb prüfen –
@@ -71,14 +69,12 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 - [ ] Mehrmonitor-Betrieb real prüfen: Zuordnung Bild ↔ Monitor, `monitors.panel = Primary`,
       unterschiedliche Auflösungen/Skalierungen, Bild je Auflösung (Testrechner hat nur einen Monitor)
 - [ ] `--watch` bei echtem Auflösungs- und Skalierungswechsel prüfen (Docking, RDP, Skalierung > 100 %)
-- [ ] `--config` mit http(s)-URL testen
 - [ ] Programm selbst zweisprachig machen: Konsolenausgabe, Log, Editor-Oberfläche und Werte wie
-      `ja`/`nein` sind nur deutsch, ebenso die Kommentare in den Beispielkonfigurationen
-- [ ] Bildschirmfoto eines echten Panels und des Editors für die README (ohne interne Rechnerdaten)
+      `ja`/`nein` sind nur deutsch, ebenso die Kommentare in den Beispielkonfigurationen (openKAN 8c3e0ab3)
 - [ ] Sync-Client und Git im selben Ordner: klären, ob `.git` mitsynchronisiert werden soll (Gefahr
       von Konfliktkopien im Repository) – ggf. `.git` von der Synchronisation ausnehmen
 - [ ] Verteilkonzept festlegen: exe + `BGInfo-Reloaded.json` per Softwareverteilung/GPO oder zentrale
-      Konfiguration per Share/URL; `--register-task` muss je Benutzer laufen (z. B. Anmeldeskript)
+      Konfiguration per Share/URL; `--register-task` muss je Benutzer laufen (z. B. Anmeldeskript); als Kapitel der HOWTO: openKAN f05c25aa
 
 ## Erledigt
 
@@ -260,6 +256,11 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-24 Version 2.31.1: Cache von `--config` und `include` je Quelle (`config.<Kennung>.cache.json`,
+      `include.<Kennung>.cache.json`) – vorher eine gemeinsame Datei, die bei einer nicht erreichbaren Quelle den Inhalt
+      der zuletzt geladenen, womöglich anderen Datei lieferte. Zentrale Quellen per http, https und UNC samt Cache-Rückfall
+      geprüft (`--config`, `include`, Rechnerlisten). Bildschirmfotos von Panel und Editor mit Demo-Werten in der
+      README (`docs/screenshots/`)
 - [x] 2026-12-24 Version 2.31.0: Gruppenrichtlinie – `Software\Policies\BGInfo-Reloaded` in HKLM und HKCU (Computer
       vor Benutzer): `ConfigPath` (nach `--config`, vor `BGINFORELOADED_CONFIG`), `UpdatePath`, `UpdateAuto`,
       `UpdateProgram`/`Editor`/`Config`/`Backgrounds`; ADMX/ADML (de-DE, en-US) unter `policies/`; Anzeige in

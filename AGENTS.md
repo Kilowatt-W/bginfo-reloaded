@@ -299,7 +299,9 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
 - **Zentrale Quellen und Cache** (`AppConfig.LoadFile`, `ResolveGroupConfig`, `ResolveInclude`): erst
   einlesen/prüfen, dann cachen. `IsUnavailable` entscheidet, wann der Cache einspringt – bei
   Netzquellen (URL, UNC) auch bei unlesbarem Inhalt, bei lokalen Dateien nur, wenn sie fehlen.
-  `ReadSource` behandelt eine HTML-Antwort als „nicht erreichbar“ (Captive-Portal).
+  `ReadSource` behandelt eine HTML-Antwort als „nicht erreichbar“ (Captive-Portal). Jeder Cache gehört zu genau
+  einer Quelle (`AppConfig.SourceCacheFile`, Kennung aus der Quelle im Dateinamen) – bis 2.31.0 waren `--config`
+  und `include` je eine gemeinsame Datei und lieferten beim Ausfall den Inhalt der zuletzt geladenen anderen Quelle.
 - **Render-Sperre** (`RunOnce`, Mutex `Local\BGInfo-Reloaded.Render`): ohne Sperre nach 30 s wird der
   Lauf übersprungen, nur `--preview` darf trotzdem laufen.
 - **Eigene Felder und zentrale Datei**: `fields` (benannte Platzhalter) gehen über den Konstruktor in

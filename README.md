@@ -4,7 +4,7 @@
 
 **Deutsch** | [English](README.en.md)
 
-![BGInfo-Reloaded – System information. Your way.](backgrounds/background_1920x1080.jpg)
+![Panel mit Beispieldaten auf dem Demo-Hintergrund](docs/screenshots/panel.jpg)
 
 **BGInfo-Reloaded** ist ein eigenständiger, moderner Ersatz für
 [Sysinternals BGInfo](https://learn.microsoft.com/sysinternals/downloads/bginfo): eine
@@ -13,7 +13,7 @@ einer einzigen, fensterlosen `BGInfo-Reloaded.exe` (self-contained, auf dem Ziel
 vorinstalliert sein, kein PowerShell zur Laufzeit). Inhalt und Aussehen des Panels kommen aus einer
 zentral verteilbaren `BGInfo-Reloaded.json`, die sich mit dem mitgelieferten Editor bearbeiten lässt.
 
-Stand: Version 2.31.0 (2026-12-24). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
+Stand: Version 2.31.1 (2026-12-24). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
 
 - **Bedienung, alle Aufrufe, Konfiguration und Fehlersuche:** [HOWTO.md](HOWTO.md)
   ([English](HOWTO.en.md))
@@ -67,6 +67,10 @@ Quellcode gebaut.
 .\publish_tmp\BGInfo-Reloaded.exe --register-task --watch   # Autostart einrichten
 ```
 
+Der Editor mit derselben Konfiguration – links die Zeilen, in der Mitte die Platzhalter, rechts die Vorschau:
+
+![Editor mit der Demo-Konfiguration](docs/screenshots/editor.png)
+
 ## Dateien
 
 | Datei/Ordner | Zweck |
@@ -76,6 +80,7 @@ Quellcode gebaut.
 | `Build.ps1` | baut beide Programme nach `publish_tmp/` (`-SkipEditor` lässt den Editor weg, `-SignCertThumbprint` signiert beide) |
 | `BGInfo-Reloaded.sample.json` | kommentierte Beispiel-Konfiguration mit allen Optionen; nutzt die Demo-Hintergründe |
 | `backgrounds/` | Demo-Hintergründe je Auflösung (1920×1080, 3440×1440, 3840×2160, 5120×1440) |
+| `docs/screenshots/` | Bildschirmfotos dieser README und die Demo-Konfiguration dazu (nur erfundene Werte; neu erzeugen siehe `docs/screenshots/README.md`) |
 | `icons/` | Programm-Icons; werden beim Bauen in `BGInfo-Reloaded.exe` und `BGInfo-Reloaded-Editor.exe` eingebettet |
 | `policies/` | Gruppenrichtlinien-Vorlage (ADMX, ADML de-DE/en-US) für Konfiguration und Selbst-Update |
 | `BGInfo-Reloaded.central.sample.json` | Vorlage für eine zentrale Datei mit gemeinsam genutzten Feldern und Zeilen (`include`) |
@@ -337,6 +342,10 @@ Auf Windows 11 Enterprise (VM) geprüft:
   Überwachung) – ohne Admin-Rechte
 - eigene Felder, zentrale Datei (`include`) samt Cache-Rückfall, alle Filtervarianten und
   verschachtelte Blöcke – per `--preview` und Log
+- zentrale Quellen (2.31.1): `--config` per http (`update.path`/`auto` daraus verworfen) und https (Release-Asset
+  mit Weiterleitung), `include` per http, https und UNC (`\\localhost`); Cache-Rückfall je Quelle bei
+  abgeschaltetem Server, HTML-Antwort (Captive-Portal) und fehlendem UNC-Pfad. Dabei gefunden und behoben: der Cache
+  von `--config` und `include` war eine gemeinsame Datei für alle Quellen
 - Kürzen von Platzhaltern, `{configversion}`, WQL-Abfragen; kommentierte Ausgabe wieder einlesbar
 - abgerundete Ecken, Schatten und Abstand zur Taskleiste (unten) – Vorschaubilder gesichtet
 - Editor per UI-Automation: Tippen in Wert- und Filterfeldern, WMI-Dialog, Anzeige von Blöcken;
@@ -370,8 +379,8 @@ Auf Windows 11 Enterprise (VM) geprüft:
   (im Editor per UI-Automation nachgestellt)
 - Listendateien (`hosts.excludeFile`, `hosts.includeFile`): echte Datei auf einem UNC-Share
   (134 Einträge), relativer Pfad, Summe aus Liste und Datei, Cache-Rückfall nach Löschen der Datei,
-  getrennter Cache je Quelle, Datei-Einträge landen nicht in der gespeicherten Konfiguration. Nicht
-  geprüft: Datei per http(s)-URL
+  getrennter Cache je Quelle, Datei-Einträge landen nicht in der gespeicherten Konfiguration; seit
+  2.31.1 auch per http (Gruppe mit `matchFile` und alte `excludeFile`) samt Cache-Rückfall
 - `--list-tags`, auch mit `wmi:` und `reg:`, Fehlermeldung bei unbekannter WMI-Klasse
 - `--watch` (mit `--preview`): rendert beim Start, bleibt aktiv, zweite Instanz beendet sich sofort
 - fensterlose exe: Ausgabe und Exit-Code über Pipe und Dateiumleitung (UTF-8, Umlaute korrekt)
@@ -391,7 +400,6 @@ Noch nicht geprüft:
 - Start des Logon-Tasks durch eine echte Anmeldung (bisher nur von Hand ausgelöst)
 - `--watch` bei einem echten Auflösungs- oder Skalierungswechsel (bisher nur Start und Leerlauf)
 - Skalierung über 100 % (Testrechner hat 100 %)
-- `--config` mit http(s)-URL
 - Mehrere Monitore: der Testrechner hat nur einen. Die Zuordnung Bild ↔ Monitor, `panel = Primary`
   und unterschiedliche Auflösungen/Skalierungen je Monitor sind ungetestet.
 - Sicherung des Originals, wenn Windows nur `TranscodedWallpaper` kennt (Diashow, Bilder je Monitor)
