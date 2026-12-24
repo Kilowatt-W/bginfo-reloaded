@@ -73,8 +73,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       `ja`/`nein` sind nur deutsch, ebenso die Kommentare in den Beispielkonfigurationen (openKAN 8c3e0ab3)
 - [ ] Sync-Client und Git im selben Ordner: klären, ob `.git` mitsynchronisiert werden soll (Gefahr
       von Konfliktkopien im Repository) – ggf. `.git` von der Synchronisation ausnehmen
-- [ ] Verteilkonzept festlegen: exe + `BGInfo-Reloaded.json` per Softwareverteilung/GPO oder zentrale
-      Konfiguration per Share/URL; `--register-task` muss je Benutzer laufen (z. B. Anmeldeskript); als Kapitel der HOWTO: openKAN f05c25aa
 
 ## Erledigt
 
@@ -256,6 +254,9 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-24 Doku: Kapitel „Verteilung: welcher Weg wofür“ in HOWTO (de/en) – Entscheidungstabelle (einzelner Rechner,
+      viele Arbeitsplätze, Softwareverteilung, Terminalserver, Sperrbildschirm), Schreibrechte und Selbst-Update,
+      Computerkonto für SYSTEM, Schritte nur mit eigenen Befehlen
 - [x] 2026-12-24 Version 2.31.1: Cache von `--config` und `include` je Quelle (`config.<Kennung>.cache.json`,
       `include.<Kennung>.cache.json`) – vorher eine gemeinsame Datei, die bei einer nicht erreichbaren Quelle den Inhalt
       der zuletzt geladenen, womöglich anderen Datei lieferte. Zentrale Quellen per http, https und UNC samt Cache-Rückfall

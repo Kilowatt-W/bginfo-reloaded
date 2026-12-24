@@ -1174,6 +1174,107 @@ Gibt alle Zeilen mit ihren aufgelösten Werten aus und speichert das Bild, ohne 
 ändern. Eine fehlerhafte Datei (JSON-Syntax, unbekannte Position, ungültige Farbe) führt zu einer
 klaren Fehlermeldung und Exit-Code `1`.
 
+## Verteilung: welcher Weg wofür
+
+Das Programm besteht aus einer einzigen `BGInfo-Reloaded.exe` ohne Installation; dazu kommen die
+Konfiguration (`BGInfo-Reloaded.json`) und gegebenenfalls Hintergrundbilder. Der Editor ist nur für Admins
+und wird nicht verteilt. Welcher Weg passt, hängt davon ab, wo das Panel erscheinen soll und wer die exe
+aktualisieren darf:
+
+| Umgebung | exe liegt | Konfiguration | Start | Aktualisierung |
+|---|---|---|---|---|
+| Einzelner Rechner, Test | beliebiger Ordner, Konfiguration daneben | Datei neben der exe | `--register-task --watch` | `--update` von Hand |
+| Viele Arbeitsplätze | je Benutzer unter `%LOCALAPPDATA%\Programs\BGInfo-Reloaded\` | zentral (Share oder https), per Gruppenrichtlinie | `--register-task --watch` einmal je Benutzer | Gruppenrichtlinie: Update-Ordner, automatisch |
+| Arbeitsplätze, Programm per Softwareverteilung | `C:\Program Files\BGInfo-Reloaded\` (nur Admins schreiben) | zentral, per Gruppenrichtlinie | `--register-task --watch` einmal je Benutzer | durch die Softwareverteilung; Selbst-Update aus |
+| Terminalserver (RDS, Citrix) | `C:\Program Files\BGInfo-Reloaded\` | zentral, Gruppenrichtlinie in der **Computer**konfiguration oder `--config` | `--register-service` einmal je Server | der Dienst, aus dem Update-Ordner |
+| zusätzlich: Sperrbildschirm | wie oben | wie oben | `--register-lockscreen-task` einmal je Rechner | – |
+
+Dazu gilt überall:
+
+- **Wer schreiben darf, bestimmt, was läuft.** Das Selbst-Update ersetzt die exe in ihrem eigenen Ordner –
+  der Benutzer, unter dem sie läuft, muss dort schreiben dürfen. Liegt eine gemeinsame exe in einem Ordner, in
+  den alle Benutzer schreiben dürfen, kann ein Benutzer sie für alle anderen austauschen. Deshalb: entweder je
+  Benutzer eine eigene Kopie (`%LOCALAPPDATA%`, nur für ihn beschreibbar) mit Selbst-Update, oder eine
+  gemeinsame exe, die nur Admins schreiben dürfen, und das Update über die Softwareverteilung bzw. den Dienst.
+  Den Update-Ordner auf dem Share dürfen ebenfalls nur Admins beschreiben; signierte Installationen nehmen nur
+  gleich signierte neue Versionen an (siehe „Aktualisieren“).
+- **Eine Konfiguration für alle.** Statt verschiedener Dateien eine zentrale Datei mit Rechnergruppen und
+  Profilen (siehe „Rechnergruppen“, „Profile“); gemeinsame Zeilen für mehrere Dateien über `include`.
+  Hintergrundbilder neben die zentrale Datei legen – relative Pfade gelten relativ zu ihr.
+- **Unterwegs.** Ist die zentrale Quelle nicht erreichbar, gilt die zuletzt geladene Fassung (Cache je Quelle,
+  siehe „Zentrale Verteilung“). `--watch` rendert beim An- und Abdocken neu.
+- **SYSTEM liest mit dem Computerkonto.** Der Dienst des Terminalserver-Modus und der Sperrbildschirm-Task
+  laufen als SYSTEM und greifen auf einen Share als Computerkonto zu (`FIRMA\RECHNER$`) – Leserechte für
+  „Domänencomputer“ auf Konfiguration, Bilder und Update-Ordner vergeben. Die Gruppenrichtlinie für sie in der
+  Computerkonfiguration setzen; die Benutzerkonfiguration sieht SYSTEM nicht.
+
+### Einzelner Rechner
+
+`BGInfo-Reloaded.exe` in einen Ordner legen und dort:
+
+```
+BGInfo-Reloaded.exe --export-config                 BGInfo-Reloaded.json als Vorlage erzeugen (oder mit dem Editor)
+BGInfo-Reloaded.exe --preview vorschau.png          ansehen, ohne das Wallpaper zu ändern
+BGInfo-Reloaded.exe --register-task --watch         Autostart: bei Anmeldung, alle 30 Minuten, bei Auflösungswechsel
+BGInfo-Reloaded.exe --task-status                   prüfen
+```
+
+### Viele Arbeitsplätze
+
+1. **Update-Ordner** auf einem Share anlegen, z. B. `\\fileserver.example.com\share\BGInfo-Reloaded` (Admins
+   schreiben, Benutzer lesen), und die aktuelle `BGInfo-Reloaded.exe` hineinlegen.
+2. **Zentrale Konfiguration** daneben ablegen, z. B. `\\fileserver.example.com\share\BGInfo-Reloaded.json`, und
+   vorher prüfen:
+
+   ```
+   BGInfo-Reloaded.exe --config \\fileserver.example.com\share\BGInfo-Reloaded.json --preview test.png
+   ```
+
+3. **Gruppenrichtlinie** (siehe „Gruppenrichtlinie (ADMX)“): *Konfiguration* = Pfad der zentralen Datei,
+   *Update-Ordner* = der Share aus Schritt 1, *Automatisches Update* = aktiviert.
+4. Die exe je Benutzer nach `%LOCALAPPDATA%\Programs\BGInfo-Reloaded\` legen und **einmal je Benutzer** den
+   Autostart einrichten (ohne `--config` – die Quelle kommt bei jedem Lauf aus der Richtlinie):
+
+   ```
+   "%LOCALAPPDATA%\Programs\BGInfo-Reloaded\BGInfo-Reloaded.exe" --register-task --watch
+   ```
+
+   Erneutes Einrichten schadet nicht, es überschreibt die Tasks. Ab jetzt holt jeder Lauf eine neue Version aus
+   dem Update-Ordner; zum Verteilen genügt es, die neue exe dort abzulegen.
+5. Kontrolle auf einem Rechner: `BGInfo-Reloaded.exe --task-status` zeigt Tasks, Konfiguration und die Werte der
+   Gruppenrichtlinie; das Log liegt unter `%LOCALAPPDATA%\BGInfo-Reloaded\bginfo.log`.
+
+**Programm per Softwareverteilung:** die exe nach `C:\Program Files\BGInfo-Reloaded\` verteilen, in der
+Gruppenrichtlinie *Automatisches Update* deaktivieren und Schritt 4 mit diesem Pfad ausführen. Neue Versionen
+kommen dann nur über die Softwareverteilung.
+
+### Terminalserver (RDS, Citrix)
+
+1. Die exe nach `C:\Program Files\BGInfo-Reloaded\` legen; Konfiguration und Update-Ordner wie oben, die
+   Gruppenrichtlinie in der **Computer**konfiguration (oder `--config` beim Einrichten).
+2. In einer Konsole „Als Administrator“ einmal je Server:
+
+   ```
+   "C:\Program Files\BGInfo-Reloaded\BGInfo-Reloaded.exe" --register-service
+   ```
+
+3. Wurden vorher Benutzer-Tasks eingerichtet: je Benutzer einmal `--unregister-task` (bis dahin laufen sie leer).
+4. Kontrolle: `--task-status` (Dienst läuft, Alter der Werte des Rechners) und
+   `%ProgramData%\BGInfo-Reloaded\service\service.log`.
+
+Was der Dienst tut und was er abschaltet: siehe „Terminalserver-Modus“.
+
+### Sperrbildschirm
+
+Zusätzlich zu einem der Wege oben, einmal je Rechner als Administrator:
+
+```
+"C:\Program Files\BGInfo-Reloaded\BGInfo-Reloaded.exe" --register-lockscreen-task
+```
+
+Ohne `--config` gilt die Gruppenrichtlinie der Computerkonfiguration bzw. die Datei neben der exe. Details
+unter „Sperrbildschirm“.
+
 ## Zentrale Verteilung
 
 Es gibt zwei Wege, die sich auch kombinieren lassen.

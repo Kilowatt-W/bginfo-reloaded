@@ -1182,6 +1182,105 @@ Prints all lines with their resolved values and saves the image without changing
 faulty file (JSON syntax, unknown position, invalid colour) leads to a clear error message and exit
 code `1`.
 
+## Distribution: which way for what
+
+The program is a single `BGInfo-Reloaded.exe` without installation, plus the configuration
+(`BGInfo-Reloaded.json`) and, if used, background images. The editor is for admins only and is not
+distributed. Which way fits depends on where the panel is to appear and who may update the exe:
+
+| Environment | exe lives in | Configuration | Start | Updating |
+|---|---|---|---|---|
+| Single computer, test | any folder, configuration next to it | file next to the exe | `--register-task --watch` | `--update` by hand |
+| Many workstations | per user under `%LOCALAPPDATA%\Programs\BGInfo-Reloaded\` | central (share or https), via group policy | `--register-task --watch` once per user | group policy: update folder, automatic |
+| Workstations, program via software distribution | `C:\Program Files\BGInfo-Reloaded\` (only admins write) | central, via group policy | `--register-task --watch` once per user | by the software distribution; self-update off |
+| Terminal server (RDS, Citrix) | `C:\Program Files\BGInfo-Reloaded\` | central, group policy in the **computer** configuration or `--config` | `--register-service` once per server | the service, from the update folder |
+| additionally: lock screen | as above | as above | `--register-lockscreen-task` once per computer | – |
+
+This applies everywhere:
+
+- **Whoever may write decides what runs.** The self-update replaces the exe in its own folder – the user it runs
+  as must be able to write there. If a shared exe lives in a folder all users may write to, one user can replace
+  it for all others. So either one copy per user (`%LOCALAPPDATA%`, writable only by that user) with
+  self-update, or one shared exe only admins may write, updated by the software distribution or the service.
+  Only admins may write to the update folder on the share as well; signed installations only accept new
+  versions signed the same way (see "Updating").
+- **One configuration for all.** Instead of different files, one central file with host groups and profiles
+  (see "Machine groups", "Profiles"); shared lines for several files via `include`. Put background images next to
+  the central file – relative paths are relative to it.
+- **On the road.** If the central source cannot be reached, the version loaded last applies (cache per source,
+  see "Central distribution"). `--watch` renders again when docking and undocking.
+- **SYSTEM reads with the computer account.** The service of the terminal server mode and the lock screen task
+  run as SYSTEM and access a share as the computer account (`COMPANY\COMPUTER$`) – grant "Domain Computers" read
+  access to the configuration, images and update folder. Set the group policy for them in the computer
+  configuration; SYSTEM does not see the user configuration.
+
+### Single computer
+
+Put `BGInfo-Reloaded.exe` into a folder and run there:
+
+```
+BGInfo-Reloaded.exe --export-config                 create BGInfo-Reloaded.json as a template (or use the editor)
+BGInfo-Reloaded.exe --preview preview.png           have a look without changing the wallpaper
+BGInfo-Reloaded.exe --register-task --watch         autostart: at logon, every 30 minutes, on resolution changes
+BGInfo-Reloaded.exe --task-status                   check
+```
+
+### Many workstations
+
+1. Create an **update folder** on a share, e.g. `\\fileserver.example.com\share\BGInfo-Reloaded` (admins write,
+   users read), and put the current `BGInfo-Reloaded.exe` into it.
+2. Put the **central configuration** next to it, e.g. `\\fileserver.example.com\share\BGInfo-Reloaded.json`, and
+   check it first:
+
+   ```
+   BGInfo-Reloaded.exe --config \\fileserver.example.com\share\BGInfo-Reloaded.json --preview test.png
+   ```
+
+3. **Group policy** (see "Group policy (ADMX)"): *Configuration* = path of the central file, *Update folder* =
+   the share from step 1, *Automatic update* = enabled.
+4. Put the exe per user into `%LOCALAPPDATA%\Programs\BGInfo-Reloaded\` and set up the autostart **once per
+   user** (without `--config` – every run takes the source from the policy):
+
+   ```
+   "%LOCALAPPDATA%\Programs\BGInfo-Reloaded\BGInfo-Reloaded.exe" --register-task --watch
+   ```
+
+   Setting it up again does no harm, it overwrites the tasks. From now on every run fetches a new version from
+   the update folder; to distribute one, putting the new exe there is enough.
+5. Check on one computer: `BGInfo-Reloaded.exe --task-status` shows the tasks, the configuration and the group
+   policy values; the log is `%LOCALAPPDATA%\BGInfo-Reloaded\bginfo.log`.
+
+**Program via software distribution:** distribute the exe to `C:\Program Files\BGInfo-Reloaded\`, disable
+*Automatic update* in the group policy and run step 4 with this path. New versions then only come through the
+software distribution.
+
+### Terminal server (RDS, Citrix)
+
+1. Put the exe into `C:\Program Files\BGInfo-Reloaded\`; configuration and update folder as above, the group
+   policy in the **computer** configuration (or `--config` when setting up).
+2. In a console "Run as administrator", once per server:
+
+   ```
+   "C:\Program Files\BGInfo-Reloaded\BGInfo-Reloaded.exe" --register-service
+   ```
+
+3. If user tasks were set up before: `--unregister-task` once per user (until then they run empty).
+4. Check: `--task-status` (service running, age of the machine values) and
+   `%ProgramData%\BGInfo-Reloaded\service\service.log`.
+
+What the service does and what it switches off: see "Terminal server mode".
+
+### Lock screen
+
+In addition to one of the ways above, once per computer as administrator:
+
+```
+"C:\Program Files\BGInfo-Reloaded\BGInfo-Reloaded.exe" --register-lockscreen-task
+```
+
+Without `--config` the group policy of the computer configuration or the file next to the exe applies. Details
+under "Lock screen".
+
 ## Central distribution
 
 There are two ways, which can also be combined.
