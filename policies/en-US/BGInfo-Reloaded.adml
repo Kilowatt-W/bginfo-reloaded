@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>BGInfo-Reloaded</displayName>
+  <description>Settings for BGInfo-Reloaded (system information on the desktop background).</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_BGInfoReloaded_2_31">BGInfo-Reloaded 2.31.0 or later</string>
+      <string id="Cat_BGInfoReloaded">BGInfo-Reloaded</string>
+      <string id="Cat_BGInfoReloaded_Help">Settings for BGInfo-Reloaded. The values are stored under Software\Policies\BGInfo-Reloaded; if a value is set in both the computer and the user configuration, the computer's value applies. Settings that are not configured come from BGInfo-Reloaded's configuration file.</string>
+      <string id="Cat_BGInfoReloaded_Update">Self-update from a folder</string>
+
+      <string id="ConfigPath">Configuration</string>
+      <string id="ConfigPath_Help">Sets which configuration BGInfo-Reloaded loads: a local file, a UNC path (e.g. \\fileserver.example.com\share\BGInfo-Reloaded\BGInfo-Reloaded.json) or an https address. Environment variables such as %ProgramData% are allowed.
+
+Order of sources: an explicit --config on the command line, then this policy, then the environment variable BGINFORELOADED_CONFIG, then BGInfo-Reloaded.json in the start directory, next to the exe and under %ProgramData%\BGInfo-Reloaded. An autostart registered without --config therefore follows this policy.
+
+If the source cannot be reached, BGInfo-Reloaded uses the last loaded version from its local cache.
+
+If you disable or do not configure this policy, the order above applies without it.</string>
+
+      <string id="UpdatePath">Update folder</string>
+      <string id="UpdatePath_Help">Folder (local or UNC share) that holds the current BGInfo-Reloaded.exe. Replaces update.path of the configuration file. Applies to BGInfo-Reloaded.exe --update and – together with "Automatic update" – to every run.
+
+If the program on the computer is signed, a new version is only taken if it is signed with the same certificate. Whoever may write to this folder decides which program runs on the computers – restrict write access accordingly.
+
+If you disable or do not configure this policy, update.path from the configuration file applies.</string>
+
+      <string id="UpdateAuto">Automatic update</string>
+      <string id="UpdateAuto_Help">Enabled: check the update folder on every run and take anything newer automatically. Disabled: only when BGInfo-Reloaded.exe --update is run. Replaces update.auto of the configuration file.
+
+If you do not configure this policy, update.auto from the configuration file applies.</string>
+
+      <string id="UpdateProgram">Take the program from the update folder</string>
+      <string id="UpdateProgram_Help">Enabled: take BGInfo-Reloaded.exe from the update folder if a higher version is there. Disabled: never replace the program from the folder. Replaces update.program of the configuration file (default there: on).
+
+If you do not configure this policy, the configuration file applies.</string>
+
+      <string id="UpdateEditor">Take the editor from the update folder</string>
+      <string id="UpdateEditor_Help">Enabled: take BGInfo-Reloaded-Editor.exe from the update folder if a higher version is there – only on computers where the editor already sits next to the exe. Disabled: never replace the editor. Replaces update.editor of the configuration file (default there: on).
+
+If you do not configure this policy, the configuration file applies.</string>
+
+      <string id="UpdateConfig">Take the configuration from the update folder</string>
+      <string id="UpdateConfig_Help">Enabled: copy BGInfo-Reloaded.json from the update folder next to the exe if it is newer there (the previous one is kept as .bak). Disabled: never. Replaces update.config of the configuration file (default there: off).
+
+If you do not configure this policy, the configuration file applies.</string>
+
+      <string id="UpdateBackgrounds">Take background images from the update folder</string>
+      <string id="UpdateBackgrounds_Help">Enabled: copy background*.* and the subfolder backgrounds\ from the update folder next to the exe (newer and missing files, nothing is deleted). Disabled: never. Replaces update.backgrounds of the configuration file (default there: off).
+
+If you do not configure this policy, the configuration file applies.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="ConfigPath">
+        <textBox refId="ConfigPath">
+          <label>Configuration (path, UNC or https address):</label>
+        </textBox>
+      </presentation>
+      <presentation id="UpdatePath">
+        <textBox refId="UpdatePath">
+          <label>Update folder (local or UNC):</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

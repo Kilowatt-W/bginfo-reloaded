@@ -52,6 +52,8 @@ Technical background, license notes and the comparison with PowerBGInfo are in
 - **Labelled areas** – semi-transparent areas with a title ("Projects", "Tools") on which users
   arrange their desktop icons.
 - **Lock screen** – the panel on the lock screen as well, with its own profile (`--lockscreen`).
+- **Group policy (ADMX)** – set the configuration and the update folder centrally (`policies/`).
+- **Terminal server mode** – one service serves all sessions (RDS, Citrix), without a task per user (`--register-service`).
 - **Values from the network** – `{http:…}` takes a value from an HTTP response or a JSON field, e.g.
   the responsible support person from the CMDB.
 - **Reacts to resolution changes** – in watch mode (`--watch`) the wallpaper is re-rendered
@@ -233,12 +235,14 @@ BGInfo-Reloaded.exe --config BGInfo-Reloaded.sample.json --preview preview.png
 | `--lockscreen` | panel on the lock screen (as administrator or SYSTEM); with `--preview <image.png>` only render into a file – see "Lock screen" |
 | `--register-lockscreen-task [--interval-minutes 60]` | set up a task as SYSTEM: lock screen at system start and every 60 minutes (as administrator) |
 | `--unregister-lockscreen-task` | remove this task and take back the own lock screen image |
+| `--register-service [--config <path\|url>]` | terminal server mode: set up a service (SYSTEM) that serves all sessions (as administrator) – see “Terminal server mode” |
+| `--unregister-service` | remove the service |
 | `--register-task` | set up autostart: at logon + every 30 minutes |
 | `--register-task --interval-minutes <n>` | custom interval; `0` = at logon only |
 | `--register-task --config <path\|url>` | autostart with a fixed configuration source |
 | `--register-task --watch` | autostart that additionally reacts to resolution changes |
 | `--unregister-task` | remove autostart again |
-| `--task-status` | show whether and how autostart is set up (logon, `--watch` and whether it is running, interval, program, configuration); exit code 0 = active, 1 = not active |
+| `--task-status` | show whether and how autostart is set up (logon, `--watch` and whether it is running, interval, program, configuration) and the group policy values; exit code 0 = active, 1 = not active |
 | `--watch` | render and stay active; re-render when resolution or scaling changes |
 | `--list-tags` | print all placeholders with description and current value |
 | `--list-tags wmi:<class>` | all properties of a WMI class as ready-to-use placeholders |
@@ -280,12 +284,13 @@ echo %ERRORLEVEL%
 The first source found wins:
 
 1. `--config <path|url>`
-2. environment variable `BGINFORELOADED_CONFIG` (path or URL)
-3. `BGInfo-Reloaded.json` in the start directory – the folder the program is called from (the
+2. group policy “Configuration” (`ConfigPath`, see [Group policy](#group-policy-admx))
+3. environment variable `BGINFORELOADED_CONFIG` (path or URL)
+4. `BGInfo-Reloaded.json` in the start directory – the folder the program is called from (the
    current folder of the console, or “Start in” of a shortcut)
-4. `BGInfo-Reloaded.json` in the same folder as the exe
-5. `%ProgramData%\BGInfo-Reloaded\BGInfo-Reloaded.json`
-6. built-in default values
+5. `BGInfo-Reloaded.json` in the same folder as the exe
+6. `%ProgramData%\BGInfo-Reloaded\BGInfo-Reloaded.json`
+7. built-in default values
 
 Which source was used is shown in the output and in the log (`Konfiguration: …`).
 
@@ -1193,8 +1198,8 @@ BGInfo-Reloaded.exe --register-task --config \\fileserver.example.com\share\BGIn
 BGInfo-Reloaded.exe --register-task --config https://intranet.example/BGInfo-Reloaded.json
 ```
 
-Alternatively set the environment variable `BGINFORELOADED_CONFIG` (e.g. through GPO); the call then
-needs no `--config`.
+Alternatively set the group policy “Configuration” (see below) or the environment variable
+`BGINFORELOADED_CONFIG`; the call then needs no `--config`.
 
 After every successful load a central source is copied to
 `%LOCALAPPDATA%\BGInfo-Reloaded\config.cache.json`. If it cannot be reached (notebook on the road,
@@ -1203,6 +1208,38 @@ run does not fail; the log contains a warning. Since 2.24.0 the same applies whe
 (URL, UNC) delivers something unusable – an HTML page (e.g. the sign-in page of a captive portal) or
 broken JSON: only what could be read is cached. This also applies to group files, the `include` file
 and list files. A local file with an error still stops the run with a clear message.
+
+### Group policy (ADMX)
+
+Since 2.31.0 the configuration and the update folder can be set through group policy – without task
+arguments or environment variables, and users cannot change the values. The template is in the
+`policies/` folder of the repository:
+
+| File | Target |
+|---|---|
+| `policies/BGInfo-Reloaded.admx` | `%SystemRoot%\PolicyDefinitions\` or the central store (`\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions\`) |
+| `policies/de-DE/BGInfo-Reloaded.adml` | subfolder `de-DE` next to it |
+| `policies/en-US/BGInfo-Reloaded.adml` | subfolder `en-US` next to it |
+
+The settings appear under *Administrative Templates → BGInfo-Reloaded*, in both the computer and the
+user configuration. They write to `Software\Policies\BGInfo-Reloaded` (HKLM or HKCU); if a value is
+set in both, the computer's value applies. Not configured = the configuration file applies.
+
+| Setting | Value (registry) | replaces |
+|---|---|---|
+| Configuration | `ConfigPath` (text, environment variables allowed) | source of the configuration – after `--config`, before `BGINFORELOADED_CONFIG` |
+| Self-update → Update folder | `UpdatePath` (text) | `update.path` |
+| Self-update → Automatic update | `UpdateAuto` (DWORD 1/0) | `update.auto` |
+| Self-update → Take the program | `UpdateProgram` (DWORD 1/0) | `update.program` |
+| Self-update → Take the editor | `UpdateEditor` (DWORD 1/0) | `update.editor` |
+| Self-update → Take the configuration | `UpdateConfig` (DWORD 1/0) | `update.config` |
+| Self-update → Take background images | `UpdateBackgrounds` (DWORD 1/0) | `update.backgrounds` |
+
+The update values apply to every run and to `--update`, also when the configuration comes from a
+group file or a profile; update settings dropped because of an insecure `http://` source do not
+affect them – the policy always applies. Nothing changes in the file itself. Which values currently
+apply is shown by `--task-status` and in the log (`Gruppenrichtlinie: …`); the editor shows a notice
+at the top and locks the update fields the policy sets (the file's value is still what gets saved).
 
 ## Inventory report (`report`)
 
@@ -1341,6 +1378,63 @@ This creates the task "BGInfo-Reloaded - Lockscreen": as SYSTEM, at system start
 - Log of the task: `%SystemRoot%\System32\config\systemprofile\AppData\Local\BGInfo-Reloaded\bginfo.log`.
 - Try it without administrator rights: `BGInfo-Reloaded.exe --lockscreen --preview lock.png` only
   renders into a file. In the editor: tab "Autostart und Werkzeuge", section "Sperrbildschirm".
+
+## Terminal server mode (`--register-service`)
+
+Since 2.31.0. On a terminal server (Microsoft RDS, Citrix) the normal per-user autostart would need two tasks per
+user and – with `--watch` – a permanently running process. In terminal server mode **one service** serves all
+sessions instead:
+
+```
+BGInfo-Reloaded.exe --register-service --config \\fileserver.example.com\share\BGInfo-Reloaded.json
+```
+
+(as administrator, from a local copy of the exe, e.g. under `C:\Program Files\BGInfo-Reloaded\`; without
+`--config` the group policy, the file next to the exe or the one under `%ProgramData%` applies). The service
+`BGInfo-Reloaded` runs as SYSTEM and
+
+- renders a session as soon as someone **logs on** (once the desktop is there) or **reconnects** – also from another
+  client with another resolution,
+- additionally renders all active sessions every `terminalServer.refreshMinutes` minutes (default 30),
+- for this starts `BGInfo-Reloaded.exe` briefly **in the user's session** (at low priority, at most
+  `terminalServer.maxParallel` at a time, default 4). The process sets the image and ends – nothing stays in memory
+  per user,
+- skips sessions without a desktop (published applications: no `explorer.exe`) and disconnected sessions,
+- determines the **machine values** (WMI, event log, `reg:HKLM\…`, network – e.g. `{os}`, `{cpu}`, `{ram}`,
+  `{lastbsod}`) once per pass and stores them under `%ProgramData%\BGInfo-Reloaded\service\` (only SYSTEM and
+  administrators may write there); the sessions only determine user and session values themselves (`{user}`,
+  `{rdpclient}`, `{resolution}`, `reg:HKCU\…`, `{env:…}`, `{http:…}`),
+- does the self-update (`update.auto`) and the inventory report for the whole computer (file `S-1-5-18.json` or
+  `<computer>.json` under `report.path`) – not every session.
+
+After a self-update the service ends and the service control manager restarts it with the new version after one
+minute. Its log is `%ProgramData%\BGInfo-Reloaded\service\service.log`; the runs in the sessions write to the user's
+log as before. `--task-status` shows whether the service is set up and running; `--unregister-service` removes it.
+
+A change of resolution **within** a running session (resizing the RDP client window) is not seen by the service –
+only at the next reconnect or in the next interval.
+
+### What is switched off in terminal server mode
+
+As long as the service is set up, everything users would otherwise set up per session is switched off – unless it
+is allowed in `terminalServer` (in the editor: tab “Autostart und Werkzeuge”, section “Terminalserver-Modus”):
+
+```jsonc
+"terminalServer": {
+  "refreshMinutes": 30,      // all sessions every 30 minutes; 0 = only at logon/reconnect
+  "maxParallel": 4,          // at most 4 sessions at a time
+  "lockScreen": false,       // lock screen (--lockscreen, --register-lockscreen-task)
+  "shortcuts": false,        // start menu shortcuts per user (--register-shortcut)
+  "userAutostart": false,    // autostart per user (--register-task, --watch, runs from user tasks)
+  "sessionUpdate": false,    // self-update in every session instead of in the service
+  "sessionInventory": false  // inventory report in every session instead of in the service
+}
+```
+
+Switched-off commands say so and end with exit code 1 (`--register-…`) or 0 (runs from tasks already set up – they
+run empty without the task scheduler showing an error). Existing user tasks can be removed per user with
+`--unregister-task` (e.g. in the logon script). `--hide`, `--show`, `--toggle`, `--copy-info`, `--print-info` and
+`--preview` remain allowed.
 
 ## Autostart
 

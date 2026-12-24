@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Gruppenrichtlinien-Vorlage fuer BGInfo-Reloaded (ab Version 2.31.0).
+  Installation: BGInfo-Reloaded.admx nach %SystemRoot%\PolicyDefinitions (bzw. in den Central Store
+  \\<Domaene>\SYSVOL\<Domaene>\Policies\PolicyDefinitions), die ADML-Dateien in die Sprachordner
+  de-DE bzw. en-US daneben.
+  Alle Werte liegen unter Software\Policies\BGInfo-Reloaded (HKLM fuer die Computer-, HKCU fuer die
+  Benutzerkonfiguration). Ist ein Wert in beiden gesetzt, gilt der des Computers.
+-->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="bginforeloaded" namespace="BGInfoReloaded.Policies.BGInfoReloaded" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_BGInfoReloaded_2_31" displayName="$(string.SUPPORTED_BGInfoReloaded_2_31)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="BGInfoReloaded" displayName="$(string.Cat_BGInfoReloaded)" explainText="$(string.Cat_BGInfoReloaded_Help)" />
+    <category name="BGInfoReloaded_Update" displayName="$(string.Cat_BGInfoReloaded_Update)">
+      <parentCategory ref="BGInfoReloaded" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="ConfigPath" class="Both" displayName="$(string.ConfigPath)" explainText="$(string.ConfigPath_Help)" presentation="$(presentation.ConfigPath)" key="Software\Policies\BGInfo-Reloaded">
+      <parentCategory ref="BGInfoReloaded" />
+      <supportedOn ref="SUPPORTED_BGInfoReloaded_2_31" />
+      <elements>
+        <text id="ConfigPath" valueName="ConfigPath" required="true" expandable="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="UpdatePath" class="Both" displayName="$(string.UpdatePath)" explainText="$(string.UpdatePath_Help)" presentation="$(presentation.UpdatePath)" key="Software\Policies\BGInfo-Reloaded">
+      <parentCategory ref="BGInfoReloaded_Update" />
+      <supportedOn ref="SUPPORTED_BGInfoReloaded_2_31" />
+      <elements>
+        <text id="UpdatePath" valueName="UpdatePath" required="true" expandable="true" maxLength="2048" />
+      </elements>
+    </policy>
+    <policy name="UpdateAuto" class="Both" displayName="$(string.UpdateAuto)" explainText="$(string.UpdateAuto_Help)" key="Software\Policies\BGInfo-Reloaded" valueName="UpdateAuto">
+      <parentCategory ref="BGInfoReloaded_Update" />
+      <supportedOn ref="SUPPORTED_BGInfoReloaded_2_31" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UpdateProgram" class="Both" displayName="$(string.UpdateProgram)" explainText="$(string.UpdateProgram_Help)" key="Software\Policies\BGInfo-Reloaded" valueName="UpdateProgram">
+      <parentCategory ref="BGInfoReloaded_Update" />
+      <supportedOn ref="SUPPORTED_BGInfoReloaded_2_31" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UpdateEditor" class="Both" displayName="$(string.UpdateEditor)" explainText="$(string.UpdateEditor_Help)" key="Software\Policies\BGInfo-Reloaded" valueName="UpdateEditor">
+      <parentCategory ref="BGInfoReloaded_Update" />
+      <supportedOn ref="SUPPORTED_BGInfoReloaded_2_31" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UpdateConfig" class="Both" displayName="$(string.UpdateConfig)" explainText="$(string.UpdateConfig_Help)" key="Software\Policies\BGInfo-Reloaded" valueName="UpdateConfig">
+      <parentCategory ref="BGInfoReloaded_Update" />
+      <supportedOn ref="SUPPORTED_BGInfoReloaded_2_31" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UpdateBackgrounds" class="Both" displayName="$(string.UpdateBackgrounds)" explainText="$(string.UpdateBackgrounds_Help)" key="Software\Policies\BGInfo-Reloaded" valueName="UpdateBackgrounds">
+      <parentCategory ref="BGInfoReloaded_Update" />
+      <supportedOn ref="SUPPORTED_BGInfoReloaded_2_31" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

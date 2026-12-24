@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.30.0 (2026-12-23). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.31.0 (2026-12-24). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -79,6 +79,7 @@ run it – no installation required. The editor is not part of the release and i
 | `BGInfo-Reloaded.sample.json` | commented sample configuration with all options; uses the demo backgrounds |
 | `backgrounds/` | demo backgrounds per resolution (1920×1080, 3440×1440, 3840×2160, 5120×1440) |
 | `icons/` | program icons; embedded into `BGInfo-Reloaded.exe` and `BGInfo-Reloaded-Editor.exe` at build time |
+| `policies/` | group policy template (ADMX, ADML de-DE/en-US) for the configuration and self-update |
 | `BGInfo-Reloaded.central.sample.json` | template for a central file with shared fields and lines (`include`) |
 | `HOWTO.md`, `HOWTO.en.md` | guide to operation and configuration (German, English) |
 | `NOTICE.md`, `NOTICE.en.md` | origin of the source code, models, libraries used (German, English) |
@@ -144,6 +145,8 @@ is a trademark of Microsoft.
 - Lock screen: `--lockscreen` or `--register-lockscreen-task` (task as SYSTEM) with its own profile and a fixed resolution (`lockScreen`).
 - Panel per monitor arrangement: only on the largest monitor or not on the built-in notebook screen (`monitors.panel`), profile per arrangement (`monitors.layouts`, `{monitorcount}`, `{externalmonitors}`).
 - Labelled areas (`zones`): semi-transparent areas with a title on which users arrange their desktop icons.
+- Group policy: ADMX/ADML template (de/en) in `policies/` for the configuration, the update folder and what is taken from it; computer before user.
+- Terminal server mode: one service (`--register-service`) serves all sessions on RDS/Citrix – at logon, reconnect and at an interval, machine values determined only once, no task per user; lock screen, shortcuts, user autostart, update and inventory per session can be switched off (`terminalServer`).
 - Panel looks: rounded corners, drop shadow, placement above or next to the taskbar.
 - Version and description of the configuration file (`version`, `description`, `{configversion}`);
   saved files get explanatory default comments.
@@ -258,6 +261,7 @@ vulnerabilities, no packages marked as deprecated.
 | System.Drawing.Common | 10.0.16 | MIT (Microsoft) | rendering through GDI+ (part of Windows Forms in the editor) |
 | System.Management | 10.0.16 | MIT (Microsoft) | WMI queries |
 | System.Diagnostics.EventLog | 10.0.16 | MIT (Microsoft) | placeholders from the event log (part of Windows Forms in the editor) |
+| System.ServiceProcess.ServiceController | 10.0.16 | MIT (Microsoft) | service of the terminal server mode (only `BGInfo-Reloaded.exe`, not in the editor) |
 | QRCoder | 1.10.0 | MIT (Raffael Herrmann, Shane Krueger) | QR codes in the panel |
 
 The Microsoft packages follow the runtime (.NET 10); the 11.0 packages belong to .NET 11. .NET 11 is not LTS and has

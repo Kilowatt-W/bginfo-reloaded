@@ -46,6 +46,8 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
 - **Beschriftete Bereiche** – halbtransparente Flächen mit Titel („Projekte“, „Werkzeuge“), auf die
   Benutzer ihre Desktop-Symbole legen.
 - **Sperrbildschirm** – das Panel auch auf dem Sperrbildschirm, mit eigenem Profil (`--lockscreen`).
+- **Gruppenrichtlinie (ADMX)** – Konfiguration und Update-Ordner zentral vorgeben (`policies/`).
+- **Terminalserver-Modus** – ein Dienst bedient alle Sitzungen (RDS, Citrix), ohne Task je Benutzer (`--register-service`).
 - **Werte aus dem Netz** – `{http:…}` holt einen Wert aus einer HTTP-Antwort oder einem JSON-Feld,
   z. B. den zuständigen Betreuer aus der CMDB.
 - **Reagiert auf Auflösungswechsel** – im Überwachungsmodus (`--watch`) wird bei Änderung von
@@ -220,12 +222,14 @@ BGInfo-Reloaded.exe --register-task            4. künftig automatisch aktualisi
 | `--lockscreen` | Panel auf den Sperrbildschirm (als Administrator bzw. SYSTEM); mit `--preview <bild.png>` nur in eine Datei rendern – siehe „Sperrbildschirm“ |
 | `--register-lockscreen-task [--interval-minutes 60]` | Task als SYSTEM einrichten: Sperrbildschirm beim Systemstart und alle 60 Minuten (als Administrator) |
 | `--unregister-lockscreen-task` | diesen Task entfernen und das eigene Sperrbild zurücknehmen |
+| `--register-service [--config <pfad\|url>]` | Terminalserver-Modus: Dienst (SYSTEM) einrichten, der alle Sitzungen bedient (als Administrator) – siehe „Terminalserver-Modus“ |
+| `--unregister-service` | den Dienst entfernen |
 | `--register-task` | Autostart einrichten: bei Anmeldung + alle 30 Minuten |
 | `--register-task --interval-minutes <n>` | eigenes Intervall; `0` = nur bei Anmeldung |
 | `--register-task --config <pfad\|url>` | Autostart mit fester Konfigurationsquelle |
 | `--register-task --watch` | Autostart, der zusätzlich auf Auflösungswechsel reagiert |
 | `--unregister-task` | Autostart wieder entfernen |
-| `--task-status` | zeigen, ob und wie der Autostart eingerichtet ist (Anmeldung, `--watch` und ob es gerade läuft, Intervall, Programm, Konfiguration); Exit-Code 0 = aktiv, 1 = nicht aktiv |
+| `--task-status` | zeigen, ob und wie der Autostart eingerichtet ist (Anmeldung, `--watch` und ob es gerade läuft, Intervall, Programm, Konfiguration) und die Werte der Gruppenrichtlinie; Exit-Code 0 = aktiv, 1 = nicht aktiv |
 | `--watch` | rendern und aktiv bleiben; bei Änderung von Auflösung oder Skalierung neu rendern |
 | `--list-tags` | alle Platzhalter mit Beschreibung und aktuellem Wert ausgeben |
 | `--list-tags wmi:<Klasse>` | alle Eigenschaften einer WMI-Klasse als fertige Platzhalter |
@@ -267,12 +271,13 @@ echo %ERRORLEVEL%
 Die erste gefundene Quelle gewinnt:
 
 1. `--config <pfad|url>`
-2. Umgebungsvariable `BGINFORELOADED_CONFIG` (Pfad oder URL)
-3. `BGInfo-Reloaded.json` im Startverzeichnis – dem Ordner, aus dem das Programm aufgerufen wird
+2. Gruppenrichtlinie „Konfiguration“ (`ConfigPath`, siehe [Gruppenrichtlinie](#gruppenrichtlinie-admx))
+3. Umgebungsvariable `BGINFORELOADED_CONFIG` (Pfad oder URL)
+4. `BGInfo-Reloaded.json` im Startverzeichnis – dem Ordner, aus dem das Programm aufgerufen wird
    (aktueller Ordner der Konsole bzw. „Ausführen in“ einer Verknüpfung)
-4. `BGInfo-Reloaded.json` im selben Ordner wie die exe
-5. `%ProgramData%\BGInfo-Reloaded\BGInfo-Reloaded.json`
-6. eingebaute Standardwerte
+5. `BGInfo-Reloaded.json` im selben Ordner wie die exe
+6. `%ProgramData%\BGInfo-Reloaded\BGInfo-Reloaded.json`
+7. eingebaute Standardwerte
 
 Welche Quelle benutzt wurde, steht in der Ausgabe und im Log (`Konfiguration: …`).
 
@@ -1185,8 +1190,8 @@ BGInfo-Reloaded.exe --register-task --config \\fileserver.example.com\share\BGIn
 BGInfo-Reloaded.exe --register-task --config https://intranet.example/BGInfo-Reloaded.json
 ```
 
-Alternativ die Umgebungsvariable `BGINFORELOADED_CONFIG` setzen (z. B. per GPO), dann braucht der
-Aufruf kein `--config`.
+Alternativ die Gruppenrichtlinie „Konfiguration“ (siehe unten) oder die Umgebungsvariable
+`BGINFORELOADED_CONFIG` setzen, dann braucht der Aufruf kein `--config`.
 
 Eine zentrale Quelle wird nach jedem erfolgreichen Laden nach
 `%LOCALAPPDATA%\BGInfo-Reloaded\config.cache.json` kopiert. Ist sie nicht erreichbar (Notebook
@@ -1196,6 +1201,40 @@ wenn eine Netzquelle (URL, UNC) etwas Unbrauchbares liefert – eine HTML-Seite 
 eines Captive-Portals) oder kaputtes JSON: Gecacht wird nur, was sich einlesen ließ. Das gilt auch für
 Gruppendateien, die `include`-Datei und Listendateien. Eine lokale Datei mit Fehler bricht den Lauf
 weiter mit einer klaren Meldung ab.
+
+### Gruppenrichtlinie (ADMX)
+
+Seit 2.31.0 lassen sich Konfiguration und Update-Ordner per Gruppenrichtlinie vorgeben – ohne
+Task-Argumente oder Umgebungsvariablen, und Benutzer können die Werte nicht ändern. Die Vorlage liegt
+im Ordner `policies/` des Repositorys:
+
+| Datei | Ziel |
+|---|---|
+| `policies/BGInfo-Reloaded.admx` | `%SystemRoot%\PolicyDefinitions\` bzw. der Central Store (`\\<Domäne>\SYSVOL\<Domäne>\Policies\PolicyDefinitions\`) |
+| `policies/de-DE/BGInfo-Reloaded.adml` | Unterordner `de-DE` daneben |
+| `policies/en-US/BGInfo-Reloaded.adml` | Unterordner `en-US` daneben |
+
+Die Einstellungen erscheinen unter *Administrative Vorlagen → BGInfo-Reloaded*, in der Computer- und
+in der Benutzerkonfiguration. Sie schreiben nach `Software\Policies\BGInfo-Reloaded` (HKLM bzw.
+HKCU); ist ein Wert in beiden gesetzt, gilt der des Computers. Nicht konfiguriert = es gilt die
+Konfigurationsdatei.
+
+| Einstellung | Wert (Registry) | ersetzt |
+|---|---|---|
+| Konfiguration | `ConfigPath` (Text, Umgebungsvariablen erlaubt) | Quelle der Konfiguration – nach `--config`, vor `BGINFORELOADED_CONFIG` |
+| Selbst-Update → Update-Ordner | `UpdatePath` (Text) | `update.path` |
+| Selbst-Update → Automatisches Update | `UpdateAuto` (DWORD 1/0) | `update.auto` |
+| Selbst-Update → Programm holen | `UpdateProgram` (DWORD 1/0) | `update.program` |
+| Selbst-Update → Editor holen | `UpdateEditor` (DWORD 1/0) | `update.editor` |
+| Selbst-Update → Konfiguration holen | `UpdateConfig` (DWORD 1/0) | `update.config` |
+| Selbst-Update → Hintergrundbilder holen | `UpdateBackgrounds` (DWORD 1/0) | `update.backgrounds` |
+
+Die Update-Werte gelten für jeden Lauf und für `--update`, auch wenn die Konfiguration aus einer
+Gruppendatei oder einem Profil kommt; aus einer ungesicherten `http://`-Quelle verworfene
+Update-Einstellungen betrifft das nicht – die Richtlinie gilt immer. In der Datei selbst ändert sich
+nichts. Welche Werte gerade gelten, zeigen `--task-status` und das Log (`Gruppenrichtlinie: …`);
+der Editor zeigt oben einen Hinweis und sperrt die vorgegebenen Update-Felder (gespeichert wird
+weiter der Wert der Datei).
 
 ## Inventar-Bericht (`report`)
 
@@ -1335,6 +1374,64 @@ Das legt den Task „BGInfo-Reloaded - Lockscreen“ an: als SYSTEM, beim System
 - Log des Tasks: `%SystemRoot%\System32\config\systemprofile\AppData\Local\BGInfo-Reloaded\bginfo.log`.
 - Ausprobieren ohne Administratorrechte: `BGInfo-Reloaded.exe --lockscreen --preview sperr.png`
   rendert nur in eine Datei. Im Editor: Reiter „Autostart und Werkzeuge“, Abschnitt „Sperrbildschirm“.
+
+## Terminalserver-Modus (`--register-service`)
+
+Seit 2.31.0. Auf einem Terminalserver (Microsoft RDS, Citrix) bräuchte der normale Autostart je Benutzer zwei
+Tasks und – mit `--watch` – einen dauerhaft laufenden Prozess. Im Terminalserver-Modus bedient stattdessen **ein
+Dienst** alle Sitzungen:
+
+```
+BGInfo-Reloaded.exe --register-service --config \\fileserver.example.com\share\BGInfo-Reloaded.json
+```
+
+(als Administrator, von einer lokal abgelegten exe, z. B. unter `C:\Program Files\BGInfo-Reloaded\`; ohne
+`--config` gilt die Gruppenrichtlinie bzw. die Datei neben der exe bzw. unter `%ProgramData%`). Der Dienst
+`BGInfo-Reloaded` läuft als SYSTEM und
+
+- rendert eine Sitzung, sobald sich jemand **anmeldet** (wenn der Desktop da ist) oder **wieder verbindet** – auch
+  von einem anderen Client mit anderer Auflösung,
+- rendert zusätzlich alle `terminalServer.refreshMinutes` Minuten (Standard 30) alle aktiven Sitzungen,
+- startet dafür je Sitzung kurz `BGInfo-Reloaded.exe` **in der Sitzung** des Benutzers (mit niedriger Priorität,
+  höchstens `terminalServer.maxParallel` gleichzeitig, Standard 4). Der Prozess setzt das Bild und endet – je
+  Benutzer bleibt nichts im Speicher,
+- überspringt Sitzungen ohne Desktop (veröffentlichte Anwendungen: kein `explorer.exe`) und getrennte Sitzungen,
+- ermittelt die **Werte des Rechners** (WMI, Ereignisprotokoll, `reg:HKLM\…`, Netzwerk – z. B. `{os}`, `{cpu}`,
+  `{ram}`, `{lastbsod}`) einmal je Durchlauf und legt sie unter `%ProgramData%\BGInfo-Reloaded\service\` ab (nur
+  SYSTEM und Administratoren dürfen dort schreiben); die Sitzungen ermitteln nur noch Benutzer- und Sitzungswerte
+  (`{user}`, `{rdpclient}`, `{resolution}`, `reg:HKCU\…`, `{env:…}`, `{http:…}`) selbst,
+- macht das Selbst-Update (`update.auto`) und den Inventar-Bericht für den ganzen Rechner (Datei `S-1-5-18.json`
+  bzw. `<Rechner>.json` unter `report.path`) – nicht jede Sitzung.
+
+Nach einem Selbst-Update beendet sich der Dienst und die Dienststeuerung startet ihn nach einer Minute mit der
+neuen Version. Sein Log steht in `%ProgramData%\BGInfo-Reloaded\service\service.log`, die Läufe in den Sitzungen
+schreiben wie bisher ins Log des Benutzers. `--task-status` zeigt, ob der Dienst eingerichtet ist und läuft;
+`--unregister-service` entfernt ihn wieder.
+
+Eine Änderung der Auflösung **innerhalb** einer laufenden Sitzung (Fenster des RDP-Clients ziehen) sieht der Dienst
+nicht – erst beim nächsten Wiederverbinden oder im nächsten Intervall.
+
+### Was im Terminalserver-Modus abgeschaltet ist
+
+Solange der Dienst eingerichtet ist, ist alles abgeschaltet, was Benutzer sonst je Sitzung einrichten – außer es
+wird in `terminalServer` erlaubt (im Editor: Reiter „Autostart und Werkzeuge“, Abschnitt „Terminalserver-Modus“):
+
+```jsonc
+"terminalServer": {
+  "refreshMinutes": 30,      // alle Sitzungen alle 30 Minuten; 0 = nur bei Anmelden/Wiederverbinden
+  "maxParallel": 4,          // höchstens 4 Sitzungen gleichzeitig
+  "lockScreen": false,       // Sperrbildschirm (--lockscreen, --register-lockscreen-task)
+  "shortcuts": false,        // Startmenü-Verknüpfungen je Benutzer (--register-shortcut)
+  "userAutostart": false,    // Autostart je Benutzer (--register-task, --watch, Läufe aus Benutzer-Tasks)
+  "sessionUpdate": false,    // Selbst-Update in jeder Sitzung statt im Dienst
+  "sessionInventory": false  // Inventar-Bericht in jeder Sitzung statt im Dienst
+}
+```
+
+Abgeschaltete Befehle melden das und enden mit Exit-Code 1 (`--register-…`) bzw. 0 (Läufe aus schon eingerichteten
+Tasks – sie laufen leer, ohne dass die Aufgabenplanung einen Fehler zeigt). Vorhandene Benutzer-Tasks lassen sich je
+Benutzer mit `--unregister-task` entfernen (z. B. im Anmeldeskript). `--hide`, `--show`, `--toggle`, `--copy-info`,
+`--print-info` und `--preview` bleiben erlaubt.
 
 ## Autostart
 

@@ -12,15 +12,19 @@ public static class RunLog
 {
     private const long MaxBytes = 256 * 1024;
 
-    public static string LogFile => Path.Combine(WallpaperState.StateDirectory, "bginfo.log");
+    public static string LogFile => _logFile ?? Path.Combine(WallpaperState.StateDirectory, "bginfo.log");
+
+    // Der Dienst schreibt in eine eigene Datei unter %ProgramData% (TerminalServer.LogFile).
+    private static string? _logFile;
 
     private static string PreviousLogFile => LogFile + ".old";
 
-    public static void Start(string[] args)
+    public static void Start(string[] args, string? logFile = null)
     {
+        _logFile = logFile;
         try
         {
-            Directory.CreateDirectory(WallpaperState.StateDirectory);
+            Directory.CreateDirectory(Path.GetDirectoryName(LogFile)!);
             Rotate();
         }
         catch
@@ -28,21 +32,32 @@ public static class RunLog
             // Ohne Logverzeichnis laeuft die App normal weiter, nur eben ohne Log.
         }
 
-        Console.SetOut(new TeeWriter(Console.Out, "INFO  "));
-        Console.SetError(new TeeWriter(Console.Error, "FEHLER"));
+        // Synchronisiert: der Dienst schreibt aus mehreren Threads (je Sitzung einer).
+        Console.SetOut(TextWriter.Synchronized(new TeeWriter(Console.Out, "INFO  ")));
+        Console.SetError(TextWriter.Synchronized(new TeeWriter(Console.Error, "FEHLER")));
         Append("INFO  ", $"--- Start {Environment.UserDomainName}\\{Environment.UserName}: {(args.Length > 0 ? string.Join(' ', args) : "(ohne Argumente)")}");
     }
 
     public static void Finish(int exitCode) =>
         Append(exitCode == 0 ? "INFO  " : "FEHLER", $"--- Ende, Exit-Code {exitCode}");
 
-    /// <summary>Haelt die Datei klein: ab 256 KB wird sie zu bginfo.log.old, es bleibt genau eine Vorgaengerdatei.</summary>
-    private static void Rotate()
+    /// <summary>
+    /// Haelt die Datei klein: ab 256 KB wird sie zu bginfo.log.old, es bleibt genau eine Vorgaengerdatei. Der
+    /// Dienst ruft das je Durchlauf auf (er laeuft wochenlang). Wirft nicht.
+    /// </summary>
+    public static void Rotate()
     {
-        var info = new FileInfo(LogFile);
-        if (info.Exists && info.Length > MaxBytes)
+        try
         {
-            File.Move(LogFile, PreviousLogFile, overwrite: true);
+            var info = new FileInfo(LogFile);
+            if (info.Exists && info.Length > MaxBytes)
+            {
+                File.Move(LogFile, PreviousLogFile, overwrite: true);
+            }
+        }
+        catch
+        {
+            // siehe Klassenkommentar
         }
     }
 

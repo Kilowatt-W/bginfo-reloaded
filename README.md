@@ -13,7 +13,7 @@ einer einzigen, fensterlosen `BGInfo-Reloaded.exe` (self-contained, auf dem Ziel
 vorinstalliert sein, kein PowerShell zur Laufzeit). Inhalt und Aussehen des Panels kommen aus einer
 zentral verteilbaren `BGInfo-Reloaded.json`, die sich mit dem mitgelieferten Editor bearbeiten lässt.
 
-Stand: Version 2.30.0 (2026-12-23). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
+Stand: Version 2.31.0 (2026-12-24). Bis Version 1.4.0 hieß das Projekt „BgInfoNative“.
 
 - **Bedienung, alle Aufrufe, Konfiguration und Fehlersuche:** [HOWTO.md](HOWTO.md)
   ([English](HOWTO.en.md))
@@ -77,6 +77,7 @@ Quellcode gebaut.
 | `BGInfo-Reloaded.sample.json` | kommentierte Beispiel-Konfiguration mit allen Optionen; nutzt die Demo-Hintergründe |
 | `backgrounds/` | Demo-Hintergründe je Auflösung (1920×1080, 3440×1440, 3840×2160, 5120×1440) |
 | `icons/` | Programm-Icons; werden beim Bauen in `BGInfo-Reloaded.exe` und `BGInfo-Reloaded-Editor.exe` eingebettet |
+| `policies/` | Gruppenrichtlinien-Vorlage (ADMX, ADML de-DE/en-US) für Konfiguration und Selbst-Update |
 | `BGInfo-Reloaded.central.sample.json` | Vorlage für eine zentrale Datei mit gemeinsam genutzten Feldern und Zeilen (`include`) |
 | `HOWTO.md`, `HOWTO.en.md` | Anleitung für Betrieb und Konfiguration (Deutsch, Englisch) |
 | `NOTICE.md`, `NOTICE.en.md` | Herkunft des Quellcodes, Vorbilder, verwendete Bibliotheken (Deutsch, Englisch) |
@@ -141,6 +142,8 @@ Windows ist eine Marke von Microsoft.
 - Sperrbildschirm: `--lockscreen` bzw. `--register-lockscreen-task` (Task als SYSTEM) mit eigenem Profil und fester Auflösung (`lockScreen`).
 - Panel je Bildschirmanordnung: nur auf dem größten Monitor oder nicht auf dem eingebauten Notebook-Bildschirm (`monitors.panel`), Profil je Anordnung (`monitors.layouts`, `{monitorcount}`, `{externalmonitors}`).
 - Beschriftete Bereiche (`zones`): halbtransparente Flächen mit Titel, auf die Benutzer ihre Desktop-Symbole legen.
+- Gruppenrichtlinie: ADMX/ADML-Vorlage (de/en) unter `policies/` für Konfiguration, Update-Ordner und was daraus geholt wird; Computer vor Benutzer.
+- Terminalserver-Modus: ein Dienst (`--register-service`) bedient alle Sitzungen auf RDS/Citrix – bei Anmelden, Wiederverbinden und im Intervall, Werte des Rechners nur einmal ermittelt, ohne Task je Benutzer; Sperrbildschirm, Verknüpfungen, Benutzer-Autostart, Update und Inventar je Sitzung abschaltbar (`terminalServer`).
 - Panel-Optik: abgerundete Ecken, Schlagschatten, Platzierung über bzw. neben der Taskleiste.
 - Version und Beschreibung der Konfigurationsdatei (`version`, `description`, `{configversion}`);
   gespeicherte Dateien bekommen erläuternde Standardkommentare.
@@ -253,6 +256,7 @@ keine bekannten Schwachstellen, keine als veraltet markierten Pakete.
 | System.Drawing.Common | 10.0.16 | MIT (Microsoft) | Rendering über GDI+ (im Editor Teil von Windows Forms) |
 | System.Management | 10.0.16 | MIT (Microsoft) | WMI-Abfragen |
 | System.Diagnostics.EventLog | 10.0.16 | MIT (Microsoft) | Platzhalter aus dem Ereignisprotokoll (im Editor Teil von Windows Forms) |
+| System.ServiceProcess.ServiceController | 10.0.16 | MIT (Microsoft) | Dienst des Terminalserver-Modus (nur `BGInfo-Reloaded.exe`, nicht im Editor) |
 | QRCoder | 1.10.0 | MIT (Raffael Herrmann, Shane Krueger) | QR-Codes im Panel |
 
 Die Microsoft-Pakete folgen der Laufzeit (.NET 10); die 11.0er-Pakete gehören zu .NET 11. .NET 11 ist kein LTS und hat

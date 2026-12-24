@@ -116,6 +116,14 @@ public sealed partial class MainForm : Form
     private readonly Label _previewCaption = new() { AutoSize = true, Margin = new Padding(3, 3, 3, 4) };
     // Eigene Zeile links unten ueber der Fusszeile, in Orange: dieser Rechner ist laut White-/Blacklist
     // ausgeschlossen. Nur sichtbar, wenn das zutrifft.
+    // Gruppenrichtlinie (Software\Policies\BGInfo-Reloaded): einmal beim Start gelesen. Vorgegebene Werte
+    // zeigt der Editor gesperrt an; gespeichert wird weiter der Wert der Datei.
+    private readonly Policy _policy = Policy.Read();
+    private readonly Label _policyNote = new()
+    {
+        AutoSize = false, Dock = DockStyle.Top, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Visible = false,
+        ForeColor = Color.FromArgb(0, 70, 140), BackColor = Color.FromArgb(232, 240, 250), Padding = new Padding(8, 0, 8, 0)
+    };
     private readonly Label _previewHostNote = new()
     {
         AutoSize = false, Dock = DockStyle.Bottom, TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Visible = false,
@@ -263,6 +271,15 @@ public sealed partial class MainForm : Form
         Controls.Add(_split);
         Controls.Add(BuildToolbar());
         Controls.Add(_profileStrip); // nach der Leiste hinzugefuegt, damit es darunter liegt; nur in einem Profil sichtbar
+        if (_policy.Any)
+        {
+            var lines = _policy.Describe().ToList();
+            _policyNote.Text = $"Gruppenrichtlinie aktiv – {string.Join("  ·  ", lines)}";
+            _policyNote.Height = Font.Height + LogicalToDeviceUnits(10);
+            _policyNote.Visible = true;
+            _tips.SetToolTip(_policyNote, $"Vorgegeben per Gruppenrichtlinie ({Policy.KeyPath}, Computer vor Benutzer):\r\n{string.Join("\r\n", lines)}\r\n\r\nDiese Werte gelten statt der Datei; vorgegebene Felder sind im Editor gesperrt.");
+            Controls.Add(_policyNote);
+        }
         Controls.Add(_previewHostNote); // liegt ueber der Fusszeile
         Controls.Add(status);
 
@@ -1793,7 +1810,9 @@ public sealed partial class MainForm : Form
         Row(table, "", Hint("Die Tasks gelten für den Benutzer, der sie einrichtet, und laufen in dessen Sitzung – auf den Zielrechnern\r\nmuss das je Benutzer geschehen (z. B. per Anmeldeskript: BGInfo-Reloaded.exe --register-task)."));
 
         Heading(table, "Selbst-Update aus einem Ordner");
-        var updatePath = TextField(() => _config.Update.Path ?? "", v => _config.Update.Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
+        // Was die Gruppenrichtlinie vorgibt, zeigt das Feld gesperrt mit ihrem Wert; der Wert der Datei bleibt
+        // unberuehrt (gesperrte Felder rufen ihren Setter nie auf).
+        var updatePath = TextField(() => _policy.UpdatePath?.Value ?? _config.Update.Path ?? "", v => _config.Update.Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
         updatePath.Width = 420;
         updatePath.PlaceholderText = @"z. B. \\fileserver.example.com\share\BGInfo-Reloaded   (leer = kein Update aus einem Ordner)";
         var browseUpdate = new Button { Text = "…", AutoSize = true };
@@ -1809,27 +1828,43 @@ public sealed partial class MainForm : Form
         updateRow.Controls.Add(updatePath);
         updateRow.Controls.Add(browseUpdate);
         Row(table, "Ordner mit den aktuellen Programmdateien", updateRow);
-        Row(table, "", Check("Bei jedem Lauf prüfen und Neueres von selbst holen", () => _config.Update.Auto, v => _config.Update.Auto = v));
+        if (_policy.UpdatePath != null)
+        {
+            updatePath.ReadOnly = true;
+            browseUpdate.Enabled = false;
+            _tips.SetToolTip(updatePath, $"Vorgegeben per Gruppenrichtlinie ({_policy.UpdatePath.Scope}) – der Ordner aus der Datei gilt nicht.");
+        }
+        CheckBox PolicyCheck(string text, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set)
+        {
+            var box = Check(text, () => policy?.Value ?? get(), set);
+            if (policy != null)
+            {
+                box.Enabled = false;
+                box.Text += $"  – Gruppenrichtlinie ({policy.Scope})";
+            }
+            return box;
+        }
+        Row(table, "", PolicyCheck("Bei jedem Lauf prüfen und Neueres von selbst holen", _policy.UpdateAuto, () => _config.Update.Auto, v => _config.Update.Auto = v));
 
         // Was geholt wird - die genauen Dateien stehen im Tooltip jedes Kaestchens.
-        CheckBox UpdateOption(string text, string files, Func<bool> get, Action<bool> set)
+        CheckBox UpdateOption(string text, string files, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set)
         {
-            var box = Check(text, get, set);
+            var box = PolicyCheck(text, policy, get, set);
             _tips.SetToolTip(box, files);
             return box;
         }
         Row(table, "Aus dem Ordner holen", UpdateOption("Programm  (Standard: an)",
             $"{FolderUpdater.MainExe}\r\nWird ersetzt, wenn im Ordner eine höhere Version liegt. Aktiv ab dem nächsten Lauf;\r\ndie vorherige Fassung bleibt bis dahin als {FolderUpdater.MainExe}.old liegen.",
-            () => _config.Update.Program, v => _config.Update.Program = v));
+            _policy.UpdateProgram, () => _config.Update.Program, v => _config.Update.Program = v));
         Row(table, "", UpdateOption("Editor  (Standard: an)",
             $"{FolderUpdater.EditorExe}\r\nWird ersetzt, wenn im Ordner eine höhere Version liegt – aber nur auf Rechnern,\r\nauf denen der Editor schon neben der exe liegt. Er wird nirgends neu hingelegt.",
-            () => _config.Update.Editor, v => _config.Update.Editor = v));
+            _policy.UpdateEditor, () => _config.Update.Editor, v => _config.Update.Editor = v));
         Row(table, "", UpdateOption("Konfiguration  (Standard: aus)",
             $"{AppConfig.FileName}\r\nWird neben die exe geholt, wenn die Datei im Ordner neuer ist (Änderungsdatum).\r\nDie vorherige bleibt als {AppConfig.FileName}.bak. Gilt ab dem nächsten Lauf.\r\nDie Datei im Ordner sollte denselben Update-Abschnitt enthalten – sonst endet der Abgleich mit ihr.",
-            () => _config.Update.Config, v => _config.Update.Config = v));
+            _policy.UpdateConfig, () => _config.Update.Config, v => _config.Update.Config = v));
         Row(table, "", UpdateOption("Hintergrundbilder  (Standard: aus)",
             $"{FolderUpdater.BackgroundPattern}  (z. B. background.jpg, background_3440x1440.jpg)\r\nund alle Dateien im Unterordner {FolderUpdater.BackgroundFolder}\\\r\nGeholt wird, was neuer ist oder noch fehlt. Nichts wird gelöscht.",
-            () => _config.Update.Backgrounds, v => _config.Update.Backgrounds = v));
+            _policy.UpdateBackgrounds, () => _config.Update.Backgrounds, v => _config.Update.Backgrounds = v));
         Row(table, "", Hint("Standard: nur BGInfo-Reloaded.exe und – wo vorhanden – BGInfo-Reloaded-Editor.exe.\r\nDie genauen Dateien zeigt jedes Kästchen, wenn die Maus darauf zeigt.\r\nOhne „Bei jedem Lauf prüfen“ geschieht alles nur mit BGInfo-Reloaded.exe --update.\r\nWer in den Ordner schreiben darf, bestimmt Programm und Konfiguration auf den Rechnern –\r\nSchreibrechte dort entsprechend einschränken."));
 
         Heading(table, "Selbst-Update aus GitHub-Releases");
@@ -1933,6 +1968,26 @@ public sealed partial class MainForm : Form
             _config.Http.TimeoutSeconds = (int)v;
         }));
         Row(table, "", Hint("Nur an diese Hosts geht die Anmeldung des Benutzers (Kerberos/NTLM), an alle anderen nie. Ist eine Quelle nicht erreichbar,\r\ngilt der zuletzt gelesene Wert. Beispiel: {http:https://cmdb.firma.local/api/pc/{hostname}|$.owner}"));
+
+        Heading(table, "Terminalserver-Modus (Dienst)");
+        TerminalServerConfig Ts() => _config.TerminalServer ??= new TerminalServerConfig();
+        Row(table, "Alle Sitzungen neu rendern alle (Minuten)", Number(0, 1440, () => _config.TerminalServer?.RefreshMinutes ?? 30, v => Ts().RefreshMinutes = (int)v));
+        Row(table, "Höchstens gleichzeitig", Number(1, 32, () => _config.TerminalServer?.MaxParallel ?? 4, v => Ts().MaxParallel = (int)v));
+        Row(table, "Trotzdem erlauben", Check("Sperrbildschirm (--lockscreen)", () => _config.TerminalServer?.LockScreen ?? false, v => Ts().LockScreen = v));
+        Row(table, "", Check("Startmenü-Verknüpfungen je Benutzer (--register-shortcut)", () => _config.TerminalServer?.Shortcuts ?? false, v => Ts().Shortcuts = v));
+        Row(table, "", Check("Autostart je Benutzer (--register-task, --watch)", () => _config.TerminalServer?.UserAutostart ?? false, v => Ts().UserAutostart = v));
+        Row(table, "", Check("Selbst-Update in jeder Sitzung (sonst nur der Dienst)", () => _config.TerminalServer?.SessionUpdate ?? false, v => Ts().SessionUpdate = v));
+        Row(table, "", Check("Inventar-Bericht in jeder Sitzung (sonst nur der Dienst)", () => _config.TerminalServer?.SessionInventory ?? false, v => Ts().SessionInventory = v));
+        var serviceState = new Label { AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
+        void RefreshServiceState() => serviceState.Text = TerminalServer.IsServiceInstalled()
+            ? $"Dienst eingerichtet: {TerminalServer.InstalledCommand()}"
+            : "Dienst auf diesem Rechner nicht eingerichtet – die Einstellungen wirken erst mit ihm.";
+        RefreshServiceState();
+        Row(table, "Zustand", serviceState);
+        Row(table, "", Hint("Für Terminalserver (RDS, Citrix): ein Dienst (SYSTEM) bedient alle Sitzungen – bei Anmelden, Wiederverbinden und im Intervall.\r\n" +
+            "Er startet je Sitzung kurz BGInfo-Reloaded.exe, ermittelt die Werte des Rechners nur einmal und braucht keinen Task je Benutzer.\r\n" +
+            "Einrichten als Administrator: BGInfo-Reloaded.exe --register-service --config <Datei>   ·   entfernen: --unregister-service\r\n" +
+            "Solange der Dienst eingerichtet ist, gelten die Kästchen oben; ohne Haken ist das jeweils abgeschaltet."));
 
         Heading(table, "Werkzeuge");
         Row(table, "", Action("Vorschau als Bilddatei speichern…", () =>
@@ -3863,7 +3918,7 @@ public sealed partial class MainForm : Form
             _updateButton.ToolTipText = tip;
         }
 
-        if (_path == null || string.IsNullOrWhiteSpace(_config.Update.Path))
+        if (_path == null || string.IsNullOrWhiteSpace(EffectiveUpdatePath))
         {
             var repo = _config.Update.Repo;
             if (!string.IsNullOrWhiteSpace(repo))
@@ -3884,6 +3939,7 @@ public sealed partial class MainForm : Form
             var (result, messages, folder) = await Task.Run(() =>
             {
                 var snapshot = AppConfig.FromJson(json, file);
+                _policy.ApplyTo(snapshot.Update);
                 var path = snapshot.ResolveUpdatePath() ?? "";
                 var lines = new List<string>();
                 var outcome = path.Length == 0 ? null : FolderUpdater.Run(path, snapshot.Update, checkOnly: true, quiet: true, lines.Add);
@@ -3923,7 +3979,7 @@ public sealed partial class MainForm : Form
     /// </summary>
     private void UpdateNow()
     {
-        if (!string.IsNullOrWhiteSpace(_config.Update.Path))
+        if (!string.IsNullOrWhiteSpace(EffectiveUpdatePath))
         {
             if (_path == null)
             {
@@ -3943,9 +3999,12 @@ public sealed partial class MainForm : Form
             AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
+    /// <summary>Der Update-Ordner, der fuer diesen Rechner gilt: aus der Gruppenrichtlinie, sonst aus der Datei.</summary>
+    private string? EffectiveUpdatePath => _policy.UpdatePath?.Value ?? _config.Update.Path;
+
     private async void CheckUpdateFolder(bool manual)
     {
-        if (_path == null || string.IsNullOrWhiteSpace(_config.Update.Path))
+        if (_path == null || string.IsNullOrWhiteSpace(EffectiveUpdatePath))
         {
             return;
         }
@@ -3963,6 +4022,7 @@ public sealed partial class MainForm : Form
         {
             // Eigene Kopie: der Hintergrund-Thread liest, waehrend hier schon editiert werden kann.
             var snapshot = AppConfig.FromJson(_config.ToJson(), file);
+            _policy.ApplyTo(snapshot.Update);
             // Von Hand ausgeloest wird immer geholt - dafuer ist der Knopf da.
             auto = manual || snapshot.Update.Auto;
             folder = snapshot.ResolveUpdatePath() ?? "";

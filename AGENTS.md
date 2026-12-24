@@ -110,7 +110,9 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   referenziert `System.Drawing.Common` nicht selbst – es kommt mit Windows Forms (sonst NU1510).
 - **Scheduled Tasks laufen bewusst NICHT als SYSTEM** (`AppTaskScheduler`/`TaskScheduler.cs` bzw.
   `03-Register-BGInfoTask.ps1`) – SYSTEM hat keine interaktive Desktop-Session und kann daher kein
-  sichtbares Wallpaper setzen. Immer `LogonType Interactive` / `/IT /RU <User>` verwenden.
+  sichtbares Wallpaper setzen. Immer `LogonType Interactive` / `/IT /RU <User>` verwenden. Ausnahmen, die
+  trotzdem nie selbst ein Wallpaper setzen: der Sperrbildschirm-Task und der Dienst des Terminalserver-Modus
+  (startet den Lauf im Token des Benutzers in dessen Sitzung) – siehe unten.
 - **`WallpaperState.cs` merkt sich das Original-Wallpaper** (`%LOCALAPPDATA%\BGInfo-Reloaded\original.txt`),
   damit jeder Lauf vom sauberen Original aus rendert statt Text auf Text zu stapeln. Beim Ändern der
   Render-Logik darauf achten, dass dieser Mechanismus nicht umgangen wird.
@@ -366,6 +368,37 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
 - **Bereiche (`zones`, `WallpaperRenderer.DrawZones`, seit 2.30.0)**: vor den Overlays, unabhängig von
   `drawOverlays` – sie bleiben bei ausgeblendetem und abgeschaltetem Panel (so gewünscht). Maße bei 100 % mal DPI,
   Lage in `area`.
+- **Gruppenrichtlinie (`Policy.cs`, `policies/*.admx`/`*.adml`, seit 2.31.0)**: `Software\Policies\BGInfo-Reloaded`,
+  HKLM vor HKCU, jeder `Policy.Read()` frisch (für `--watch`). `ConfigPath` steckt in `AppConfig.ImplicitSource`
+  (nach `--config`, vor `BGINFORELOADED_CONFIG` – auch für `TryCreateInitialFile` und den Editor). Die Update-Werte
+  legt `ApplyUpdatePolicy` erst am Ende von `Load` (nach Gruppendatei/Profil/`IgnoreUpdateFromInsecureSource`) bzw.
+  in `LoadWithoutInclude(forRun: true)` darüber – nie beim Exportieren/Speichern. Der Editor liest die Richtlinie
+  einmal beim Start, zeigt vorgegebene Felder gesperrt mit dem Richtlinienwert (Setter werden nie aufgerufen) und
+  legt sie über seine Update-Kopien (`_policy.ApplyTo(snapshot.Update)`). Eine neue Einstellung braucht: Eigenschaft
+  in `Policy`, Eintrag in ADMX und beiden ADML, HOWTO-Tabelle (de/en). Zum Testen ohne Adminrechte liest **nur der
+  Debug-Build** mit `BGINFORELOADED_TEST_POLICY_KEY=<Schlüssel>` stattdessen `HKCU\<Schlüssel>\Machine` bzw. `\User`
+  – nie in den Release-Build übernehmen (sonst ließe sich die Richtlinie umgehen).
+- **Terminalserver-Modus (`SessionService.cs`, `TerminalServer.cs`, `MachineValues.cs`, seit 2.31.0)**: die zweite
+  Ausnahme von „nie als SYSTEM“ – ein Dienst (`--service`, eingerichtet über `sc.exe` in `TerminalServer.Register`)
+  rendert nie selbst, sondern startet je Sitzung `--session-render` mit dem Token des Benutzers
+  (`SessionProcess.RunAsUser`: `WTSQueryUserToken`, `CreateProcessAsUser` auf `winsta0\default`, niedrige Priorität,
+  Zeitlimit). Auslöser: `OnSessionChange` (Anmeldung – warten auf `explorer.exe` –, Wiederverbinden) und Timer
+  (`terminalServer.refreshMinutes`); je Sitzung höchstens ein Lauf gleichzeitig (`_queued`), insgesamt
+  `maxParallel`. Der Modus gilt, sobald der Dienst eingerichtet ist (`TerminalServer.IsServiceInstalled`, Registry);
+  dann verweigern `--register-task`/`--register-shortcut`/`--register-lockscreen-task` (Exit 1) und laufen
+  Benutzer-Tasks, `--watch` und `--lockscreen` leer (Exit 0), solange `terminalServer` es nicht erlaubt.
+  **Maschinenwerte**: `ValueResolver.ResolveUncached` fragt nach den eigenen Feldern `MachineValues.Current` – der
+  Dienst nimmt auf (`Recording`, gleiche Zeilen wie die Sitzungen über `SystemInfoCollector.Collect`, `{http:}`
+  wird dabei nicht abgerufen), die Sitzung liest (`TryLoad`, höchstens 1 h alt, je Format eine eigene Tabelle).
+  Was als Wert des Rechners gilt, steht nur in `MachineValues.IsMachineToken` – neue eingebaute Platzhalter dort
+  einordnen (Benutzer-/Sitzungswerte nie). Die Datei liegt in `%ProgramData%\BGInfo-Reloaded\service` (der Dienst
+  setzt dort eine geschützte ACL) und gilt nur mit Besitzer SYSTEM/Administratoren. Update und Inventar macht der
+  Dienst (`sessionUpdate`/`sessionInventory`); nach einem Update mit höherer Version auf der Platte beendet er sich
+  mit Exit 1, die Wiederherstellung (`sc failure`/`failureflag`) startet ihn neu. `SessionService.cs` ist nicht im
+  Editor eingebunden (ServiceBase-Paket). Zum Testen ohne Adminrechte kennt **nur der Debug-Build**
+  `BGINFORELOADED_TEST_SERVICE=1` (Modus an), `BGINFORELOADED_TEST_ANY_OWNER=1` (Besitzer egal),
+  `--debug-record-machine-values` und `--debug-sessions`. Echter Dienstbetrieb ist auf dem Entwicklungsrechner
+  ungetestet (nicht erhöht).
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte

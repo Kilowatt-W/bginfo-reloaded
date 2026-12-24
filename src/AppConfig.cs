@@ -106,6 +106,34 @@ public sealed class LockScreenConfig
     public int Scaling { get; set; } = 100;
 }
 
+/// <summary>
+/// Terminalserver-Modus (Dienst BGInfo-Reloaded, --register-service): der Dienst bedient alle Sitzungen; was
+/// Benutzer sonst je Sitzung einrichten oder ausloesen, ist dann abgeschaltet, solange es hier nicht erlaubt wird.
+/// </summary>
+public sealed class TerminalServerConfig
+{
+    /// <summary>Alle so viele Minuten alle Sitzungen neu rendern; 0 = nur bei Anmelden und Wiederverbinden.</summary>
+    public int RefreshMinutes { get; set; } = 30;
+
+    /// <summary>So viele Sitzungen rendern hoechstens gleichzeitig.</summary>
+    public int MaxParallel { get; set; } = 4;
+
+    /// <summary>Sperrbildschirm (--lockscreen, --register-lockscreen-task) erlauben.</summary>
+    public bool LockScreen { get; set; }
+
+    /// <summary>Startmenue-Verknuepfungen je Benutzer (--register-shortcut) erlauben.</summary>
+    public bool Shortcuts { get; set; }
+
+    /// <summary>Autostart je Benutzer (--register-task, --watch, Laeufe aus Benutzer-Tasks) erlauben.</summary>
+    public bool UserAutostart { get; set; }
+
+    /// <summary>Selbst-Update (update.auto) in jeder Sitzung statt nur im Dienst.</summary>
+    public bool SessionUpdate { get; set; }
+
+    /// <summary>Inventar-Bericht (report) in jeder Sitzung statt nur im Dienst.</summary>
+    public bool SessionInventory { get; set; }
+}
+
 /// <summary>Einstellungen fuer {http:...}-Platzhalter.</summary>
 public sealed class HttpConfig
 {
@@ -1282,6 +1310,9 @@ public sealed class AppConfig
     /// <summary>Einstellungen fuer {http:...}. Null = Standardwerte.</summary>
     public HttpConfig? Http { get; set; }
 
+    /// <summary>Terminalserver-Modus (Dienst). Null = Standardwerte.</summary>
+    public TerminalServerConfig? TerminalServer { get; set; }
+
     /// <summary>
     /// Zentrale Datei (Pfad, UNC oder http(s)-URL; relativ zu <see cref="BaseDirectory"/>) mit
     /// gemeinsam genutzten "fields" und "items". Ihre Felder gelten zusaetzlich zu den eigenen (bei
@@ -1502,7 +1533,8 @@ public sealed class AppConfig
     }
 
     /// <summary>
-    /// Laedt die Konfiguration. Reihenfolge: --config, Umgebungsvariable BGINFORELOADED_CONFIG,
+    /// Laedt die Konfiguration. Reihenfolge: --config, Gruppenrichtlinie ConfigPath (<see cref="Policy"/>),
+    /// Umgebungsvariable BGINFORELOADED_CONFIG,
     /// BGInfo-Reloaded.json im Startverzeichnis, neben der exe, unter %ProgramData%\BGInfo-Reloaded
     /// (siehe <see cref="FindDefaultFile"/>), eingebaute Standardwerte.
     /// Explizite Quellen (--config/Umgebungsvariable) duerfen ein lokaler Pfad, ein UNC-Pfad oder eine
@@ -1562,7 +1594,19 @@ public sealed class AppConfig
         {
             Console.WriteLine(note);
         }
+        // Zuletzt: Gruppendatei und Profile bringen ihren eigenen "update"-Abschnitt mit.
+        ApplyUpdatePolicy(config, Policy.Read());
         return (config, source);
+    }
+
+    /// <summary>Update-Einstellungen aus der Gruppenrichtlinie ueber die der Datei legen - nur fuer einen Lauf.</summary>
+    private static void ApplyUpdatePolicy(AppConfig config, Policy policy)
+    {
+        policy.ApplyTo(config.Update);
+        foreach (var line in policy.Describe(withConfigPath: false))
+        {
+            Console.WriteLine($"Gruppenrichtlinie: {line}");
+        }
     }
 
     /// <summary>
@@ -1813,14 +1857,40 @@ public sealed class AppConfig
     /// <summary>Wie <see cref="Load"/>, aber ohne die zentrale Datei einzumischen - so, wie die Datei selbst aussieht.</summary>
     /// <param name="forRun">Fuer einen Lauf (Update): Einstellungen, die aus einer ungesicherten Quelle nicht gelten
     /// duerfen, werden verworfen (<see cref="IgnoreUpdateFromInsecureSource"/>). Fuer Export/Bearbeiten: false.</param>
-    public static (AppConfig Config, string Source) LoadWithoutInclude(string? explicitSource, bool forRun = false) => LoadFile(explicitSource, forRun);
+    public static (AppConfig Config, string Source) LoadWithoutInclude(string? explicitSource, bool forRun = false)
+    {
+        var loaded = LoadFile(explicitSource, forRun);
+        if (forRun)
+        {
+            ApplyUpdatePolicy(loaded.Config, Policy.Read());
+        }
+        return loaded;
+    }
+
+    /// <summary>
+    /// Die ausdrueckliche Quelle, wenn keine angegeben ist: zuerst ConfigPath aus der Gruppenrichtlinie, dann
+    /// die Umgebungsvariable BGINFORELOADED_CONFIG. Null, wenn beides fehlt (dann gilt die Standarddatei).
+    /// </summary>
+    public static string? ImplicitSource(bool announce = false)
+    {
+        if (Policy.Read().ConfigPath is { } fromPolicy)
+        {
+            if (announce)
+            {
+                Console.WriteLine($"Gruppenrichtlinie ({fromPolicy.Scope}): Konfiguration {fromPolicy.Value}");
+            }
+            return fromPolicy.Value;
+        }
+        var fromEnvironment = Environment.GetEnvironmentVariable(EnvironmentVariable);
+        return string.IsNullOrWhiteSpace(fromEnvironment) ? null : fromEnvironment;
+    }
 
     private static (AppConfig Config, string Source) LoadFile(string? explicitSource, bool forRun)
     {
         var central = explicitSource;
         if (string.IsNullOrWhiteSpace(central))
         {
-            central = Environment.GetEnvironmentVariable(EnvironmentVariable);
+            central = ImplicitSource(announce: forRun);
         }
 
         if (!string.IsNullOrWhiteSpace(central))
@@ -1917,7 +1987,7 @@ public sealed class AppConfig
     /// </summary>
     public static string? TryCreateInitialFile()
     {
-        if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(EnvironmentVariable)) || FindDefaultFile() != null)
+        if (ImplicitSource() != null || FindDefaultFile() != null)
         {
             return null;
         }
@@ -1941,12 +2011,12 @@ public sealed class AppConfig
     }
 
     /// <summary>
-    /// Was der Editor beim Start ohne Dateiangabe oeffnet: die per Umgebungsvariable genannte Datei
-    /// (sofern lokal und vorhanden), sonst <see cref="FindDefaultFile"/>.
+    /// Was der Editor beim Start ohne Dateiangabe oeffnet: die per Gruppenrichtlinie oder Umgebungsvariable
+    /// genannte Datei (sofern lokal und vorhanden), sonst <see cref="FindDefaultFile"/>.
     /// </summary>
     public static string? FindFileForEditor()
     {
-        var fromEnvironment = Environment.GetEnvironmentVariable(EnvironmentVariable);
+        var fromEnvironment = ImplicitSource();
         if (!string.IsNullOrWhiteSpace(fromEnvironment))
         {
             var path = Environment.ExpandEnvironmentVariables(fromEnvironment.Trim());

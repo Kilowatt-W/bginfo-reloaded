@@ -49,6 +49,16 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Neustart und nach 60 Minuten, Gruppenrichtlinie „Sperrbild erzwingen“ hat Vorrang (Entwicklungsrechner:
       Server, nicht erhöht – nur `--lockscreen --preview` geprüft)
 - [ ] `{http:…}` mit `http.windowsAuth` gegen einen Server mit Windows-Anmeldung (IIS/Kerberos)
+- [ ] Gruppenrichtlinie (2.31.0): ADMX/ADML im Central Store bzw. `PolicyDefinitions` laden (Gruppenrichtlinien-Editor
+      zeigt „BGInfo-Reloaded“ in Computer- und Benutzerkonfiguration), per GPO auf einem Testclient setzen,
+      `--task-status` und Log prüfen (Entwicklungsrechner nicht erhöht – nur mit einem Testschlüssel des Debug-Builds
+      geprüft)
+- [ ] Terminalserver-Modus (2.31.0) auf einem RDS-/Citrix-Server als Administrator: `--register-service`, Dienst läuft
+      (`--task-status`, `service.log`), Bild bei Anmeldung und nach Wiederverbinden mit anderer Auflösung, Intervall,
+      mehrere Sitzungen gleichzeitig (`maxParallel`), veröffentlichte Anwendung wird übersprungen, ACL und Besitzer von
+      `%ProgramData%\BGInfo-Reloaded\service`, Sitzungen nehmen die Maschinenwerte, Update aus `update.path` mit
+      Neustart des Diensts, Inventar `S-1-5-18.json`; Sperren (`--register-task` usw.) mit echtem Dienst
+      (Entwicklungsrechner nicht erhöht – nur Debug-Testschalter, Sitzungsliste und Maschinenwerte geprüft)
 
 ### Sonstiges
 
@@ -250,6 +260,15 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-24 Version 2.31.0: Gruppenrichtlinie – `Software\Policies\BGInfo-Reloaded` in HKLM und HKCU (Computer
+      vor Benutzer): `ConfigPath` (nach `--config`, vor `BGINFORELOADED_CONFIG`), `UpdatePath`, `UpdateAuto`,
+      `UpdateProgram`/`Editor`/`Config`/`Backgrounds`; ADMX/ADML (de-DE, en-US) unter `policies/`; Anzeige in
+      `--task-status` und im Log; Editor mit Hinweisbalken und gesperrten Update-Feldern. Terminalserver-Modus:
+      Dienst `BGInfo-Reloaded` (`--register-service`/`--unregister-service`, SYSTEM) rendert jede Sitzung bei Anmeldung,
+      Wiederverbinden und alle `terminalServer.refreshMinutes` über einen kurzen Lauf in der Sitzung
+      (`--session-render`, höchstens `maxParallel` gleichzeitig, ohne Sitzungen ohne Desktop); Werte des Rechners
+      einmal je Durchlauf (`machine-values.json`, nur mit Besitzer SYSTEM/Administratoren); Update und Inventar im
+      Dienst; abschaltbar bzw. erlaubbar: Sperrbildschirm, Verknüpfungen, Benutzer-Autostart, Update/Inventar je Sitzung
 - [x] 2026-12-23 Version 2.30.0: Sperrbildschirm (`--lockscreen`, `--register-lockscreen-task` als SYSTEM beim
       Systemstart und alle 60 Minuten, `lockScreen.profile`/`resolution`/`scaling`, PersonalizationCSP, Gruppenrichtlinie
       hat Vorrang); `{http:URL|$.pfad}` (einfacher JSON-Pfad, URL-kodierte Platzhalter, je Lauf ein Abruf je Adresse,

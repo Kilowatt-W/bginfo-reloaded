@@ -23,8 +23,8 @@
     <InvariantGlobalization>false</InvariantGlobalization>
     <PublishTrimmed>false</PublishTrimmed>
 
-    <Version>2.30.0</Version>
-    <FileVersion>2.30.0.0</FileVersion>
+    <Version>2.31.0</Version>
+    <FileVersion>2.31.0.0</FileVersion>
     <Product>BGInfo-Reloaded</Product>
     <AssemblyTitle>BGInfo-Reloaded</AssemblyTitle>
     <Description>Eigenstaendiger, quelloffener BGInfo-Ersatz ohne PowerShell- oder Installer-Abhaengigkeit.</Description>
@@ -43,6 +43,7 @@
     <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.16" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.16" />
     <PackageReference Include="System.Management" Version="10.0.16" />
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="10.0.16" />
   </ItemGroup>
 
 </Project>

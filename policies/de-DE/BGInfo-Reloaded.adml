@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>BGInfo-Reloaded</displayName>
+  <description>Einstellungen für BGInfo-Reloaded (Systeminfos auf dem Desktop-Hintergrund).</description>
+  <resources>
+    <stringTable>
+      <string id="SUPPORTED_BGInfoReloaded_2_31">BGInfo-Reloaded 2.31.0 oder neuer</string>
+      <string id="Cat_BGInfoReloaded">BGInfo-Reloaded</string>
+      <string id="Cat_BGInfoReloaded_Help">Einstellungen für BGInfo-Reloaded. Die Werte liegen unter Software\Policies\BGInfo-Reloaded; ist ein Wert in der Computer- und in der Benutzerkonfiguration gesetzt, gilt der des Computers. Nicht konfigurierte Einstellungen nimmt BGInfo-Reloaded aus seiner Konfigurationsdatei.</string>
+      <string id="Cat_BGInfoReloaded_Update">Selbst-Update aus einem Ordner</string>
+
+      <string id="ConfigPath">Konfiguration</string>
+      <string id="ConfigPath_Help">Legt fest, welche Konfiguration BGInfo-Reloaded lädt: eine lokale Datei, ein UNC-Pfad (z. B. \\fileserver.example.com\share\BGInfo-Reloaded\BGInfo-Reloaded.json) oder eine https-Adresse. Umgebungsvariablen wie %ProgramData% sind erlaubt.
+
+Reihenfolge der Quellen: ein ausdrückliches --config beim Aufruf, dann diese Richtlinie, dann die Umgebungsvariable BGINFORELOADED_CONFIG, dann BGInfo-Reloaded.json im Startverzeichnis, neben der exe und unter %ProgramData%\BGInfo-Reloaded. Ein Autostart, der ohne --config eingerichtet ist, folgt also dieser Richtlinie.
+
+Ist die Quelle nicht erreichbar, verwendet BGInfo-Reloaded die zuletzt geladene Fassung aus seinem lokalen Cache.
+
+Wenn Sie diese Richtlinie deaktivieren oder nicht konfigurieren, gilt die bisherige Reihenfolge ohne sie.</string>
+
+      <string id="UpdatePath">Update-Ordner</string>
+      <string id="UpdatePath_Help">Ordner (lokal oder UNC-Share), in dem die jeweils aktuelle BGInfo-Reloaded.exe liegt. Ersetzt update.path der Konfigurationsdatei. Gilt für BGInfo-Reloaded.exe --update und – zusammen mit „Automatisches Update“ – für jeden Lauf.
+
+Ist das Programm auf dem Rechner signiert, wird eine neue Fassung nur übernommen, wenn sie mit demselben Zertifikat signiert ist. Wer in diesen Ordner schreiben darf, bestimmt, welches Programm auf den Rechnern läuft – Schreibrechte entsprechend einschränken.
+
+Wenn Sie diese Richtlinie deaktivieren oder nicht konfigurieren, gilt update.path aus der Konfigurationsdatei.</string>
+
+      <string id="UpdateAuto">Automatisches Update</string>
+      <string id="UpdateAuto_Help">Aktiviert: bei jedem Lauf den Update-Ordner prüfen und Neueres von selbst holen. Deaktiviert: nur auf Aufruf von BGInfo-Reloaded.exe --update. Ersetzt update.auto der Konfigurationsdatei.
+
+Wenn Sie diese Richtlinie nicht konfigurieren, gilt update.auto aus der Konfigurationsdatei.</string>
+
+      <string id="UpdateProgram">Programm aus dem Update-Ordner holen</string>
+      <string id="UpdateProgram_Help">Aktiviert: BGInfo-Reloaded.exe aus dem Update-Ordner holen, wenn dort eine höhere Version liegt. Deaktiviert: das Programm nie aus dem Ordner ersetzen. Ersetzt update.program der Konfigurationsdatei (Standard dort: an).
+
+Wenn Sie diese Richtlinie nicht konfigurieren, gilt die Konfigurationsdatei.</string>
+
+      <string id="UpdateEditor">Editor aus dem Update-Ordner holen</string>
+      <string id="UpdateEditor_Help">Aktiviert: BGInfo-Reloaded-Editor.exe aus dem Update-Ordner holen, wenn dort eine höhere Version liegt – nur auf Rechnern, auf denen der Editor schon neben der exe liegt. Deaktiviert: den Editor nie ersetzen. Ersetzt update.editor der Konfigurationsdatei (Standard dort: an).
+
+Wenn Sie diese Richtlinie nicht konfigurieren, gilt die Konfigurationsdatei.</string>
+
+      <string id="UpdateConfig">Konfiguration aus dem Update-Ordner holen</string>
+      <string id="UpdateConfig_Help">Aktiviert: BGInfo-Reloaded.json aus dem Update-Ordner neben die exe holen, wenn sie dort neuer ist (die vorherige bleibt als .bak). Deaktiviert: nie. Ersetzt update.config der Konfigurationsdatei (Standard dort: aus).
+
+Wenn Sie diese Richtlinie nicht konfigurieren, gilt die Konfigurationsdatei.</string>
+
+      <string id="UpdateBackgrounds">Hintergrundbilder aus dem Update-Ordner holen</string>
+      <string id="UpdateBackgrounds_Help">Aktiviert: background*.* und den Unterordner backgrounds\ aus dem Update-Ordner neben die exe holen (neuere und fehlende Dateien, nichts wird gelöscht). Deaktiviert: nie. Ersetzt update.backgrounds der Konfigurationsdatei (Standard dort: aus).
+
+Wenn Sie diese Richtlinie nicht konfigurieren, gilt die Konfigurationsdatei.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="ConfigPath">
+        <textBox refId="ConfigPath">
+          <label>Konfiguration (Pfad, UNC oder https-Adresse):</label>
+        </textBox>
+      </presentation>
+      <presentation id="UpdatePath">
+        <textBox refId="UpdatePath">
+          <label>Update-Ordner (lokal oder UNC):</label>
+        </textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

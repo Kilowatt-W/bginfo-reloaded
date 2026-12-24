@@ -343,6 +343,27 @@ public sealed class ValueResolver
             }
         }
 
+        // Terminalserver-Modus: Werte des Rechners aus dem Dienst (bzw. fuer ihn aufnehmen) - siehe MachineValues.
+        if (MachineValues.Current is { } machine && MachineValues.IsMachineToken(token))
+        {
+            _formatKey ??= System.Text.Json.JsonSerializer.Serialize(_format);
+            if (machine.TryGet(_formatKey, token, out var stored))
+            {
+                return stored;
+            }
+            var value = ResolveSource(token);
+            machine.Record(_formatKey, token, value);
+            return value;
+        }
+        return ResolveSource(token);
+    }
+
+    /// <summary>Kennung des Formats fuer <see cref="MachineValues"/> (der Text eines Werts haengt davon ab).</summary>
+    private string? _formatKey;
+
+    /// <summary>Generische Quellen und eingebaute Platzhalter - ohne eigene Felder.</summary>
+    private string? ResolveSource(string token)
+    {
         var separator = token.IndexOf(':');
         if (separator > 0)
         {
@@ -361,7 +382,8 @@ public sealed class ValueResolver
                 case "unexpectedshutdowns": return EventLogTags.UnexpectedShutdowns(argument);
                 case "eventcount": return EventLogTags.EventCount(argument);
                 case "lastevent": return EventLogTags.LastEvent(argument);
-                case "http": return HttpTags.Read(argument, _http, _httpBodies);
+                // Der Dienst nimmt nur Werte des Rechners auf - Abrufe macht jede Sitzung selbst.
+                case "http": return MachineValues.Current is { Recording: true } ? "" : HttpTags.Read(argument, _http, _httpBodies);
                 default: return null;
             }
         }

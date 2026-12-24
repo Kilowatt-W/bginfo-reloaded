@@ -139,7 +139,7 @@ public static class AppTaskScheduler
         TryDelete(LockScreenTaskName);
     }
 
-    private static bool IsElevated()
+    public static bool IsElevated()
     {
         using var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
         return new System.Security.Principal.WindowsPrincipal(identity).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator);
@@ -194,7 +194,7 @@ public static class AppTaskScheduler
                 : $"Regelmäßig: alle {(Refresh.Interval is { } every ? Minutes(every) : "?")} Minuten{(Refresh.Enabled ? "" : " – in der Aufgabenplanung deaktiviert")}";
             var task = Logon ?? Refresh!;
             yield return $"Programm: {task.Command}";
-            yield return $"Konfiguration: {task.Config ?? "ohne --config (Startverzeichnis, Programmordner, dann %ProgramData%)"}";
+            yield return $"Konfiguration: {task.Config ?? "ohne --config (Gruppenrichtlinie, BGINFORELOADED_CONFIG, Startverzeichnis, Programmordner, dann %ProgramData%)"}";
         }
 
         private static string Minutes(TimeSpan span) => ((int)span.TotalMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture);

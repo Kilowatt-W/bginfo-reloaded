@@ -53,6 +53,7 @@ Entstehungsgeschichte mit allen Entscheidungen steht in [`Übergabe.md`](Überga
 | [System.Drawing.Common](https://www.nuget.org/packages/System.Drawing.Common) | MIT | Microsoft (.NET Foundation) | Rendering über GDI+ |
 | [System.Management](https://www.nuget.org/packages/System.Management) | MIT | Microsoft (.NET Foundation) | WMI-Abfragen |
 | [System.Diagnostics.EventLog](https://www.nuget.org/packages/System.Diagnostics.EventLog) | MIT | Microsoft (.NET Foundation) | Platzhalter aus dem Ereignisprotokoll |
+| [System.ServiceProcess.ServiceController](https://www.nuget.org/packages/System.ServiceProcess.ServiceController) | MIT | Microsoft (.NET Foundation) | Dienst des Terminalserver-Modus |
 | [QRCoder](https://github.com/Shane32/QRCoder) | MIT | Raffael Herrmann, Shane Krueger | QR-Codes im Panel (nur die Matrix; gezeichnet wird mit GDI+) |
 | .NET 10 Runtime (samt Registry-Zugriff), Windows Forms (nur Editor) | MIT | Microsoft (.NET Foundation) | Laufzeit, in die exe eingebettet |
 

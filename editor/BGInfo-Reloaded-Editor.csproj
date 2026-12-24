@@ -24,8 +24,8 @@
     <PublishTrimmed>false</PublishTrimmed>
 
     <!-- Gleiche Versionsnummer wie BGInfo-Reloaded.csproj fuehren. -->
-    <Version>2.30.0</Version>
-    <FileVersion>2.30.0.0</FileVersion>
+    <Version>2.31.0</Version>
+    <FileVersion>2.31.0.0</FileVersion>
     <Product>BGInfo-Reloaded Editor</Product>
     <AssemblyTitle>BGInfo-Reloaded Editor</AssemblyTitle>
     <ApplicationIcon>..\icons\BGInfo-Reloaded-Editor.ico</ApplicationIcon>
@@ -40,7 +40,7 @@
 
   <ItemGroup>
     <!-- Alles ausser dem Einstiegspunkt der Kommandozeilen-App. -->
-    <Compile Include="..\src\*.cs" Exclude="..\src\Program.cs" LinkBase="Shared" />
+    <Compile Include="..\src\*.cs" Exclude="..\src\Program.cs;..\src\SessionService.cs" LinkBase="Shared" />
   </ItemGroup>
 
   <ItemGroup>

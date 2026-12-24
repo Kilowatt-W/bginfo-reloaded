@@ -156,6 +156,12 @@ static class EntryPoint
             }
         }
 
+        // Terminalserver-Dienst (von der Dienststeuerung gestartet): eigenes Log unter %ProgramData%.
+        if (args.Contains("--service"))
+        {
+            return SessionService.RunAsService(args, GetStringOption(args, "--config"));
+        }
+
         RunLog.Start(args);
         Console.WriteLine($"Version {GitHubUpdater.CurrentVersion}, Log: {RunLog.LogFile}");
         var exitCode = Run(args);
@@ -181,8 +187,49 @@ static class EntryPoint
                 return 0;
             }
 
+#if DEBUG
+            // Nur im Debug-Build: Werte des Rechners ablegen wie der Dienst - zum Testen ohne Dienst (siehe AGENTS.md).
+            if (args.Contains("--debug-record-machine-values"))
+            {
+                var recorder = MachineValues.StartRecording();
+                MachineValues.Current = recorder;
+                var (debugConfig, _) = AppConfig.Load(configSource);
+                SystemInfoCollector.Collect(debugConfig);
+                MachineValues.Current = null;
+                recorder.TrySave();
+                Console.WriteLine($"{recorder.Count} Werte abgelegt: {MachineValues.FilePath}");
+                return 0;
+            }
+            if (args.Contains("--debug-sessions"))
+            {
+                foreach (var session in SessionProcess.ActiveSessions())
+                {
+                    var explorers = System.Diagnostics.Process.GetProcessesByName("explorer");
+                    Console.WriteLine($"Sitzung {session}: {SessionProcess.UserName(session)}, Desktop: {explorers.Any(p => p.SessionId == session)}");
+                }
+                return 0;
+            }
+#endif
+
+            if (args.Contains("--register-service"))
+            {
+                TerminalServer.Register(configSource);
+                return 0;
+            }
+
+            if (args.Contains("--unregister-service"))
+            {
+                TerminalServer.Unregister();
+                return 0;
+            }
+
             if (args.Contains("--register-task"))
             {
+                if (TerminalServer.Refusal(configSource, ts => ts.UserAutostart, "Autostart je Benutzer ist", "userAutostart") is { } refused)
+                {
+                    Console.Error.WriteLine(refused);
+                    return 1;
+                }
                 var minutes = GetIntOption(args, "--interval-minutes", 30);
                 AppTaskScheduler.Register(minutes, configSource, args.Contains("--watch"));
                 return 0;
@@ -196,6 +243,11 @@ static class EntryPoint
 
             if (args.Contains("--register-lockscreen-task"))
             {
+                if (TerminalServer.Refusal(configSource, ts => ts.LockScreen, "der Sperrbildschirm ist", "lockScreen") is { } refused)
+                {
+                    Console.Error.WriteLine(refused);
+                    return 1;
+                }
                 AppTaskScheduler.RegisterLockScreen(GetIntOption(args, "--interval-minutes", 60), configSource);
                 return 0;
             }
@@ -209,11 +261,23 @@ static class EntryPoint
 
             if (args.Contains("--lockscreen"))
             {
+                // Ein schon eingerichteter Task laeuft im Terminalserver-Modus leer (Exit 0 - kein Fehler im Task).
+                if (!args.Contains("--preview")
+                    && TerminalServer.Refusal(configSource, ts => ts.LockScreen, "der Sperrbildschirm ist", "lockScreen") is { } refused)
+                {
+                    Console.WriteLine(refused);
+                    return 0;
+                }
                 return LockScreen.Run(configSource, GetStringOption(args, "--preview"));
             }
 
             if (args.Contains("--register-shortcut"))
             {
+                if (TerminalServer.Refusal(configSource, ts => ts.Shortcuts, "Startmenü-Verknüpfungen je Benutzer sind", "shortcuts") is { } refused)
+                {
+                    Console.Error.WriteLine(refused);
+                    return 1;
+                }
                 foreach (var path in InfoText.RegisterShortcut(configSource))
                 {
                     Console.WriteLine($"Verknüpfung angelegt: {path}");
@@ -238,7 +302,19 @@ static class EntryPoint
                 {
                     Console.WriteLine($"  {line}");
                 }
-                return status.Active ? 0 : 1;
+                var policy = Policy.Read();
+                Console.WriteLine(policy.Any
+                    ? $"Gruppenrichtlinie ({Policy.KeyPath}):"
+                    : $"Gruppenrichtlinie: keine Werte gesetzt ({Policy.KeyPath})");
+                foreach (var line in policy.Describe())
+                {
+                    Console.WriteLine($"  {line}");
+                }
+                foreach (var line in TerminalServer.Describe())
+                {
+                    Console.WriteLine(line);
+                }
+                return status.Active || TerminalServer.IsServiceInstalled() ? 0 : 1;
             }
 
             if (args.Contains("--update"))
@@ -276,6 +352,11 @@ static class EntryPoint
 
             if (args.Contains("--hide") || args.Contains("--show") || args.Contains("--toggle"))
             {
+                // Im Terminalserver-Modus rendert der Benutzer hier selbst - wie ein Lauf des Diensts.
+                if (TerminalServer.IsServiceInstalled())
+                {
+                    StartSessionRender();
+                }
                 return HideOrShow(args, configSource);
             }
 
@@ -284,6 +365,18 @@ static class EntryPoint
             if (preview && previewPath == null)
             {
                 throw new ArgumentException("--preview braucht eine Zieldatei, z.B. --preview vorschau.png");
+            }
+
+            if (args.Contains(TerminalServer.SessionRenderArgument))
+            {
+                StartSessionRender();
+            }
+            else if (!preview
+                && TerminalServer.Refusal(configSource, ts => ts.UserAutostart, "das Rendern aus Tasks bzw. --watch je Benutzer ist", "userAutostart") is { } refused)
+            {
+                // Alte Benutzer-Tasks laufen leer - Exit 0, damit die Aufgabenplanung keinen Fehler meldet.
+                Console.WriteLine(refused);
+                return 0;
             }
 
             if (args.Contains("--watch"))
@@ -355,6 +448,21 @@ static class EntryPoint
             RenderForWatch(configSource, previewPath, preview);
             hidden = preview ? null : PanelVisibility.HiddenReason(_hideInPresentation);
         }
+    }
+
+    /// <summary>
+    /// Lauf im Auftrag des Terminalserver-Diensts (bzw. --hide/--show im Modus): Werte des Rechners aus der Ablage
+    /// des Diensts; Selbst-Update und Inventar nur, wenn terminalServer.sessionUpdate/sessionInventory es erlauben.
+    /// </summary>
+    private static bool _sessionRender;
+
+    private static void StartSessionRender()
+    {
+        _sessionRender = true;
+        MachineValues.Current = MachineValues.TryLoad();
+        Console.WriteLine(MachineValues.Current != null
+            ? $"Terminalserver-Modus: Werte des Rechners vom Dienst ({MachineValues.Current.Created:HH:mm:ss})."
+            : "Terminalserver-Modus: keine aktuellen Werte des Dienstes - alles wird selbst ermittelt.");
     }
 
     /// <summary>panel.hideInPresentation des letzten Laufs - fuer die Beobachtung in --watch.</summary>
@@ -468,7 +576,7 @@ static class EntryPoint
 
         // Erster Lauf ohne jede Konfiguration: das gesetzte Wallpaper uebernehmen und eine
         // BGInfo-Reloaded.json neben der exe anlegen. Nicht bei --preview - das aendert nichts am Rechner.
-        if (!preview && string.IsNullOrWhiteSpace(configSource))
+        if (!preview && !_sessionRender && string.IsNullOrWhiteSpace(configSource))
         {
             AppConfig.TryCreateInitialFile();
         }
@@ -476,10 +584,15 @@ static class EntryPoint
         var (config, loadedFrom) = AppConfig.Load(configSource);
         Console.WriteLine($"Konfiguration: {loadedFrom}");
 
+        // Terminalserver-Modus: Update und Inventar macht der Dienst, nicht jede Sitzung (sofern nicht erlaubt).
+        var sessionSettings = _sessionRender ? config.TerminalServer ?? new TerminalServerConfig() : null;
+        var writeInventory = !preview && (sessionSettings == null || sessionSettings.SessionInventory);
+
         // Automatisches Selbst-Update aus dem konfigurierten Ordner. Die neue Version wird erst beim
         // naechsten Start aktiv; ein Fehler dabei (Share weg, keine Schreibrechte) darf den Lauf nicht
         // verhindern.
-        if (!preview && config.Update.Auto && config.ResolveUpdatePath() is { } updateFolder)
+        if (!preview && (sessionSettings == null || sessionSettings.SessionUpdate)
+            && config.Update.Auto && config.ResolveUpdatePath() is { } updateFolder)
         {
             try
             {
@@ -502,7 +615,7 @@ static class EntryPoint
             {
                 Console.WriteLine("hosts.onExcluded = Skip - das Wallpaper bleibt unveraendert.");
                 // Das Inventar betrifft den Rechner, nicht die Anzeige - auch ohne Panel schreiben.
-                if (!preview)
+                if (writeInventory)
                 {
                     InventoryReport.WriteConfigured(config, loadedFrom, panel: null);
                 }
@@ -531,7 +644,7 @@ static class EntryPoint
             lines = new List<InfoLine>();
         }
 
-        if (!preview)
+        if (writeInventory)
         {
             InventoryReport.WriteConfigured(config, loadedFrom, panelAllowed ? lines : null);
         }
@@ -812,6 +925,7 @@ static class EntryPoint
               BGInfo-Reloaded.exe --register-task --watch    Autostart, der zusaetzlich auf Aufloesungswechsel reagiert
               BGInfo-Reloaded.exe --unregister-task          Autostart-Tasks wieder entfernen
               BGInfo-Reloaded.exe --task-status              Zeigen, ob und wie der Autostart eingerichtet ist (Exit 0 = aktiv)
+                                                          und welche Werte die Gruppenrichtlinie vorgibt
 
               BGInfo-Reloaded.exe --watch                   Rendern und aktiv bleiben: bei Aenderung von Aufloesung
                                                            oder Skalierung automatisch neu rendern
@@ -822,7 +936,8 @@ static class EntryPoint
 
               BGInfo-Reloaded.exe --config <pfad|url>       Konfiguration von Datei, UNC-Share oder http(s)-URL laden
                                                           (auch mit --register-task kombinierbar). Ohne --config:
-                                                          Umgebungsvariable BGINFORELOADED_CONFIG, dann BGInfo-Reloaded.json
+                                                          Gruppenrichtlinie ConfigPath, dann Umgebungsvariable
+                                                          BGINFORELOADED_CONFIG, dann BGInfo-Reloaded.json
                                                           im Startverzeichnis (aktueller Ordner beim Aufruf), dann
                                                           neben der exe, dann %ProgramData%\BGInfo-Reloaded\BGInfo-Reloaded.json,
                                                           sonst eingebaute Standardwerte.
@@ -855,6 +970,12 @@ static class EntryPoint
                                                           60 Minuten (Administrator, mit --config kombinierbar)
               BGInfo-Reloaded.exe --unregister-lockscreen-task
                                                           Diesen Task entfernen und den Sperrbildschirm zuruecknehmen
+
+              BGInfo-Reloaded.exe --register-service [--config <pfad|url>]
+                                                          Terminalserver-Modus: Dienst (SYSTEM) einrichten, der alle
+                                                          Sitzungen bedient - bei Anmelden, Wiederverbinden und alle
+                                                          terminalServer.refreshMinutes; kein Task je Benutzer (Administrator)
+              BGInfo-Reloaded.exe --unregister-service      Den Dienst entfernen (Terminalserver-Modus aus)
 
               BGInfo-Reloaded.exe --update --repo org/repo   Prueft GitHub-Releases von org/repo und installiert
                                                            ein neueres Release (Asset "BGInfo-Reloaded.exe" noetig).
