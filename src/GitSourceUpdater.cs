@@ -18,19 +18,19 @@ public static class GitSourceUpdater
     {
         ExecutableSwap.CleanupOldBinary();
 
-        RequireTool("git", "--version", "Git ist nicht installiert oder nicht im PATH. https://git-scm.com/download/win");
-        RequireTool("dotnet", "--version", ".NET SDK ist nicht installiert oder nicht im PATH. https://dotnet.microsoft.com/download");
+        RequireTool("git", "--version", L.T("Git ist nicht installiert oder nicht im PATH. https://git-scm.com/download/win", "Git is not installed or not in PATH. https://git-scm.com/download/win"));
+        RequireTool("dotnet", "--version", L.T(".NET SDK ist nicht installiert oder nicht im PATH. https://dotnet.microsoft.com/download", ".NET SDK is not installed or not in PATH. https://dotnet.microsoft.com/download"));
 
         var srcDir = Path.Combine(WallpaperState.StateDirectory, "src");
 
         if (branch.StartsWith('-'))
         {
-            throw new InvalidOperationException($"Ungueltiger Branch-Name: {branch}");
+            throw new InvalidOperationException(L.T($"Ungueltiger Branch-Name: {branch}", $"Invalid branch name: {branch}"));
         }
 
         if (Directory.Exists(Path.Combine(srcDir, ".git")))
         {
-            Console.WriteLine($"Bestehendes Repository gefunden, hole Aenderungen ({branch})...");
+            Console.WriteLine(L.T($"Bestehendes Repository gefunden, hole Aenderungen ({branch})...", $"Existing repository found, fetching changes ({branch})..."));
             // Adresse nachziehen - sonst bliebe eine neu angegebene git-url stillschweigend wirkungslos.
             RunTool("git", ["-C", srcDir, "remote", "set-url", "origin", gitUrl], srcDir);
             RunTool("git", ["-C", srcDir, "fetch", "--depth", "1", "origin", branch], srcDir);
@@ -38,7 +38,7 @@ public static class GitSourceUpdater
         }
         else
         {
-            Console.WriteLine($"Klone {gitUrl} ({branch}) nach {srcDir}...");
+            Console.WriteLine(L.T($"Klone {gitUrl} ({branch}) nach {srcDir}...", $"Cloning {gitUrl} ({branch}) to {srcDir}..."));
             Directory.CreateDirectory(Path.GetDirectoryName(srcDir)!);
             RunTool("git", ["clone", "--branch", branch, "--depth", "1", "--", gitUrl, srcDir], Path.GetTempPath());
         }
@@ -49,7 +49,7 @@ public static class GitSourceUpdater
         if (!File.Exists(csproj))
         {
             csproj = Directory.GetFiles(srcDir, "BGInfo-Reloaded.csproj", SearchOption.AllDirectories).FirstOrDefault()
-                ?? throw new InvalidOperationException($"Keine BGInfo-Reloaded.csproj in {srcDir} gefunden - falsches Repository?");
+                ?? throw new InvalidOperationException(L.T($"Keine BGInfo-Reloaded.csproj in {srcDir} gefunden - falsches Repository?", $"No BGInfo-Reloaded.csproj found in {srcDir} - wrong repository?"));
         }
 
         var publishDir = Path.Combine(WallpaperState.StateDirectory, "publish");
@@ -58,7 +58,7 @@ public static class GitSourceUpdater
             Directory.Delete(publishDir, recursive: true);
         }
 
-        Console.WriteLine("Baue neue Version (dotnet publish)...");
+        Console.WriteLine(L.T("Baue neue Version (dotnet publish)...", "Building new version (dotnet publish)..."));
         RunTool("dotnet",
             ["publish", csproj, "-c", "Release", "-r", "win-x64", "--self-contained", "true",
              "-p:PublishSingleFile=true", "-o", publishDir],
@@ -67,12 +67,12 @@ public static class GitSourceUpdater
         var newExe = Path.Combine(publishDir, FolderUpdater.MainExe);
         if (!File.Exists(newExe))
         {
-            throw new InvalidOperationException($"Nach dem Build fehlt {FolderUpdater.MainExe} in {publishDir}.");
+            throw new InvalidOperationException(L.T($"Nach dem Build fehlt {FolderUpdater.MainExe} in {publishDir}.", $"After the build, {FolderUpdater.MainExe} is missing in {publishDir}."));
         }
 
         ExecutableSwap.ReplaceRunningExecutable(newExe);
 
-        Console.WriteLine("Update aus dem Quellcode installiert. Wird beim naechsten Start dieser exe aktiv.");
+        Console.WriteLine(L.T("Update aus dem Quellcode installiert. Wird beim naechsten Start dieser exe aktiv.", "Update from source code installed. Takes effect at the next start of this exe."));
     }
 
     private static void RequireTool(string exe, string versionArg, string errorMessage)
@@ -106,7 +106,7 @@ public static class GitSourceUpdater
         // git soll nie auf eine Anmeldung warten - es gibt kein Fenster, in das jemand tippen koennte.
         psi.Environment["GIT_TERMINAL_PROMPT"] = "0";
 
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException($"{exe} konnte nicht gestartet werden.");
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException(L.T($"{exe} konnte nicht gestartet werden.", $"Could not start {exe}."));
         // stderr parallel lesen: nacheinander gelesen verklemmt sich der Prozess, sobald stderr den Puffer fuellt.
         var stderrTask = process.StandardError.ReadToEndAsync();
         var stdout = process.StandardOutput.ReadToEnd();
@@ -115,7 +115,8 @@ public static class GitSourceUpdater
 
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"{exe} {string.Join(' ', arguments)} fehlgeschlagen (Exit {process.ExitCode}):\n{stderr}{stdout}");
+            throw new InvalidOperationException(L.T($"{exe} {string.Join(' ', arguments)} fehlgeschlagen (Exit {process.ExitCode}):\n{stderr}{stdout}",
+                $"{exe} {string.Join(' ', arguments)} failed (exit {process.ExitCode}):\n{stderr}{stdout}"));
         }
     }
 }

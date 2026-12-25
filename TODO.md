@@ -69,8 +69,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 - [ ] Mehrmonitor-Betrieb real prüfen: Zuordnung Bild ↔ Monitor, `monitors.panel = Primary`,
       unterschiedliche Auflösungen/Skalierungen, Bild je Auflösung (Testrechner hat nur einen Monitor)
 - [ ] `--watch` bei echtem Auflösungs- und Skalierungswechsel prüfen (Docking, RDP, Skalierung > 100 %)
-- [ ] Programm selbst zweisprachig machen: Konsolenausgabe, Log, Editor-Oberfläche und Werte wie
-      `ja`/`nein` sind nur deutsch, ebenso die Kommentare in den Beispielkonfigurationen (openKAN 8c3e0ab3)
 - [ ] Sync-Client und Git im selben Ordner: klären, ob `.git` mitsynchronisiert werden soll (Gefahr
       von Konfliktkopien im Repository) – ggf. `.git` von der Synchronisation ausnehmen
 
@@ -254,6 +252,14 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-25 Version 2.32.0: zweisprachig (Deutsch/Englisch) – Meldungen, Log, Hilfe, `--list-tags`, Kommentare
+      der Konfiguration und Editor; Sprache aus `--language`, `language` der Konfiguration, sonst Anzeigesprache von
+      Windows (Deutsch erkannt, sonst Englisch); Editor mit eigener Einstellung (nach Neustart) und Feld `language`.
+      Ja/Nein-Werte als `true`/`false` (`{pendingreboot}`, `{secureboot}`, `{virtual}`), alte Bedingungen mit
+      `ja`/`nein`/`aktiv`/`aus` gelten weiter; Werte von Windows in beiden Sprachen (`Domänencontroller`/`Domain
+      controller`, `Konsole`/`Console`, `Sonstige`/`Other`, `WLAN`/`Wi-Fi`, `Standardprofil`/`Default profile`) –
+      Anzeige nach Sprache, Bedingungen und Profilnamen treffen beide; Inventar-Bericht immer englisch (Schema 2)
+      (openKAN 8c3e0ab3)
 - [x] 2026-12-24 Doku: Kapitel „Verteilung: welcher Weg wofür“ in HOWTO (de/en) – Entscheidungstabelle (einzelner Rechner,
       viele Arbeitsplätze, Softwareverteilung, Terminalserver, Sperrbildschirm), Schreibrechte und Selbst-Update,
       Computerkonto für SYSTEM, Schritte nur mit eigenen Befehlen

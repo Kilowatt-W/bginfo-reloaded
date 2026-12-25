@@ -45,7 +45,8 @@ jobs:
       # Zweites Asset: die Beispielkonfiguration, von der gerade gebauten exe neu geschrieben. Damit
       # enthaelt sie immer alle Optionen dieser Version (auch solche, die in der Datei im Repository
       # noch fehlen) und als Kommentar alle Platzhalter. Die exe ist fensterlos - deshalb
-      # Start-Process -Wait, sonst wartet der Schritt nicht und es gibt keinen Exit-Code.
+      # Start-Process -Wait, sonst wartet der Schritt nicht und es gibt keinen Exit-Code. --language de: die
+      # Kommentare folgen sonst der Anzeigesprache des Runners (englisch); die Beispieldatei ist deutsch.
       - name: Beispielkonfiguration im aktuellen Format erzeugen
         shell: pwsh
         run: |
@@ -59,9 +60,9 @@ jobs:
               throw "BGInfo-Reloaded.exe $($Arguments -join ' ') endete mit Exit-Code $($process.ExitCode)."
             }
           }
-          Invoke-BGInfo @('--export-config', "`"$sample`"", '--config', "`"$(Join-Path $PWD 'BGInfo-Reloaded.sample.json')`"", '--with-placeholders')
+          Invoke-BGInfo @('--export-config', "`"$sample`"", '--config', "`"$(Join-Path $PWD 'BGInfo-Reloaded.sample.json')`"", '--with-placeholders', '--language', 'de')
           # Gegenprobe: die erzeugte Datei muss sich wieder einlesen lassen.
-          Invoke-BGInfo @('--export-config', "`"$check`"", '--config', "`"$sample`"")
+          Invoke-BGInfo @('--export-config', "`"$check`"", '--config', "`"$sample`"", '--language', 'de')
           if (-not (Select-String -Path $sample -SimpleMatch '{hostname}' -Quiet)) {
             throw "Die erzeugte Beispielkonfiguration enthaelt keine Platzhalter-Liste."
           }

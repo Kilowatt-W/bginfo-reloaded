@@ -59,10 +59,13 @@ public static class GitHubUpdater
         ExecutableSwap.CleanupOldBinary();
 
         var repo = repoArg ?? configuredRepo ?? LoadStoredRepo()
-            ?? throw new InvalidOperationException(
+            ?? throw new InvalidOperationException(L.T(
                 "Keine Update-Quelle angegeben. In der Konfiguration \"update.path\" (Ordner) oder " +
                 "\"update.repo\" (GitHub, owner/name) eintragen - oder einmalig mit --repo <owner/name> " +
-                "aufrufen, z.B. --update --repo meinorg/bginfo-reloaded (wird danach gemerkt).");
+                "aufrufen, z.B. --update --repo meinorg/bginfo-reloaded (wird danach gemerkt).",
+                "No update source specified. Set \"update.path\" (folder) or \"update.repo\" (GitHub, owner/name) " +
+                "in the configuration - or call once with --repo <owner/name>, " +
+                "e.g. --update --repo myorg/bginfo-reloaded (remembered afterwards)."));
 
         if (repoArg != null)
         {
@@ -70,7 +73,7 @@ public static class GitHubUpdater
         }
         repo = NormalizeRepo(repo);
 
-        Console.WriteLine($"Pruefe GitHub-Repository '{repo}' auf ein neueres Release...");
+        Console.WriteLine(L.T($"Pruefe GitHub-Repository '{repo}' auf ein neueres Release...", $"Checking GitHub repository '{repo}' for a newer release..."));
 
         using var http = new HttpClient();
         http.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("BGInfo-Reloaded", CurrentVersion.ToString()));
@@ -83,17 +86,19 @@ public static class GitHubUpdater
         }
         catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            throw new InvalidOperationException(
+            throw new InvalidOperationException(L.T(
                 $"GitHub kennt unter '{repo}' kein oeffentliches Repository mit einem Release (Antwort 404). " +
-                "Schreibweise pruefen (owner/name); ein privates Repository ist ohne Anmeldung nicht erreichbar.");
+                "Schreibweise pruefen (owner/name); ein privates Repository ist ohne Anmeldung nicht erreichbar.",
+                $"GitHub knows no public repository with a release at '{repo}' (response 404). " +
+                "Check the spelling (owner/name); a private repository cannot be reached without signing in."));
         }
         using var doc = JsonDocument.Parse(json);
         var root = doc.RootElement;
 
-        var tagName = root.GetProperty("tag_name").GetString() ?? throw new InvalidOperationException("Release ohne tag_name erhalten.");
+        var tagName = root.GetProperty("tag_name").GetString() ?? throw new InvalidOperationException(L.T("Release ohne tag_name erhalten.", "Received a release without tag_name."));
         var remoteVersion = ParseVersion(tagName);
 
-        Console.WriteLine($"Installiert: {CurrentVersion}  |  Verfuegbar: {remoteVersion} ({tagName})");
+        Console.WriteLine(L.T($"Installiert: {CurrentVersion}  |  Verfuegbar: {remoteVersion} ({tagName})", $"Installed: {CurrentVersion}  |  Available: {remoteVersion} ({tagName})"));
 
         string? AssetUrl(string name)
         {
@@ -114,7 +119,7 @@ public static class GitHubUpdater
         if (File.Exists(editorPath))
         {
             editorVersion = Version.TryParse(System.Diagnostics.FileVersionInfo.GetVersionInfo(editorPath).FileVersion, out var parsed) ? parsed : new Version(0, 0);
-            Console.WriteLine($"{EditorAssetName}: installiert {editorVersion}");
+            Console.WriteLine(L.T($"{EditorAssetName}: installiert {editorVersion}", $"{EditorAssetName}: installed {editorVersion}"));
         }
 
         var programNewer = remoteVersion != null && remoteVersion > CurrentVersion;
@@ -122,45 +127,50 @@ public static class GitHubUpdater
         var editorUrl = editorNewer ? AssetUrl(EditorAssetName) : null;
         if (editorNewer && editorUrl == null)
         {
-            Console.WriteLine($"Hinweis: Release {tagName} enthaelt keine {EditorAssetName} - der Editor bleibt, wie er ist.");
+            Console.WriteLine(L.T($"Hinweis: Release {tagName} enthaelt keine {EditorAssetName} - der Editor bleibt, wie er ist.",
+                $"Note: release {tagName} contains no {EditorAssetName} - the editor stays as it is."));
             editorNewer = false;
         }
 
         if (!programNewer && !editorNewer)
         {
-            Console.WriteLine("Bereits aktuell - kein Update noetig.");
+            Console.WriteLine(L.T("Bereits aktuell - kein Update noetig.", "Already up to date - no update needed."));
             return;
         }
 
         if (checkOnly)
         {
-            Console.WriteLine("Neueres Release verfuegbar (nur geprueft, --update ohne --check-only installiert es).");
+            Console.WriteLine(L.T("Neueres Release verfuegbar (nur geprueft, --update ohne --check-only installiert es).",
+                "Newer release available (only checked, --update without --check-only installs it)."));
             return;
         }
 
         if (programNewer)
         {
-            var downloadUrl = AssetUrl(AssetName) ?? throw new InvalidOperationException(
+            var downloadUrl = AssetUrl(AssetName) ?? throw new InvalidOperationException(L.T(
                 $"Release {tagName} hat kein Asset namens '{AssetName}'. Beim Release-Erstellen die per " +
-                "dotnet publish erzeugte exe unter genau diesem Namen anhaengen.");
+                "dotnet publish erzeugte exe unter genau diesem Namen anhaengen.",
+                $"Release {tagName} has no asset named '{AssetName}'. When creating the release, attach the exe " +
+                "produced by dotnet publish under exactly this name."));
 
-            Console.WriteLine($"Lade {AssetName} {tagName} herunter...");
+            Console.WriteLine(L.T($"Lade {AssetName} {tagName} herunter...", $"Downloading {AssetName} {tagName}..."));
             // Neben die eigene exe laden, nicht nach %TEMP%: dort bekaeme die Datei die Rechte des
             // Benutzer-Temp-Ordners (andere Benutzer koennten sie nicht starten), und der Tausch waere auf
             // einem anderen Laufwerk kein einfaches Umbenennen.
             var ownExe = Environment.ProcessPath
-                ?? throw new InvalidOperationException("Konnte den eigenen Programmpfad nicht ermitteln.");
+                ?? throw new InvalidOperationException(L.T("Konnte den eigenen Programmpfad nicht ermitteln.", "Could not determine the program's own path."));
             var staged = ownExe + ".new";
             var bytes = await http.GetByteArrayAsync(downloadUrl);
             await File.WriteAllBytesAsync(staged, bytes);
 
             ExecutableSwap.ReplaceRunningExecutable(staged);
-            Console.WriteLine($"{AssetName} auf {tagName} aktualisiert. Wird beim naechsten Start dieser exe aktiv.");
+            Console.WriteLine(L.T($"{AssetName} auf {tagName} aktualisiert. Wird beim naechsten Start dieser exe aktiv.",
+                $"{AssetName} updated to {tagName}. Takes effect at the next start of this exe."));
         }
 
         if (editorNewer)
         {
-            Console.WriteLine($"Lade {EditorAssetName} {tagName} herunter...");
+            Console.WriteLine(L.T($"Lade {EditorAssetName} {tagName} herunter...", $"Downloading {EditorAssetName} {tagName}..."));
             var staged = editorPath + ".new";
             try
             {
@@ -168,11 +178,12 @@ public static class GitHubUpdater
                 await File.WriteAllBytesAsync(staged, bytes);
                 // Umbenennen statt ueberschreiben: der Editor laeuft meist gerade (er hat das Update ausgeloest).
                 ExecutableSwap.Replace(editorPath, staged);
-                Console.WriteLine($"{EditorAssetName} auf {tagName} aktualisiert. Wird beim naechsten Start des Editors aktiv.");
+                Console.WriteLine(L.T($"{EditorAssetName} auf {tagName} aktualisiert. Wird beim naechsten Start des Editors aktiv.",
+                    $"{EditorAssetName} updated to {tagName}. Takes effect at the next start of the editor."));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException)
             {
-                Console.WriteLine($"Warnung: {EditorAssetName} konnte nicht aktualisiert werden ({ex.Message}).");
+                Console.WriteLine(L.T($"Warnung: {EditorAssetName} konnte nicht aktualisiert werden ({ex.Message}).", $"Warning: {EditorAssetName} could not be updated ({ex.Message})."));
             }
         }
     }

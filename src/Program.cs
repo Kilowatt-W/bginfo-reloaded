@@ -117,6 +117,17 @@ static class EntryPoint
             Console.SetError(new StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true });
         }
 
+        // Sprache: --language vor "language" der Konfiguration (setzt AppConfig.Load) vor der Anzeigesprache von Windows.
+        var language = GetStringOption(args, "--language");
+        if (language != null && L.Parse(language) == null)
+        {
+            Console.Error.WriteLine(L.T($"Fehler: --language '{language}' ist unbekannt - erlaubt sind de, en.",
+                $"Error: --language '{language}' is unknown - allowed are de, en."));
+            return 1;
+        }
+        L.SetCommandLine(language);
+        AppConfig.FollowsConfiguredLanguage = true;
+
         // Systeminfos als Text: vor der Kopfzeile, damit --print-info nur den Text ausgibt (umleitbar).
         if (args.Contains("--print-info") || args.Contains("--copy-info"))
         {
@@ -124,7 +135,8 @@ static class EntryPoint
             return PrintOrCopyInfo(GetStringOption(args, "--config"), copy: args.Contains("--copy-info"));
         }
 
-        Console.WriteLine($"BGInfo-Reloaded {GitHubUpdater.CurrentVersion} - eigenstaendiger, quelloffener BGInfo-Ersatz");
+        Console.WriteLine(L.T($"BGInfo-Reloaded {GitHubUpdater.CurrentVersion} - eigenstaendiger, quelloffener BGInfo-Ersatz",
+            $"BGInfo-Reloaded {GitHubUpdater.CurrentVersion} - standalone, open-source BGInfo replacement"));
 
         if (args.Contains("--version") || args.Contains("-v"))
         {
@@ -151,7 +163,7 @@ static class EntryPoint
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Fehler: {ex.Message}");
+                Console.Error.WriteLine(L.T($"Fehler: {ex.Message}", $"Error: {ex.Message}"));
                 return 1;
             }
         }
@@ -197,7 +209,7 @@ static class EntryPoint
                 SystemInfoCollector.Collect(debugConfig);
                 MachineValues.Current = null;
                 recorder.TrySave();
-                Console.WriteLine($"{recorder.Count} Werte abgelegt: {MachineValues.FilePath}");
+                Console.WriteLine(L.T($"{recorder.Count} Werte abgelegt: {MachineValues.FilePath}", $"{recorder.Count} values stored: {MachineValues.FilePath}"));
                 return 0;
             }
             if (args.Contains("--debug-sessions"))
@@ -225,7 +237,7 @@ static class EntryPoint
 
             if (args.Contains("--register-task"))
             {
-                if (TerminalServer.Refusal(configSource, ts => ts.UserAutostart, "Autostart je Benutzer ist", "userAutostart") is { } refused)
+                if (TerminalServer.Refusal(configSource, ts => ts.UserAutostart, L.T("Autostart je Benutzer ist", "per-user autostart is"), "userAutostart") is { } refused)
                 {
                     Console.Error.WriteLine(refused);
                     return 1;
@@ -243,7 +255,7 @@ static class EntryPoint
 
             if (args.Contains("--register-lockscreen-task"))
             {
-                if (TerminalServer.Refusal(configSource, ts => ts.LockScreen, "der Sperrbildschirm ist", "lockScreen") is { } refused)
+                if (TerminalServer.Refusal(configSource, ts => ts.LockScreen, L.T("der Sperrbildschirm ist", "the lock screen is"), "lockScreen") is { } refused)
                 {
                     Console.Error.WriteLine(refused);
                     return 1;
@@ -263,7 +275,7 @@ static class EntryPoint
             {
                 // Ein schon eingerichteter Task laeuft im Terminalserver-Modus leer (Exit 0 - kein Fehler im Task).
                 if (!args.Contains("--preview")
-                    && TerminalServer.Refusal(configSource, ts => ts.LockScreen, "der Sperrbildschirm ist", "lockScreen") is { } refused)
+                    && TerminalServer.Refusal(configSource, ts => ts.LockScreen, L.T("der Sperrbildschirm ist", "the lock screen is"), "lockScreen") is { } refused)
                 {
                     Console.WriteLine(refused);
                     return 0;
@@ -273,14 +285,14 @@ static class EntryPoint
 
             if (args.Contains("--register-shortcut"))
             {
-                if (TerminalServer.Refusal(configSource, ts => ts.Shortcuts, "Startmenü-Verknüpfungen je Benutzer sind", "shortcuts") is { } refused)
+                if (TerminalServer.Refusal(configSource, ts => ts.Shortcuts, L.T("Startmenü-Verknüpfungen je Benutzer sind", "per-user Start menu shortcuts are"), "shortcuts") is { } refused)
                 {
                     Console.Error.WriteLine(refused);
                     return 1;
                 }
                 foreach (var path in InfoText.RegisterShortcut(configSource))
                 {
-                    Console.WriteLine($"Verknüpfung angelegt: {path}");
+                    Console.WriteLine(L.T($"Verknüpfung angelegt: {path}", $"Shortcut created: {path}"));
                 }
                 return 0;
             }
@@ -289,8 +301,9 @@ static class EntryPoint
             {
                 var removed = InfoText.UnregisterShortcut();
                 Console.WriteLine(removed.Count == 0
-                    ? $"Keine Verknüpfungen vorhanden in: {Path.GetDirectoryName(InfoText.ShortcutPath)}"
-                    : string.Join(Environment.NewLine, removed.Select(path => $"Verknüpfung entfernt: {path}")));
+                    ? L.T($"Keine Verknüpfungen vorhanden in: {Path.GetDirectoryName(InfoText.ShortcutPath)}",
+                        $"No shortcuts present in: {Path.GetDirectoryName(InfoText.ShortcutPath)}")
+                    : string.Join(Environment.NewLine, removed.Select(path => L.T($"Verknüpfung entfernt: {path}", $"Shortcut removed: {path}"))));
                 return 0;
             }
 
@@ -304,8 +317,8 @@ static class EntryPoint
                 }
                 var policy = Policy.Read();
                 Console.WriteLine(policy.Any
-                    ? $"Gruppenrichtlinie ({Policy.KeyPath}):"
-                    : $"Gruppenrichtlinie: keine Werte gesetzt ({Policy.KeyPath})");
+                    ? L.T($"Gruppenrichtlinie ({Policy.KeyPath}):", $"Group policy ({Policy.KeyPath}):")
+                    : L.T($"Gruppenrichtlinie: keine Werte gesetzt ({Policy.KeyPath})", $"Group policy: no values set ({Policy.KeyPath})"));
                 foreach (var line in policy.Describe())
                 {
                     Console.WriteLine($"  {line}");
@@ -344,7 +357,8 @@ static class EntryPoint
             if (args.Contains("--update-source"))
             {
                 var url = GetStringOption(args, "--update-source")
-                    ?? throw new ArgumentException("--update-source braucht eine Git-URL, z.B. --update-source https://github.com/org/repo.git");
+                    ?? throw new ArgumentException(L.T("--update-source braucht eine Git-URL, z.B. --update-source https://github.com/org/repo.git",
+                        "--update-source needs a Git URL, e.g. --update-source https://github.com/org/repo.git"));
                 var branch = GetStringOption(args, "--branch") ?? "main";
                 GitSourceUpdater.Run(url, branch);
                 return 0;
@@ -364,7 +378,8 @@ static class EntryPoint
             var preview = args.Contains("--preview");
             if (preview && previewPath == null)
             {
-                throw new ArgumentException("--preview braucht eine Zieldatei, z.B. --preview vorschau.png");
+                throw new ArgumentException(L.T("--preview braucht eine Zieldatei, z.B. --preview vorschau.png",
+                    "--preview needs a target file, e.g. --preview preview.png"));
             }
 
             if (args.Contains(TerminalServer.SessionRenderArgument))
@@ -372,7 +387,8 @@ static class EntryPoint
                 StartSessionRender();
             }
             else if (!preview
-                && TerminalServer.Refusal(configSource, ts => ts.UserAutostart, "das Rendern aus Tasks bzw. --watch je Benutzer ist", "userAutostart") is { } refused)
+                && TerminalServer.Refusal(configSource, ts => ts.UserAutostart,
+                    L.T("das Rendern aus Tasks bzw. --watch je Benutzer ist", "per-user rendering from tasks or --watch is"), "userAutostart") is { } refused)
             {
                 // Alte Benutzer-Tasks laufen leer - Exit 0, damit die Aufgabenplanung keinen Fehler meldet.
                 Console.WriteLine(refused);
@@ -390,7 +406,7 @@ static class EntryPoint
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Fehler: {ex.Message}");
+            Console.Error.WriteLine(L.T($"Fehler: {ex.Message}", $"Error: {ex.Message}"));
             return 1;
         }
     }
@@ -408,7 +424,8 @@ static class EntryPoint
         using var instance = new Mutex(true, @"Local\BGInfo-Reloaded.Watch", out var isFirst);
         if (!isFirst)
         {
-            Console.WriteLine("In dieser Sitzung laeuft bereits eine --watch-Instanz - nichts zu tun.");
+            Console.WriteLine(L.T("In dieser Sitzung laeuft bereits eine --watch-Instanz - nichts zu tun.",
+                "A --watch instance is already running in this session - nothing to do."));
             return;
         }
 
@@ -416,7 +433,8 @@ static class EntryPoint
         SystemEvents.DisplaySettingsChanged += (_, _) => displayChanged.Set();
 
         var rendered = WallpaperInterop.GetDisplayState();
-        Console.WriteLine($"Ueberwache Aufloesung und Skalierung (aktuell {rendered}).");
+        Console.WriteLine(L.T($"Ueberwache Aufloesung und Skalierung (aktuell {rendered}).",
+            $"Watching resolution and scaling (currently {rendered})."));
         RenderForWatch(configSource, previewPath, preview);
         // Aus- und Einblenden (--hide/--show, Ablauf einer Dauer, Praesentation) ebenfalls beobachten.
         var hidden = preview ? null : PanelVisibility.HiddenReason(_hideInPresentation);
@@ -434,11 +452,14 @@ static class EntryPoint
             var currentHidden = preview ? null : PanelVisibility.HiddenReason(_hideInPresentation);
             if (current != rendered)
             {
-                Console.WriteLine($"Anzeige geaendert: {rendered} -> {current}. Rendere neu.");
+                Console.WriteLine(L.T($"Anzeige geaendert: {rendered} -> {current}. Rendere neu.",
+                    $"Display changed: {rendered} -> {current}. Rendering again."));
             }
             else if ((currentHidden == null) != (hidden == null))
             {
-                Console.WriteLine(currentHidden == null ? "Panel wird wieder eingeblendet. Rendere neu." : $"Panel {currentHidden}. Rendere neu.");
+                Console.WriteLine(currentHidden == null
+                    ? L.T("Panel wird wieder eingeblendet. Rendere neu.", "Panel is shown again. Rendering again.")
+                    : L.T($"Panel {currentHidden}. Rendere neu.", $"Panel {currentHidden}. Rendering again."));
             }
             else
             {
@@ -461,8 +482,10 @@ static class EntryPoint
         _sessionRender = true;
         MachineValues.Current = MachineValues.TryLoad();
         Console.WriteLine(MachineValues.Current != null
-            ? $"Terminalserver-Modus: Werte des Rechners vom Dienst ({MachineValues.Current.Created:HH:mm:ss})."
-            : "Terminalserver-Modus: keine aktuellen Werte des Dienstes - alles wird selbst ermittelt.");
+            ? L.T($"Terminalserver-Modus: Werte des Rechners vom Dienst ({MachineValues.Current.Created:HH:mm:ss}).",
+                $"Terminal server mode: computer values from the service ({MachineValues.Current.Created:HH:mm:ss}).")
+            : L.T("Terminalserver-Modus: keine aktuellen Werte des Dienstes - alles wird selbst ermittelt.",
+                "Terminal server mode: no current values from the service - everything is determined locally."));
     }
 
     /// <summary>panel.hideInPresentation des letzten Laufs - fuer die Beobachtung in --watch.</summary>
@@ -494,21 +517,24 @@ static class EntryPoint
                 var duration = durationText == null ? (TimeSpan?)null : EventLogTags.ParsePeriod(durationText);
                 PanelVisibility.Hide(duration);
                 Console.WriteLine(duration == null
-                    ? "Panel ausgeblendet - bis --show oder zur nächsten Anmeldung."
-                    : $"Panel ausgeblendet bis {ValueFormat.FormatDateTime(DateTime.Now.Add(duration.Value))}.");
+                    ? L.T("Panel ausgeblendet - bis --show oder zur nächsten Anmeldung.", "Panel hidden - until --show or the next logon.")
+                    : L.T($"Panel ausgeblendet bis {ValueFormat.FormatDateTime(DateTime.Now.Add(duration.Value))}.",
+                        $"Panel hidden until {ValueFormat.FormatDateTime(DateTime.Now.Add(duration.Value))}."));
             }
             else
             {
-                Console.WriteLine(PanelVisibility.Show() ? "Panel wird wieder eingeblendet." : "Panel war nicht ausgeblendet.");
+                Console.WriteLine(PanelVisibility.Show()
+                    ? L.T("Panel wird wieder eingeblendet.", "Panel is shown again.")
+                    : L.T("Panel war nicht ausgeblendet.", "Panel was not hidden."));
             }
             RunOnce(configSource, null, false);
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Fehler: {ex.Message}");
+            Console.Error.WriteLine(L.T($"Fehler: {ex.Message}", $"Error: {ex.Message}"));
             if (toggle)
             {
-                InfoText.ShowNotice($"Aus- bzw. Einblenden fehlgeschlagen:\r\n{ex.Message}", error: true);
+                InfoText.ShowNotice(L.T($"Aus- bzw. Einblenden fehlgeschlagen:\r\n{ex.Message}", $"Hiding or showing failed:\r\n{ex.Message}"), error: true);
             }
             return 1;
         }
@@ -516,8 +542,9 @@ static class EntryPoint
         if (toggle)
         {
             InfoText.ShowNotice(hide
-                ? "Die Systeminfos sind jetzt ausgeblendet –\r\nbis zum nächsten Klick auf die Verknüpfung oder zur nächsten Anmeldung."
-                : "Die Systeminfos sind wieder eingeblendet.", error: false);
+                ? L.T("Die Systeminfos sind jetzt ausgeblendet –\r\nbis zum nächsten Klick auf die Verknüpfung oder zur nächsten Anmeldung.",
+                    "The system info is now hidden –\r\nuntil the next click on the shortcut or the next logon.")
+                : L.T("Die Systeminfos sind wieder eingeblendet.", "The system info is shown again."), error: false);
         }
         return 0;
     }
@@ -531,7 +558,7 @@ static class EntryPoint
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Fehler: {ex.Message}");
+            Console.Error.WriteLine(L.T($"Fehler: {ex.Message}", $"Error: {ex.Message}"));
         }
     }
 
@@ -556,7 +583,8 @@ static class EntryPoint
                 // Ein anderer Lauf haengt seit 30 Sekunden - parallel zu rendern ergaebe zwei Schreiber auf
                 // dieselbe Bilddatei. Diesen Lauf auslassen; der naechste Start versucht es wieder.
                 // (Eine Vorschau schreibt in eine eigene Datei und darf trotzdem laufen.)
-                Console.Error.WriteLine("Warnung: ein anderer Lauf ist seit 30 Sekunden nicht fertig - dieser Lauf wird übersprungen.");
+                Console.Error.WriteLine(L.T("Warnung: ein anderer Lauf ist seit 30 Sekunden nicht fertig - dieser Lauf wird übersprungen.",
+                    "Warning: another run has not finished for 30 seconds - skipping this run."));
                 return;
             }
             RunOnceLocked(configSource, previewPath, preview);
@@ -582,7 +610,7 @@ static class EntryPoint
         }
 
         var (config, loadedFrom) = AppConfig.Load(configSource);
-        Console.WriteLine($"Konfiguration: {loadedFrom}");
+        Console.WriteLine(L.T($"Konfiguration: {loadedFrom}", $"Configuration: {loadedFrom}"));
 
         // Terminalserver-Modus: Update und Inventar macht der Dienst, nicht jede Sitzung (sofern nicht erlaubt).
         var sessionSettings = _sessionRender ? config.TerminalServer ?? new TerminalServerConfig() : null;
@@ -600,7 +628,8 @@ static class EntryPoint
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Warnung: automatisches Update aus '{updateFolder}' fehlgeschlagen: {ex.Message}");
+                Console.WriteLine(L.T($"Warnung: automatisches Update aus '{updateFolder}' fehlgeschlagen: {ex.Message}",
+                    $"Warning: automatic update from '{updateFolder}' failed: {ex.Message}"));
             }
         }
 
@@ -610,10 +639,12 @@ static class EntryPoint
         var panelAllowed = config.Hosts.Allows(hostNames, out var excludedReason);
         if (!panelAllowed)
         {
-            Console.WriteLine($"Info-Panel auf diesem Rechner abgeschaltet: {Environment.MachineName} {excludedReason}.");
+            Console.WriteLine(L.T($"Info-Panel auf diesem Rechner abgeschaltet: {Environment.MachineName} {excludedReason}.",
+                $"Info panel disabled on this computer: {Environment.MachineName} {excludedReason}."));
             if (config.Hosts.OnExcluded == ExcludedAction.Skip)
             {
-                Console.WriteLine("hosts.onExcluded = Skip - das Wallpaper bleibt unveraendert.");
+                Console.WriteLine(L.T("hosts.onExcluded = Skip - das Wallpaper bleibt unveraendert.",
+                    "hosts.onExcluded = Skip - the wallpaper stays unchanged."));
                 // Das Inventar betrifft den Rechner, nicht die Anzeige - auch ohne Panel schreiben.
                 if (writeInventory)
                 {
@@ -629,14 +660,14 @@ static class EntryPoint
         var showPanel = panelAllowed;
         if (panelAllowed && !preview && PanelVisibility.HiddenReason(config.Panel.HideInPresentation) is { } hiddenReason)
         {
-            Console.WriteLine($"Info-Panel {hiddenReason}.");
+            Console.WriteLine(L.T($"Info-Panel {hiddenReason}.", $"Info panel {hiddenReason}."));
             showPanel = false;
         }
 
         List<InfoLine> lines;
         if (panelAllowed)
         {
-            Console.WriteLine("Sammle Systeminformationen...");
+            Console.WriteLine(L.T("Sammle Systeminformationen...", "Collecting system information..."));
             lines = SystemInfoCollector.Collect(config);
         }
         else
@@ -649,11 +680,12 @@ static class EntryPoint
             InventoryReport.WriteConfigured(config, loadedFrom, panelAllowed ? lines : null);
         }
 
-        Console.WriteLine("Ermittle Original-Wallpaper...");
+        Console.WriteLine(L.T("Ermittle Original-Wallpaper...", "Determining original wallpaper..."));
         var baseImage = ResolveBaseImage(config);
         Console.WriteLine(baseImage != null
-            ? $"Standardbild: {baseImage}"
-            : "Kein bestehendes Wallpaper gefunden - erzeuge einheitlichen Hintergrund.");
+            ? L.T($"Standardbild: {baseImage}", $"Default image: {baseImage}")
+            : L.T("Kein bestehendes Wallpaper gefunden - erzeuge einheitlichen Hintergrund.",
+                "No existing wallpaper found - creating a solid background."));
 
         // Single: ein Bild fuer den primaeren Monitor, Windows zeigt es auf allen. PerMonitor: je Monitor ein Bild.
         var perMonitor = config.Monitors.Mode == MonitorMode.PerMonitor;
@@ -669,7 +701,7 @@ static class EntryPoint
             {
                 Console.WriteLine(line.Separator ? "  " + new string('-', 30) : line.Kind == LineKind.Section ? $"  {line.Label}"
                     : line.Kind == LineKind.Qr ? $"    [QR] {line.Label,-15} {line.Value}"
-                    : line.Kind == LineKind.Image ? $"    [Bild] {line.Value}" : $"    {line.Label,-20} {line.Value}");
+                    : line.Kind == LineKind.Image ? L.T($"    [Bild] {line.Value}", $"    [Image] {line.Value}") : $"    {line.Label,-20} {line.Value}");
             }
         }
 
@@ -704,29 +736,36 @@ static class EntryPoint
             {
                 // Mit Standardbild, aber ohne Treffer: es gibt nur Bilder fuer andere Aufloesungen bzw. gar keins.
                 imageNote = baseImage == null
-                    ? ", ohne Hintergrundbild"
-                    : $", ohne Hintergrundbild (weder {Path.GetFileNameWithoutExtension(WallpaperState.StripResolutionSuffix(baseImage))}_{size}{Path.GetExtension(baseImage)} noch {Path.GetFileName(baseImage)} vorhanden)";
+                    ? L.T(", ohne Hintergrundbild", ", without background image")
+                    : L.T($", ohne Hintergrundbild (weder {Path.GetFileNameWithoutExtension(WallpaperState.StripResolutionSuffix(baseImage))}_{size}{Path.GetExtension(baseImage)} noch {Path.GetFileName(baseImage)} vorhanden)",
+                        $", without background image (neither {Path.GetFileNameWithoutExtension(WallpaperState.StripResolutionSuffix(baseImage))}_{size}{Path.GetExtension(baseImage)} nor {Path.GetFileName(baseImage)} exists)");
             }
             else
             {
                 var wanted = baseImage == null ? "" : $"{Path.GetFileNameWithoutExtension(WallpaperState.StripResolutionSuffix(baseImage))}_{size}{Path.GetExtension(baseImage)}";
-                imageNote = $", Hintergrund {Path.GetFileName(image)} " + choice switch
+                imageNote = L.T($", Hintergrund {Path.GetFileName(image)} ", $", background {Path.GetFileName(image)} ") + choice switch
                 {
-                    WallpaperChoice.Override => $"(eigene Zuordnung fuer {size} aus wallpaper.byResolution)",
-                    WallpaperChoice.ExactVariant => "(eigenes Bild fuer diese Aufloesung)",
-                    WallpaperChoice.DefaultVariant => $"(Standardbild: kein {Path.GetFileName(baseImage)}, deshalb die Fassung mit 1920x1080 im Namen; kein eigenes Bild fuer {size})",
-                    WallpaperChoice.BestFit => $"(kein Bild fuer {size} und kein {Path.GetFileName(baseImage)} - am besten passendes Bild gewaehlt)",
-                    _ when config.Wallpaper.ResolutionVariants => $"(kein {wanted} im selben Ordner gefunden)",
-                    _ => "(wallpaper.resolutionVariants ist aus)"
+                    WallpaperChoice.Override => L.T($"(eigene Zuordnung fuer {size} aus wallpaper.byResolution)",
+                        $"(own mapping for {size} from wallpaper.byResolution)"),
+                    WallpaperChoice.ExactVariant => L.T("(eigenes Bild fuer diese Aufloesung)", "(own image for this resolution)"),
+                    WallpaperChoice.DefaultVariant => L.T($"(Standardbild: kein {Path.GetFileName(baseImage)}, deshalb die Fassung mit 1920x1080 im Namen; kein eigenes Bild fuer {size})",
+                        $"(default image: no {Path.GetFileName(baseImage)}, so the version with 1920x1080 in its name; no own image for {size})"),
+                    WallpaperChoice.BestFit => L.T($"(kein Bild fuer {size} und kein {Path.GetFileName(baseImage)} - am besten passendes Bild gewaehlt)",
+                        $"(no image for {size} and no {Path.GetFileName(baseImage)} - best matching image chosen)"),
+                    _ when config.Wallpaper.ResolutionVariants => L.T($"(kein {wanted} im selben Ordner gefunden)", $"(no {wanted} found in the same folder)"),
+                    _ => L.T("(wallpaper.resolutionVariants ist aus)", "(wallpaper.resolutionVariants is off)")
                 };
             }
-            Console.WriteLine($"Rendere {monitor}{(withPanel ? "" : ", ohne Info-Panel")}{imageNote}");
+            Console.WriteLine(L.T($"Rendere {monitor}{(withPanel ? "" : ", ohne Info-Panel")}{imageNote}",
+                $"Rendering {monitor}{(withPanel ? "" : ", without info panel")}{imageNote}"));
             if (image != null && WallpaperRenderer.TryGetImageSize(image) is { } imageSize
                 && WallpaperRenderer.CutsOffImage(config.Wallpaper.Fit, imageSize, monitor))
             {
                 Console.WriteLine(config.Wallpaper.Fit == WallpaperFit.None
-                    ? $"Hinweis: {Path.GetFileName(image)} ist {imageSize.Width}x{imageSize.Height}, der Monitor {monitor.Width}x{monitor.Height}. Bei wallpaper.fit = None skaliert Windows das Bild samt Panel selbst und schneidet je nach eigener Einstellung einen Teil ab - mit Fit oder Stretch bleibt alles sichtbar."
-                    : $"Hinweis: {Path.GetFileName(image)} ist {imageSize.Width}x{imageSize.Height}, der Monitor {monitor.Width}x{monitor.Height}. Bei wallpaper.fit = {config.Wallpaper.Fit} ist nicht das ganze Bild zu sehen - mit Fit oder Stretch bleibt alles sichtbar.");
+                    ? L.T($"Hinweis: {Path.GetFileName(image)} ist {imageSize.Width}x{imageSize.Height}, der Monitor {monitor.Width}x{monitor.Height}. Bei wallpaper.fit = None skaliert Windows das Bild samt Panel selbst und schneidet je nach eigener Einstellung einen Teil ab - mit Fit oder Stretch bleibt alles sichtbar.",
+                        $"Note: {Path.GetFileName(image)} is {imageSize.Width}x{imageSize.Height}, the monitor {monitor.Width}x{monitor.Height}. With wallpaper.fit = None, Windows scales the image including the panel itself and, depending on its own setting, cuts off part of it - with Fit or Stretch everything stays visible.")
+                    : L.T($"Hinweis: {Path.GetFileName(image)} ist {imageSize.Width}x{imageSize.Height}, der Monitor {monitor.Width}x{monitor.Height}. Bei wallpaper.fit = {config.Wallpaper.Fit} ist nicht das ganze Bild zu sehen - mit Fit oder Stretch bleibt alles sichtbar.",
+                        $"Note: {Path.GetFileName(image)} is {imageSize.Width}x{imageSize.Height}, the monitor {monitor.Width}x{monitor.Height}. With wallpaper.fit = {config.Wallpaper.Fit} not the whole image is visible - with Fit or Stretch everything stays visible."));
             }
             // Overlays gehoeren zur Info-Anzeige: auf einem Rechner ohne Panel (Rechnergruppe) fehlen auch sie.
             WallpaperRenderer.Render(withPanel ? lines : noLines, outputPath, image, config, monitor, drawOverlays: showPanel);
@@ -735,11 +774,12 @@ static class EntryPoint
 
         if (preview)
         {
-            Console.WriteLine($"Vorschau gespeichert (Wallpaper NICHT geaendert): {string.Join(", ", rendered.Select(r => r.ImagePath))}");
+            Console.WriteLine(L.T($"Vorschau gespeichert (Wallpaper NICHT geaendert): {string.Join(", ", rendered.Select(r => r.ImagePath))}",
+                $"Preview saved (wallpaper NOT changed): {string.Join(", ", rendered.Select(r => r.ImagePath))}"));
             return;
         }
 
-        Console.WriteLine("Setze Wallpaper...");
+        Console.WriteLine(L.T("Setze Wallpaper...", "Setting wallpaper..."));
         var primaryImage = rendered.First(r => r.Monitor.IsPrimary).ImagePath;
         if (perMonitor)
         {
@@ -748,13 +788,14 @@ static class EntryPoint
                 var assigned = WallpaperInterop.SetWallpaperPerMonitor(rendered);
                 if (assigned == 0)
                 {
-                    throw new InvalidOperationException("kein Monitor zugeordnet");
+                    throw new InvalidOperationException(L.T("kein Monitor zugeordnet", "no monitor assigned"));
                 }
             }
             catch (Exception ex)
             {
                 // Shell-Schnittstelle nicht verfuegbar (z.B. Server Core) - dann wie im Single-Modus.
-                Console.WriteLine($"Warnung: Wallpaper je Monitor nicht moeglich ({ex.Message}) - setze ein Bild fuer alle Monitore.");
+                Console.WriteLine(L.T($"Warnung: Wallpaper je Monitor nicht moeglich ({ex.Message}) - setze ein Bild fuer alle Monitore.",
+                    $"Warning: wallpaper per monitor not possible ({ex.Message}) - setting one image for all monitors."));
                 WallpaperInterop.SetWallpaper(primaryImage);
             }
         }
@@ -764,7 +805,8 @@ static class EntryPoint
         }
 
         WallpaperState.CleanupOldOutputs(rendered.Select(r => r.ImagePath));
-        Console.WriteLine($"Fertig: {string.Join(", ", rendered.Select(r => r.ImagePath))}");
+        Console.WriteLine(L.T($"Fertig: {string.Join(", ", rendered.Select(r => r.ImagePath))}",
+            $"Done: {string.Join(", ", rendered.Select(r => r.ImagePath))}"));
     }
 
     /// <summary>
@@ -781,7 +823,8 @@ static class EntryPoint
             {
                 return configured;
             }
-            Console.WriteLine($"Warnung: wallpaper.path '{configured}' nicht gefunden - verwende das Wallpaper des Benutzers.");
+            Console.WriteLine(L.T($"Warnung: wallpaper.path '{configured}' nicht gefunden - verwende das Wallpaper des Benutzers.",
+                $"Warning: wallpaper.path '{configured}' not found - using the user's wallpaper."));
         }
         return WallpaperState.ResolveOriginalWallpaper();
     }
@@ -799,7 +842,8 @@ static class EntryPoint
             && string.Equals(Path.GetFullPath(configSource), target, StringComparison.OrdinalIgnoreCase);
         if (File.Exists(target) && !refresh)
         {
-            throw new InvalidOperationException($"'{target}' existiert bereits - bitte anderen Pfad angeben oder die Datei vorher entfernen.");
+            throw new InvalidOperationException(L.T($"'{target}' existiert bereits - bitte anderen Pfad angeben oder die Datei vorher entfernen.",
+                $"'{target}' already exists - specify another path or remove the file first."));
         }
 
         if (configSource != null)
@@ -809,17 +853,20 @@ static class EntryPoint
             if (refresh)
             {
                 File.Copy(target, target + ".bak", overwrite: true);
-                Console.WriteLine($"Vorherige Fassung gesichert: {target}.bak");
+                Console.WriteLine(L.T($"Vorherige Fassung gesichert: {target}.bak", $"Previous version backed up: {target}.bak"));
             }
             File.WriteAllText(target, json);
-            Console.WriteLine($"Konfiguration aus '{source}' im aktuellen Format geschrieben: {target}");
-            Console.WriteLine("Eigene Kommentare der Quelldatei werden dabei nicht uebernommen.");
+            Console.WriteLine(L.T($"Konfiguration aus '{source}' im aktuellen Format geschrieben: {target}",
+                $"Configuration from '{source}' written in the current format: {target}"));
+            Console.WriteLine(L.T("Eigene Kommentare der Quelldatei werden dabei nicht uebernommen.",
+                "Custom comments of the source file are not carried over."));
             return;
         }
 
         File.WriteAllText(target, new AppConfig().ToJson(withPlaceholders));
-        Console.WriteLine($"Standard-Konfiguration geschrieben: {target}");
-        Console.WriteLine("Alle Platzhalter mit ihren aktuellen Werten zeigt: BGInfo-Reloaded.exe --list-tags");
+        Console.WriteLine(L.T($"Standard-Konfiguration geschrieben: {target}", $"Default configuration written: {target}"));
+        Console.WriteLine(L.T("Alle Platzhalter mit ihren aktuellen Werten zeigt: BGInfo-Reloaded.exe --list-tags",
+            "All placeholders with their current values: BGInfo-Reloaded.exe --list-tags"));
     }
 
     private static int GetIntOption(string[] args, string name, int fallback)
@@ -861,10 +908,11 @@ static class EntryPoint
         {
             Console.SetOut(output);
             Console.Error.Write(messages.ToString());
-            Console.Error.WriteLine($"Fehler: {ex.Message}");
+            Console.Error.WriteLine(L.T($"Fehler: {ex.Message}", $"Error: {ex.Message}"));
             if (copy)
             {
-                InfoText.ShowNotice($"Die Systeminfos konnten nicht ermittelt werden:\r\n{ex.Message}", error: true);
+                InfoText.ShowNotice(L.T($"Die Systeminfos konnten nicht ermittelt werden:\r\n{ex.Message}",
+                    $"The system info could not be determined:\r\n{ex.Message}"), error: true);
             }
             return 1;
         }
@@ -885,12 +933,14 @@ static class EntryPoint
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Fehler: {ex.Message}");
-            InfoText.ShowNotice($"Kopieren in die Zwischenablage fehlgeschlagen:\r\n{ex.Message}", error: true);
+            Console.Error.WriteLine(L.T($"Fehler: {ex.Message}", $"Error: {ex.Message}"));
+            InfoText.ShowNotice(L.T($"Kopieren in die Zwischenablage fehlgeschlagen:\r\n{ex.Message}",
+                $"Copying to the clipboard failed:\r\n{ex.Message}"), error: true);
             return 1;
         }
-        Console.WriteLine("Systeminfos in die Zwischenablage kopiert.");
-        InfoText.ShowNotice("Die Systeminfos dieses Rechners sind in der Zwischenablage –\r\nmit Strg+V z. B. ins Ticket oder in eine Mail einfügen.", error: false);
+        Console.WriteLine(L.T("Systeminfos in die Zwischenablage kopiert.", "System info copied to the clipboard."));
+        InfoText.ShowNotice(L.T("Die Systeminfos dieses Rechners sind in der Zwischenablage –\r\nmit Strg+V z. B. ins Ticket oder in eine Mail einfügen.",
+            "The system info of this computer is on the clipboard –\r\npaste it with Ctrl+V, e.g. into a ticket or an email."), error: false);
         return 0;
     }
 
@@ -904,7 +954,7 @@ static class EntryPoint
         var target = Path.GetFullPath(path ?? "inventory.json");
         var csv = target.EndsWith(".csv", StringComparison.OrdinalIgnoreCase);
         File.WriteAllText(target, csv ? InventoryReport.ToCsv(report) : InventoryReport.ToJson(report), new System.Text.UTF8Encoding(false));
-        Console.WriteLine($"Inventar-Bericht geschrieben: {target}");
+        Console.WriteLine(L.T($"Inventar-Bericht geschrieben: {target}", $"Inventory report written: {target}"));
     }
 
     private static string? GetStringOption(string[] args, string name)
@@ -915,7 +965,7 @@ static class EntryPoint
 
     private static void PrintHelp()
     {
-        Console.WriteLine("""
+        Console.WriteLine(L.T("""
             Verwendung:
               BGInfo-Reloaded.exe                          Wallpaper einmalig aktualisieren
               BGInfo-Reloaded.exe --version                 Installierte Version anzeigen
@@ -992,10 +1042,93 @@ static class EntryPoint
                                                            Quellcode per git clone/pull holen und lokal neu
                                                            bauen (braucht git.exe + .NET SDK auf der Maschine).
 
+              BGInfo-Reloaded.exe --language de|en          Sprache der Ausgabe: de oder en (sonst language der Konfiguration, sonst Windows)
               BGInfo-Reloaded.exe --help                    Diese Hilfe anzeigen
 
             Jeder Lauf wird in %LOCALAPPDATA%\BGInfo-Reloaded\bginfo.log protokolliert (die exe ist
             fensterlos - im Scheduled-Task-Betrieb ist das Log die einzige Fehleranzeige).
-            """);
+            """, """
+            Usage:
+              BGInfo-Reloaded.exe                          Update the wallpaper once
+              BGInfo-Reloaded.exe --version                 Show the installed version
+              BGInfo-Reloaded.exe --register-task            Set up autostart (logon + refresh every 30 min.)
+              BGInfo-Reloaded.exe --register-task --interval-minutes 15
+                                                           Autostart with its own refresh interval (0 = only at logon)
+              BGInfo-Reloaded.exe --register-task --watch    Autostart that also reacts to resolution changes
+              BGInfo-Reloaded.exe --unregister-task          Remove the autostart tasks again
+              BGInfo-Reloaded.exe --task-status              Show whether and how autostart is set up (exit 0 = active)
+                                                          and which values the group policy sets
+
+              BGInfo-Reloaded.exe --watch                   Render and stay active: render again automatically when
+                                                           resolution or scaling changes
+              BGInfo-Reloaded.exe --list-tags               All placeholders with description and current value
+              BGInfo-Reloaded.exe --list-tags wmi:<class>   All properties of a WMI class as placeholders
+              BGInfo-Reloaded.exe --list-tags reg:<key>
+                                                           All values of a registry key as placeholders
+
+              BGInfo-Reloaded.exe --config <path|url>       Load the configuration from a file, UNC share or http(s) URL
+                                                          (can also be combined with --register-task). Without --config:
+                                                          group policy ConfigPath, then environment variable
+                                                          BGINFORELOADED_CONFIG, then BGInfo-Reloaded.json
+                                                          in the start directory (current folder when called), then
+                                                          next to the exe, then %ProgramData%\BGInfo-Reloaded\BGInfo-Reloaded.json,
+                                                          otherwise built-in defaults.
+              BGInfo-Reloaded.exe --export-config [path]    Write the default configuration as a template (BGInfo-Reloaded.json)
+              BGInfo-Reloaded.exe --export-config <path> --config <path>
+                                                          Rewrite an existing configuration in the current format
+                                                          (all options, default comments); the same file as source
+                                                          and target is allowed, the old version is kept as .bak
+              BGInfo-Reloaded.exe --export-config ... --with-placeholders
+                                                          Additionally write all placeholders as comments into the file
+                                                          (this is how the sample configuration of a release is made)
+              BGInfo-Reloaded.exe --export-inventory [path] Write the inventory report (default: inventory.json);
+                                                          .csv at the end of the path = CSV. Ongoing: "report" in the configuration
+              BGInfo-Reloaded.exe --preview <image.png>     Render to a file only, do not change the wallpaper
+              BGInfo-Reloaded.exe --print-info              Output the panel rows as text (redirectable: > info.txt)
+              BGInfo-Reloaded.exe --copy-info               The same to the clipboard, with a short message
+              BGInfo-Reloaded.exe --register-shortcut       Create the shortcuts "Systeminfos kopieren" (--copy-info) and
+                                                          "Systeminfos aus-einblenden" (--toggle) in the user's
+                                                          Start menu (can be combined with --config)
+              BGInfo-Reloaded.exe --unregister-shortcut     Remove these shortcuts again
+              BGInfo-Reloaded.exe --hide [60m]              Hide the panel - until --show, the next logon
+                                                          or for the given duration (30m, 2h, 1d)
+              BGInfo-Reloaded.exe --show                    Show the panel again
+              BGInfo-Reloaded.exe --toggle                  Toggle, then show a short message
+              BGInfo-Reloaded.exe --lockscreen              Panel on the lock screen (administrator/SYSTEM; profile
+                                                          and resolution from "lockScreen"); with --preview <image.png>
+                                                          render to a file only
+              BGInfo-Reloaded.exe --register-lockscreen-task [--interval-minutes 60]
+                                                          Task as SYSTEM: lock screen at system start and every
+                                                          60 minutes (administrator, can be combined with --config)
+              BGInfo-Reloaded.exe --unregister-lockscreen-task
+                                                          Remove this task and revert the lock screen
+
+              BGInfo-Reloaded.exe --register-service [--config <path|url>]
+                                                          Terminal server mode: set up a service (SYSTEM) that serves all
+                                                          sessions - at logon, reconnect and every
+                                                          terminalServer.refreshMinutes; no task per user (administrator)
+              BGInfo-Reloaded.exe --unregister-service      Remove the service (terminal server mode off)
+
+              BGInfo-Reloaded.exe --update --repo org/repo   Checks GitHub releases of org/repo and installs
+                                                           a newer release (asset "BGInfo-Reloaded.exe" required).
+                                                           The repo is remembered, after that --update is enough.
+              BGInfo-Reloaded.exe --update                   Without --repo: from the folder set in the configuration under
+                                                           "update.path" (local or UNC share), otherwise from
+                                                           "update.repo" (GitHub), otherwise from the remembered repository.
+                                                           From a folder it fetches what is switched on in "update":
+                                                           program, editor, config, backgrounds. With
+                                                           "update.auto": true every normal run checks the folder itself.
+              BGInfo-Reloaded.exe --update --from <folder>   Update once from this folder.
+              BGInfo-Reloaded.exe --update --check-only      Only check, do not install.
+              BGInfo-Reloaded.exe --update-source <git-url> [--branch main]
+                                                           Fetch the source code via git clone/pull and rebuild it
+                                                           locally (needs git.exe + .NET SDK on the machine).
+
+              BGInfo-Reloaded.exe --language de|en          Output language: de or en (otherwise language of the configuration, otherwise Windows)
+              BGInfo-Reloaded.exe --help                    Show this help
+
+            Every run is logged to %LOCALAPPDATA%\BGInfo-Reloaded\bginfo.log (the exe has no
+            window - when run as a scheduled task, the log is the only error display).
+            """));
     }
 }

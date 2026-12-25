@@ -53,6 +53,18 @@ public sealed class ValueResolver
 
     public const string StandardProfileName = "Standardprofil";
 
+    /// <summary>Englischer Name des Standardprofils - in der Konfiguration gleichwertig zu <see cref="StandardProfileName"/>.</summary>
+    public const string StandardProfileNameEnglish = "Default profile";
+
+    /// <summary>Name des Standardprofils in der aktuellen Sprache (Wert von {profile}).</summary>
+    public static string StandardProfileCaption => L.T(StandardProfileName, StandardProfileNameEnglish);
+
+    /// <summary>Meint der Name das Standardprofil? "Standardprofil" und "Default profile" gelten beide (seit 2.32.0).</summary>
+    public static bool IsStandardProfile(string? name) =>
+        name?.Trim() is { } trimmed
+        && (trimmed.Equals(StandardProfileName, StringComparison.OrdinalIgnoreCase)
+            || trimmed.Equals(StandardProfileNameEnglish, StringComparison.OrdinalIgnoreCase));
+
     // Datums- und Zahlenformat dieser Konfiguration; gilt auf dem Thread, auf dem aufgeloest wird.
     private readonly FormatConfig _format;
 
@@ -67,40 +79,44 @@ public sealed class ValueResolver
         }
     }
 
-    public sealed record BuiltIn(string Name, string Description, Func<string> Read);
+    /// <summary>Ein eingebauter Platzhalter; die Beschreibung steht in beiden Sprachen, <see cref="Description"/> liefert die aktuelle.</summary>
+    public sealed record BuiltIn(string Name, string GermanDescription, string EnglishDescription, Func<string> Read)
+    {
+        public string Description => L.T(GermanDescription, EnglishDescription);
+    }
 
     /// <summary>Platzhalter, die nur in "drives"-Zeilen gelten (ersetzt von SystemInfoCollector.FormatDrive).</summary>
-    public static IReadOnlyList<(string Tag, string Description)> DriveTags { get; } = new[]
+    public static IReadOnlyList<(string Tag, string Description)> DriveTags => new[]
     {
-        ("{drive}", "Laufwerksbuchstabe"),
-        ("{volume}", "Datenträgername"),
-        ("{used}", "Belegt in GB"),
-        ("{total}", "Größe in GB"),
-        ("{free}", "Frei in GB"),
-        ("{percent}", "Belegt in Prozent")
+        ("{drive}", L.T("Laufwerksbuchstabe", "Drive letter")),
+        ("{volume}", L.T("Datenträgername", "Volume label")),
+        ("{used}", L.T("Belegt in GB", "Used in GB")),
+        ("{total}", L.T("Größe in GB", "Size in GB")),
+        ("{free}", L.T("Frei in GB", "Free in GB")),
+        ("{percent}", L.T("Belegt in Prozent", "Used in percent"))
     };
 
     /// <summary>
     /// Die generischen Quellen als Muster - fuer --list-tags und die Platzhalter-Liste der
     /// Beispielkonfiguration. Kommt in <see cref="ResolveUncached"/> eine Quelle dazu, hier ergaenzen.
     /// </summary>
-    public static IReadOnlyList<(string Tag, string Description)> GenericTags { get; } = new[]
+    public static IReadOnlyList<(string Tag, string Description)> GenericTags => new[]
     {
-        ("{env:NAME}", "Umgebungsvariable"),
-        ("{reg:HIVE\\Pfad\\Wertname}", "Registry-Wert"),
-        ("{wmi:Klasse.Eigenschaft}", "WMI-Eigenschaft"),
-        ("{wmi:Klasse.Eigenschaft where Bedingung}", "WMI mit Filter"),
-        ("{wmi:SELECT Eigenschaft FROM Klasse ...}", "Ganze WQL-Abfrage (wie in BGInfo)"),
-        ("{file:Pfad}", "Erste nicht-leere Zeile einer Datei"),
-        ("{filever:Pfad}", "Dateiversion"),
-        ("{filetime:Pfad}", "Änderungsdatum einer Datei"),
-        ("{name,20}  {name,20...}  {name,-8}", "Kürzen: Anfang, mit …, bzw. Ende behalten"),
-        ("{now:Format}", "Datum/Uhrzeit mit eigenem Format"),
-        ("{uptime:Format}", "Laufzeit mit eigenem Format"),
-        ("{unexpectedshutdowns:30d}", "Unerwartete Abschaltungen (Kernel-Power 41) im Zeitraum: 30m, 24h, 7d"),
-        ("{eventcount:System,Error,24h}", "Anzahl Ereignisse je Protokoll, Stufe (Critical, Error, Warning, Information, *) und Zeitraum"),
-        ("{lastevent:Application,1000}", "Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID (leer, wenn keins)"),
-        ("{http:https://server/api?pc={hostname}|$.owner}", "Wert aus einer HTTP-Antwort (JSON-Pfad nach |, ohne | die erste Zeile)")
+        ("{env:NAME}", L.T("Umgebungsvariable", "Environment variable")),
+        ("{reg:HIVE\\Pfad\\Wertname}", L.T("Registry-Wert", "Registry value")),
+        ("{wmi:Klasse.Eigenschaft}", L.T("WMI-Eigenschaft", "WMI property")),
+        ("{wmi:Klasse.Eigenschaft where Bedingung}", L.T("WMI mit Filter", "WMI with filter")),
+        ("{wmi:SELECT Eigenschaft FROM Klasse ...}", L.T("Ganze WQL-Abfrage (wie in BGInfo)", "Full WQL query (as in BGInfo)")),
+        ("{file:Pfad}", L.T("Erste nicht-leere Zeile einer Datei", "First non-empty line of a file")),
+        ("{filever:Pfad}", L.T("Dateiversion", "File version")),
+        ("{filetime:Pfad}", L.T("Änderungsdatum einer Datei", "Last modified date of a file")),
+        ("{name,20}  {name,20...}  {name,-8}", L.T("Kürzen: Anfang, mit …, bzw. Ende behalten", "Truncate: keep the start, with …, or keep the end")),
+        ("{now:Format}", L.T("Datum/Uhrzeit mit eigenem Format", "Date/time with a custom format")),
+        ("{uptime:Format}", L.T("Laufzeit mit eigenem Format", "Uptime with a custom format")),
+        ("{unexpectedshutdowns:30d}", L.T("Unerwartete Abschaltungen (Kernel-Power 41) im Zeitraum: 30m, 24h, 7d", "Unexpected shutdowns (Kernel-Power 41) in the period: 30m, 24h, 7d")),
+        ("{eventcount:System,Error,24h}", L.T("Anzahl Ereignisse je Protokoll, Stufe (Critical, Error, Warning, Information, *) und Zeitraum", "Number of events by log, level (Critical, Error, Warning, Information, *) and period")),
+        ("{lastevent:Application,1000}", L.T("Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID (leer, wenn keins)", "Time and source of the last event with this ID (empty if none)")),
+        ("{http:https://server/api?pc={hostname}|$.owner}", L.T("Wert aus einer HTTP-Antwort (JSON-Pfad nach |, ohne | die erste Zeile)", "Value from an HTTP response (JSON path after |, without | the first line)"))
     };
 
     /// <summary>
@@ -109,75 +125,75 @@ public sealed class ValueResolver
     /// </summary>
     public static IReadOnlyList<BuiltIn> BuiltIns { get; } = new BuiltIn[]
     {
-        new("hostname", "Rechnername", () => Environment.MachineName),
-        new("fqdn", "Voll qualifizierter Rechnername", GetFqdn),
-        new("user", "Angemeldeter Benutzer mit Domäne", () => $"{Environment.UserDomainName}\\{Environment.UserName}"),
-        new("username", "Benutzername", () => Environment.UserName),
-        new("domain", "Domäne des Benutzers", () => Environment.UserDomainName),
-        new("machinedomain", "Domäne bzw. Arbeitsgruppe des Rechners", () => ReadWmi("Win32_ComputerSystem", "Domain", null)),
-        new("logonserver", "Anmeldeserver", () => Environment.GetEnvironmentVariable("LOGONSERVER")?.TrimStart('\\') is { Length: > 0 } server ? server : NotAvailable),
-        new("systemtype", "Rolle des Rechners (Workstation, Server, Domänencontroller)", GetSystemType),
-        new("ipv4", "Erste IPv4-Adresse eines aktiven Adapters", () => GetPrimaryAddress(AddressFamily.InterNetwork)),
-        new("ipv6", "Erste IPv6-Adresse eines aktiven Adapters", () => GetPrimaryAddress(AddressFamily.InterNetworkV6)),
-        new("subnet", "Subnetzmaske zur IPv4-Adresse", GetSubnetMask),
-        new("mac", "MAC-Adresse des aktiven Adapters", GetMacAddress),
-        new("gateway", "Standardgateway", GetGateway),
-        new("dns", "DNS-Server", GetDnsServers),
-        new("dhcp", "DHCP-Server", GetDhcpServer),
-        new("nic", "Name des aktiven Netzwerkadapters", () => PrimaryAdapter()?.Description ?? NotAvailable),
-        new("netspeed", "Geschwindigkeit des aktiven Netzwerkadapters", GetNetworkSpeed),
-        new("nettype", "Art des aktiven Netzwerkadapters", GetNetworkType),
-        new("os", "Windows-Edition", () => ReadWmi("Win32_OperatingSystem", "Caption", null)),
-        new("osversion", "Windows-Versionsnummer", () => ReadWmi("Win32_OperatingSystem", "Version", null)),
-        new("displayversion", "Windows-Release (z.B. 24H2)", () => ReadRegistry(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\DisplayVersion")),
-        new("build", "Windows-Buildnummer", () => ReadWmi("Win32_OperatingSystem", "BuildNumber", null)),
-        new("arch", "Architektur des Betriebssystems", () => ReadWmi("Win32_OperatingSystem", "OSArchitecture", null)),
-        new("boot", "Letzter Systemstart", () => ReadWmi("Win32_OperatingSystem", "LastBootUpTime", null)),
-        new("uptime", "Laufzeit seit dem letzten Start", GetUptime),
-        new("timezone", "Zeitzone", () => TimeZoneInfo.Local.DisplayName),
-        new("cpu", "Prozessor", () => ReadWmi("Win32_Processor", "Name", null)),
-        new("cores", "Logische Prozessorkerne", () => Environment.ProcessorCount.ToString()),
-        new("ram", "Arbeitsspeicher", GetTotalRam),
-        new("ramfree", "Freier Arbeitsspeicher", GetFreeRam),
-        new("ramspeed", "Takt des Arbeitsspeichers", () => WithUnit(ReadWmi("Win32_PhysicalMemory", "Speed", null), "MHz")),
-        new("bios", "BIOS-Version", () => ReadWmi("Win32_BIOS", "SMBIOSBIOSVersion", null)),
-        new("serial", "Seriennummer des Geräts", () => ReadWmi("Win32_BIOS", "SerialNumber", null)),
-        new("manufacturer", "Hersteller", () => ReadWmi("Win32_ComputerSystem", "Manufacturer", null)),
-        new("model", "Modell", () => ReadWmi("Win32_ComputerSystem", "Model", null)),
-        new("resolution", "Auflösung des primären Monitors", () => { var (w, h) = WallpaperInterop.GetPrimaryScreenResolution(); return $"{w} x {h}"; }),
-        new("scaling", "Windows-Skalierung des primären Monitors", () => $"{WallpaperInterop.GetPrimaryScreenDpi() * 100 / 96} %"),
-        new("allips", "Alle IPv4-Adressen der aktiven Adapter", GetAllAddresses),
-        new("adsite", "Active-Directory-Standort des Rechners", () => ReadRegistry(@"HKLM\SYSTEM\CurrentControlSet\Services\Netlogon\Parameters\DynamicSiteName")),
-        new("ou", "Organisationseinheit des Rechners im Active Directory", GetOrganizationalUnit),
-        new("session", "Art der Sitzung (Konsole oder RDP)", GetSessionType),
-        new("rdpclient", "Name des Rechners, von dem die RDP-Sitzung kommt", () => Environment.GetEnvironmentVariable("CLIENTNAME") is { Length: > 0 } client ? client : NotAvailable),
-        new("language", "Anzeigesprache von Windows", () => ReadWmi("Win32_OperatingSystem", "MUILanguages", null)),
-        new("installdate", "Installationsdatum von Windows", () => ReadWmi("Win32_OperatingSystem", "InstallDate", null)),
-        new("lastupdate", "Zuletzt installiertes Windows-Update", GetLastUpdate),
-        new("lastupdatedays", "Tage seit dem zuletzt installierten Update (Zahl, z. B. für colorWhen)", GetLastUpdateDays),
-        new("lastbsod", "Letzter Bluescreen laut Ereignisprotokoll (leer, wenn keiner)", EventLogTags.LastBugCheck),
-        new("unexpectedshutdowns", "Unerwartete Abschaltungen der letzten 7 Tage (Kernel-Power 41)", () => EventLogTags.UnexpectedShutdowns(null)),
-        new("pendingreboot","Steht ein Neustart aus (Updates, Komponentenwartung)?", GetPendingReboot),
-        new("secureboot", "Secure Boot", GetSecureBoot),
-        new("antivirus", "Registrierter Virenschutz (nur Client-Windows)", GetAntivirus),
-        new("virtual", "Virtuelle Maschine?", GetVirtualization),
-        new("chassis", "Bauform (Desktop, Notebook, Server ...)", GetChassis),
-        new("assettag", "Asset-Tag aus dem BIOS", () => ReadWmi("Win32_SystemEnclosure", "SMBIOSAssetTag", null)),
-        new("uuid", "UUID des Geräts", () => ReadWmi("Win32_ComputerSystemProduct", "UUID", null)),
-        new("biosdate", "Datum des BIOS", () => ValueFormat.AsDateOnly(() => ReadWmi("Win32_BIOS", "ReleaseDate", null))),
-        new("gpu", "Grafikkarte", GetGraphicsAdapters),
-        new("disk", "Physische Datenträger mit Größe", GetDisks),
-        new("rampercent", "Belegter Arbeitsspeicher in Prozent", GetRamPercent),
-        new("battery", "Ladestand des Akkus", () => WithUnit(ReadWmi("Win32_Battery", "EstimatedChargeRemaining", null), "%")),
-        new("monitors", "Anzahl und Auflösung aller Monitore", () => { var all = WallpaperInterop.GetMonitors(); return $"{all.Count}: {string.Join(", ", all.Select(m => $"{m.Width} x {m.Height}"))}"; }),
-        new("monitorcount", "Anzahl der Monitore (Zahl, z. B. für monitors.layouts)", () => WallpaperInterop.GetMonitors().Count.ToString()),
-        new("externalmonitors", "Anzahl der Monitore, die nicht eingebaut sind (Notebook angedockt: > 0)", () => WallpaperInterop.CountExternalMonitors().ToString()),
-        new("now", "Aktuelles Datum und Uhrzeit", () => ValueFormat.FormatDateTime(DateTime.Now)),
-        new("appversion", "Version von BGInfo-Reloaded", () => GitHubUpdater.CurrentVersion.ToString()),
+        new("hostname", "Rechnername", "Computer name", () => Environment.MachineName),
+        new("fqdn", "Voll qualifizierter Rechnername", "Fully qualified computer name", GetFqdn),
+        new("user", "Angemeldeter Benutzer mit Domäne", "Logged-on user with domain", () => $"{Environment.UserDomainName}\\{Environment.UserName}"),
+        new("username", "Benutzername", "User name", () => Environment.UserName),
+        new("domain", "Domäne des Benutzers", "Domain of the user", () => Environment.UserDomainName),
+        new("machinedomain", "Domäne bzw. Arbeitsgruppe des Rechners", "Domain or workgroup of the computer", () => ReadWmi("Win32_ComputerSystem", "Domain", null)),
+        new("logonserver", "Anmeldeserver", "Logon server", () => Environment.GetEnvironmentVariable("LOGONSERVER")?.TrimStart('\\') is { Length: > 0 } server ? server : NotAvailable),
+        new("systemtype", "Rolle des Rechners (Workstation, Server, Domänencontroller)", "Role of the computer (Workstation, Server, Domain controller)", GetSystemType),
+        new("ipv4", "Erste IPv4-Adresse eines aktiven Adapters", "First IPv4 address of an active adapter", () => GetPrimaryAddress(AddressFamily.InterNetwork)),
+        new("ipv6", "Erste IPv6-Adresse eines aktiven Adapters", "First IPv6 address of an active adapter", () => GetPrimaryAddress(AddressFamily.InterNetworkV6)),
+        new("subnet", "Subnetzmaske zur IPv4-Adresse", "Subnet mask of the IPv4 address", GetSubnetMask),
+        new("mac", "MAC-Adresse des aktiven Adapters", "MAC address of the active adapter", GetMacAddress),
+        new("gateway", "Standardgateway", "Default gateway", GetGateway),
+        new("dns", "DNS-Server", "DNS servers", GetDnsServers),
+        new("dhcp", "DHCP-Server", "DHCP server", GetDhcpServer),
+        new("nic", "Name des aktiven Netzwerkadapters", "Name of the active network adapter", () => PrimaryAdapter()?.Description ?? NotAvailable),
+        new("netspeed", "Geschwindigkeit des aktiven Netzwerkadapters", "Speed of the active network adapter", GetNetworkSpeed),
+        new("nettype", "Art des aktiven Netzwerkadapters", "Type of the active network adapter", GetNetworkType),
+        new("os", "Windows-Edition", "Windows edition", () => ReadWmi("Win32_OperatingSystem", "Caption", null)),
+        new("osversion", "Windows-Versionsnummer", "Windows version number", () => ReadWmi("Win32_OperatingSystem", "Version", null)),
+        new("displayversion", "Windows-Release (z.B. 24H2)", "Windows release (e.g. 24H2)", () => ReadRegistry(@"HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion\DisplayVersion")),
+        new("build", "Windows-Buildnummer", "Windows build number", () => ReadWmi("Win32_OperatingSystem", "BuildNumber", null)),
+        new("arch", "Architektur des Betriebssystems", "Operating system architecture", () => ReadWmi("Win32_OperatingSystem", "OSArchitecture", null)),
+        new("boot", "Letzter Systemstart", "Last system start", () => ReadWmi("Win32_OperatingSystem", "LastBootUpTime", null)),
+        new("uptime", "Laufzeit seit dem letzten Start", "Uptime since the last start", GetUptime),
+        new("timezone", "Zeitzone", "Time zone", () => TimeZoneInfo.Local.DisplayName),
+        new("cpu", "Prozessor", "Processor", () => ReadWmi("Win32_Processor", "Name", null)),
+        new("cores", "Logische Prozessorkerne", "Logical processor cores", () => Environment.ProcessorCount.ToString()),
+        new("ram", "Arbeitsspeicher", "Memory", GetTotalRam),
+        new("ramfree", "Freier Arbeitsspeicher", "Free memory", GetFreeRam),
+        new("ramspeed", "Takt des Arbeitsspeichers", "Memory speed", () => WithUnit(ReadWmi("Win32_PhysicalMemory", "Speed", null), "MHz")),
+        new("bios", "BIOS-Version", "BIOS version", () => ReadWmi("Win32_BIOS", "SMBIOSBIOSVersion", null)),
+        new("serial", "Seriennummer des Geräts", "Serial number of the device", () => ReadWmi("Win32_BIOS", "SerialNumber", null)),
+        new("manufacturer", "Hersteller", "Manufacturer", () => ReadWmi("Win32_ComputerSystem", "Manufacturer", null)),
+        new("model", "Modell", "Model", () => ReadWmi("Win32_ComputerSystem", "Model", null)),
+        new("resolution", "Auflösung des primären Monitors", "Resolution of the primary monitor", () => { var (w, h) = WallpaperInterop.GetPrimaryScreenResolution(); return $"{w} x {h}"; }),
+        new("scaling", "Windows-Skalierung des primären Monitors", "Windows scaling of the primary monitor", () => $"{WallpaperInterop.GetPrimaryScreenDpi() * 100 / 96} %"),
+        new("allips", "Alle IPv4-Adressen der aktiven Adapter", "All IPv4 addresses of the active adapters", GetAllAddresses),
+        new("adsite", "Active-Directory-Standort des Rechners", "Active Directory site of the computer", () => ReadRegistry(@"HKLM\SYSTEM\CurrentControlSet\Services\Netlogon\Parameters\DynamicSiteName")),
+        new("ou", "Organisationseinheit des Rechners im Active Directory", "Organizational unit of the computer in Active Directory", GetOrganizationalUnit),
+        new("session", "Art der Sitzung (Konsole oder RDP)", "Session type (Konsole or RDP)", GetSessionType),
+        new("rdpclient", "Name des Rechners, von dem die RDP-Sitzung kommt", "Name of the computer the RDP session comes from", () => Environment.GetEnvironmentVariable("CLIENTNAME") is { Length: > 0 } client ? client : NotAvailable),
+        new("language", "Anzeigesprache von Windows", "Windows display language", () => ReadWmi("Win32_OperatingSystem", "MUILanguages", null)),
+        new("installdate", "Installationsdatum von Windows", "Windows installation date", () => ReadWmi("Win32_OperatingSystem", "InstallDate", null)),
+        new("lastupdate", "Zuletzt installiertes Windows-Update", "Most recently installed Windows update", GetLastUpdate),
+        new("lastupdatedays", "Tage seit dem zuletzt installierten Update (Zahl, z. B. für colorWhen)", "Days since the most recently installed update (number, e.g. for colorWhen)", GetLastUpdateDays),
+        new("lastbsod", "Letzter Bluescreen laut Ereignisprotokoll (leer, wenn keiner)", "Last blue screen according to the event log (empty if none)", EventLogTags.LastBugCheck),
+        new("unexpectedshutdowns", "Unerwartete Abschaltungen der letzten 7 Tage (Kernel-Power 41)", "Unexpected shutdowns in the last 7 days (Kernel-Power 41)", () => EventLogTags.UnexpectedShutdowns(null)),
+        new("pendingreboot","Steht ein Neustart aus (Updates, Komponentenwartung)?", "Is a restart pending (updates, component servicing)?", GetPendingReboot),
+        new("secureboot", "Secure Boot", "Secure Boot", GetSecureBoot),
+        new("antivirus", "Registrierter Virenschutz (nur Client-Windows)", "Registered antivirus (client Windows only)", GetAntivirus),
+        new("virtual", "Virtuelle Maschine?", "Virtual machine?", GetVirtualization),
+        new("chassis", "Bauform (Desktop, Notebook, Server ...)", "Chassis type (Desktop, Notebook, Server ...)", GetChassis),
+        new("assettag", "Asset-Tag aus dem BIOS", "Asset tag from the BIOS", () => ReadWmi("Win32_SystemEnclosure", "SMBIOSAssetTag", null)),
+        new("uuid", "UUID des Geräts", "UUID of the device", () => ReadWmi("Win32_ComputerSystemProduct", "UUID", null)),
+        new("biosdate", "Datum des BIOS", "BIOS date", () => ValueFormat.AsDateOnly(() => ReadWmi("Win32_BIOS", "ReleaseDate", null))),
+        new("gpu", "Grafikkarte", "Graphics card", GetGraphicsAdapters),
+        new("disk", "Physische Datenträger mit Größe", "Physical disks with size", GetDisks),
+        new("rampercent", "Belegter Arbeitsspeicher in Prozent", "Used memory in percent", GetRamPercent),
+        new("battery", "Ladestand des Akkus", "Battery charge level", () => WithUnit(ReadWmi("Win32_Battery", "EstimatedChargeRemaining", null), "%")),
+        new("monitors", "Anzahl und Auflösung aller Monitore", "Number and resolution of all monitors", () => { var all = WallpaperInterop.GetMonitors(); return $"{all.Count}: {string.Join(", ", all.Select(m => $"{m.Width} x {m.Height}"))}"; }),
+        new("monitorcount", "Anzahl der Monitore (Zahl, z. B. für monitors.layouts)", "Number of monitors (number, e.g. for monitors.layouts)", () => WallpaperInterop.GetMonitors().Count.ToString()),
+        new("externalmonitors", "Anzahl der Monitore, die nicht eingebaut sind (Notebook angedockt: > 0)", "Number of monitors that are not built in (docked notebook: > 0)", () => WallpaperInterop.CountExternalMonitors().ToString()),
+        new("now", "Aktuelles Datum und Uhrzeit", "Current date and time", () => ValueFormat.FormatDateTime(DateTime.Now)),
+        new("appversion", "Version von BGInfo-Reloaded", "Version of BGInfo-Reloaded", () => GitHubUpdater.CurrentVersion.ToString()),
         // Den Wert liefert ResolveUncached aus der Konfiguration; hier steht nur der Rueckfall ohne Angabe.
-        new("configversion", "Version der Konfigurationsdatei (\"version\")", () => NotAvailable),
+        new("configversion", "Version der Konfigurationsdatei (\"version\")", "Version of the configuration file (\"version\")", () => NotAvailable),
         // Wie configversion: den Namen liefert ResolveUncached aus der Konfiguration.
-        new("profile", "Profil, das auf diesem Rechner gilt (sonst \"Standardprofil\")", () => StandardProfileName)
+        new("profile", "Profil, das auf diesem Rechner gilt (sonst \"Standardprofil\")", "Profile that applies on this computer (otherwise \"Default profile\")", () => StandardProfileCaption)
     };
 
     public string Expand(string? template) => Expand(template, null);
@@ -346,7 +362,7 @@ public sealed class ValueResolver
         // Terminalserver-Modus: Werte des Rechners aus dem Dienst (bzw. fuer ihn aufnehmen) - siehe MachineValues.
         if (MachineValues.Current is { } machine && MachineValues.IsMachineToken(token))
         {
-            _formatKey ??= System.Text.Json.JsonSerializer.Serialize(_format);
+            _formatKey ??= L.Code + System.Text.Json.JsonSerializer.Serialize(_format);
             if (machine.TryGet(_formatKey, token, out var stored))
             {
                 return stored;
@@ -456,7 +472,7 @@ public sealed class ValueResolver
     {
         keyPath = keyPath.TrimEnd('\\');
         var result = new List<(string, string)>();
-        using var key = OpenRegistryKey(keyPath + "\\") ?? throw new InvalidOperationException($"Registry-Schluessel '{keyPath}' nicht gefunden.");
+        using var key = OpenRegistryKey(keyPath + "\\") ?? throw new InvalidOperationException(L.T($"Registry-Schluessel '{keyPath}' nicht gefunden.", $"Registry key '{keyPath}' not found."));
         foreach (var name in key.GetValueNames().Where(n => n.Length > 0).OrderBy(n => n))
         {
             result.Add(($"{{reg:{keyPath}\\{name}}}", FormatRegistryValue(key.GetValue(name))));
@@ -536,7 +552,7 @@ public sealed class ValueResolver
     private static string GetNetworkType() => PrimaryAdapter()?.NetworkInterfaceType switch
     {
         null => NotAvailable,
-        NetworkInterfaceType.Wireless80211 => "WLAN",
+        NetworkInterfaceType.Wireless80211 => L.T("WLAN", "Wi-Fi"),
         NetworkInterfaceType.Ethernet or NetworkInterfaceType.GigabitEthernet or NetworkInterfaceType.FastEthernetT or NetworkInterfaceType.FastEthernetFx => "Ethernet",
         { } other => other.ToString()
     };
@@ -544,7 +560,7 @@ public sealed class ValueResolver
     private static string GetSystemType() => ReadWmi("Win32_OperatingSystem", "ProductType", null) switch
     {
         "1" => "Workstation",
-        "2" => "Domänencontroller",
+        "2" => L.T("Domänencontroller", "Domain controller"),
         "3" => "Server",
         _ => NotAvailable
     };
@@ -584,7 +600,7 @@ public sealed class ValueResolver
             return NotAvailable;
         }
         return name.StartsWith("RDP", StringComparison.OrdinalIgnoreCase) ? "RDP"
-            : name.Equals("Console", StringComparison.OrdinalIgnoreCase) ? "Konsole"
+            : name.Equals("Console", StringComparison.OrdinalIgnoreCase) ? L.T("Konsole", "Console")
             : name;
     }
 
@@ -620,14 +636,14 @@ public sealed class ValueResolver
     private static string GetPendingReboot() =>
         RegistryKeyExists(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending") ||
         RegistryKeyExists(@"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired")
-            ? "ja"
-            : "nein";
+            ? "true"
+            : "false";
 
     private static string GetSecureBoot() =>
         ReadRegistry(@"HKLM\SYSTEM\CurrentControlSet\Control\SecureBoot\State\UEFISecureBootEnabled") switch
         {
-            "1" => "aktiv",
-            "0" => "aus",
+            "1" => "true",
+            "0" => "false",
             _ => NotAvailable
         };
 
@@ -656,10 +672,10 @@ public sealed class ValueResolver
         {
             if (system.Contains(marker, StringComparison.OrdinalIgnoreCase))
             {
-                return $"ja ({product})";
+                return $"true ({product})";
             }
         }
-        return "nein";
+        return "false";
     }
 
     private static string GetChassis()
@@ -672,7 +688,7 @@ public sealed class ValueResolver
                 8 or 9 or 10 or 11 or 12 or 14 or 18 or 21 or 31 or 32 => "Notebook",
                 30 => "Tablet",
                 17 or 23 or 25 or 28 or 29 => "Server",
-                _ => "Sonstige"
+                _ => L.T("Sonstige", "Other")
             }
             : NotAvailable;
     }

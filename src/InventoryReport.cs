@@ -25,7 +25,8 @@ namespace BgInfoReloaded;
 [SupportedOSPlatform("windows")]
 public static class InventoryReport
 {
-    public const int SchemaVersion = 1;
+    /// <summary>2 seit 2.32.0: Werte immer englisch und Ja/Nein als true/false (vorher deutsch, ja/nein).</summary>
+    public const int SchemaVersion = 2;
 
     /// <summary>Ordner der lokalen Berichte (je Benutzer eine Datei).</summary>
     public static string LocalDirectory => Path.Combine(
@@ -58,7 +59,8 @@ public static class InventoryReport
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Warnung: Inventar-Bericht konnte nicht erstellt werden: {ex.Message}");
+            Console.WriteLine(L.T($"Warnung: Inventar-Bericht konnte nicht erstellt werden: {ex.Message}",
+                $"Warning: inventory report could not be created: {ex.Message}"));
             return;
         }
 
@@ -71,7 +73,8 @@ public static class InventoryReport
         {
             if (AppConfig.IsUrl(folder))
             {
-                Console.WriteLine($"Warnung: report.path '{folder}' ist eine URL - erwartet wird ein Ordner (lokal oder UNC). Kein Bericht dorthin.");
+                Console.WriteLine(L.T($"Warnung: report.path '{folder}' ist eine URL - erwartet wird ein Ordner (lokal oder UNC). Kein Bericht dorthin.",
+                    $"Warning: report.path '{folder}' is a URL - a folder (local or UNC) is expected. No report written there."));
                 return;
             }
             var csv = options.Format == ReportFormat.Csv;
@@ -80,7 +83,11 @@ public static class InventoryReport
     }
 
     /// <summary>Stellt den Bericht zusammen. Werte im neutralen Format (yyyy-MM-dd, Punkt), "n/a" und leer = null.</summary>
-    public static JsonObject Build(AppConfig config, string configSource, IReadOnlyList<InfoLine>? panel)
+    public static JsonObject Build(AppConfig config, string configSource, IReadOnlyList<InfoLine>? panel) =>
+        // Eine Schnittstelle: unabhaengig von der Sprache des Programms immer englisch.
+        L.With(UiLanguage.English, () => BuildCore(config, configSource, panel));
+
+    private static JsonObject BuildCore(AppConfig config, string configSource, IReadOnlyList<InfoLine>? panel)
     {
         // Eigener Resolver mit neutralem Format: format.* der Konfiguration gilt nur fuer die Anzeige.
         var resolver = new ValueResolver(config, new FormatConfig());
@@ -243,7 +250,8 @@ public static class InventoryReport
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Console.WriteLine($"Warnung: Inventar-Bericht '{file}' konnte nicht geschrieben werden: {ex.Message}");
+            Console.WriteLine(L.T($"Warnung: Inventar-Bericht '{file}' konnte nicht geschrieben werden: {ex.Message}",
+                $"Warning: inventory report '{file}' could not be written: {ex.Message}"));
             try
             {
                 File.Delete(staged);

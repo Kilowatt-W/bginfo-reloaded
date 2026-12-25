@@ -8,7 +8,7 @@ namespace BgInfoReloaded.Editor;
 public sealed class WmiDialog : Form
 {
     private readonly ComboBox _class = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDown, AutoCompleteMode = AutoCompleteMode.SuggestAppend, AutoCompleteSource = AutoCompleteSource.ListItems };
-    private readonly TextBox _where = new() { Dock = DockStyle.Fill, PlaceholderText = "optional, z. B. IPEnabled=true" };
+    private readonly TextBox _where = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("optional, z. B. IPEnabled=true", "optional, e.g. IPEnabled=true") };
     private readonly ListView _properties = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
     private readonly TextBox _tag = new() { Dock = DockStyle.Fill };
     private readonly TextBox _result = new() { Dock = DockStyle.Fill, ReadOnly = true };
@@ -20,7 +20,7 @@ public sealed class WmiDialog : Form
 
     public WmiDialog()
     {
-        Text = "WMI-Abfrage";
+        Text = L.T("WMI-Abfrage", "WMI query");
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SystemFonts.MessageBoxFont ?? Font;
@@ -30,14 +30,14 @@ public sealed class WmiDialog : Form
         ShowInTaskbar = false;
         MinimizeBox = false;
 
-        var load = new Button { Text = "Eigenschaften laden", AutoSize = true };
-        var evaluate = new Button { Text = "Auswerten", AutoSize = true };
-        var ok = new Button { Text = "Einfügen", AutoSize = true, DialogResult = DialogResult.OK };
-        var cancel = new Button { Text = "Abbrechen", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var load = new Button { Text = L.T("Eigenschaften laden", "Load properties"), AutoSize = true };
+        var evaluate = new Button { Text = L.T("Auswerten", "Evaluate"), AutoSize = true };
+        var ok = new Button { Text = L.T("Einfügen", "Insert"), AutoSize = true, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = L.T("Abbrechen", "Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
         CancelButton = cancel;
 
-        _properties.Columns.Add("Eigenschaft", 220);
-        _properties.Columns.Add("Wert auf diesem Rechner (erster Treffer)", 480);
+        _properties.Columns.Add(L.T("Eigenschaft", "Property"), 220);
+        _properties.Columns.Add(L.T("Wert auf diesem Rechner (erster Treffer)", "Value on this computer (first match)"), 480);
 
         var table = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, Padding = new Padding(10) };
         table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
@@ -53,17 +53,17 @@ public sealed class WmiDialog : Form
 
         static Label Caption(string text) => new() { Text = text, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) };
 
-        table.Controls.Add(Caption("WMI-Klasse"), 0, 0);
+        table.Controls.Add(Caption(L.T("WMI-Klasse", "WMI class")), 0, 0);
         table.Controls.Add(_class, 1, 0);
         table.Controls.Add(load, 2, 0);
-        table.Controls.Add(Caption("Bedingung (where)"), 0, 1);
+        table.Controls.Add(Caption(L.T("Bedingung (where)", "Condition (where)")), 0, 1);
         table.Controls.Add(_where, 1, 1);
         table.Controls.Add(_properties, 0, 2);
         table.SetColumnSpan(_properties, 3);
-        table.Controls.Add(Caption("Platzhalter"), 0, 3);
+        table.Controls.Add(Caption(L.T("Platzhalter", "Placeholder")), 0, 3);
         table.Controls.Add(_tag, 1, 3);
         table.Controls.Add(evaluate, 2, 3);
-        table.Controls.Add(Caption("Ergebnis"), 0, 4);
+        table.Controls.Add(Caption(L.T("Ergebnis", "Result")), 0, 4);
         table.Controls.Add(_result, 1, 4);
         table.SetColumnSpan(_result, 2);
         var hint = new Label
@@ -71,7 +71,8 @@ public sealed class WmiDialog : Form
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(3, 6, 3, 6),
-            Text = "Der Platzhalter lässt sich von Hand ändern. Abfragen aus BGInfo passen direkt hinein:\r\n{wmi:SELECT Caption FROM Win32_OperatingSystem}"
+            Text = L.T("Der Platzhalter lässt sich von Hand ändern. Abfragen aus BGInfo passen direkt hinein:\r\n{wmi:SELECT Caption FROM Win32_OperatingSystem}",
+                       "The placeholder can be edited by hand. Queries from BGInfo fit in directly:\r\n{wmi:SELECT Caption FROM Win32_OperatingSystem}")
         };
         table.Controls.Add(hint, 0, 5);
         table.SetColumnSpan(hint, 3);
@@ -120,7 +121,7 @@ public sealed class WmiDialog : Form
 
     private async void LoadClasses()
     {
-        _status.Text = "Lese WMI-Klassen…";
+        _status.Text = L.T("Lese WMI-Klassen…", "Reading WMI classes…");
         try
         {
             var classes = await Task.Run(ValueResolver.ListWmiClasses);
@@ -131,11 +132,11 @@ public sealed class WmiDialog : Form
             var typed = _class.Text;
             _class.Items.AddRange(classes.Cast<object>().ToArray());
             _class.Text = typed;
-            _status.Text = $"{classes.Count} Klassen";
+            _status.Text = L.T($"{classes.Count} Klassen", $"{classes.Count} classes");
         }
         catch (Exception ex)
         {
-            _status.Text = $"Klassenliste nicht lesbar: {ex.Message}";
+            _status.Text = L.T($"Klassenliste nicht lesbar: {ex.Message}", $"Cannot read class list: {ex.Message}");
         }
     }
 
@@ -149,7 +150,7 @@ public sealed class WmiDialog : Form
         }
 
         var generation = ++_generation;
-        _status.Text = $"Frage {className} ab…";
+        _status.Text = L.T($"Frage {className} ab…", $"Querying {className}…");
         try
         {
             var rows = await Task.Run(() => ValueResolver.ListWmiClass(className, where));
@@ -168,14 +169,14 @@ public sealed class WmiDialog : Form
                 _properties.Items.Add(new ListViewItem(new[] { space > 0 ? name[..space] : name, value.ReplaceLineEndings(" ") }) { Tag = tag });
             }
             _properties.EndUpdate();
-            _status.Text = rows.Count > 0 ? $"{rows.Count} Eigenschaften" : "Kein Treffer – Klasse oder Bedingung prüfen";
+            _status.Text = rows.Count > 0 ? L.T($"{rows.Count} Eigenschaften", $"{rows.Count} properties") : L.T("Kein Treffer – Klasse oder Bedingung prüfen", "No match – check class or condition");
         }
         catch (Exception ex)
         {
             if (!IsDisposed && generation == _generation)
             {
                 _properties.Items.Clear();
-                _status.Text = $"Abfrage fehlgeschlagen: {ex.Message}";
+                _status.Text = L.T($"Abfrage fehlgeschlagen: {ex.Message}", $"Query failed: {ex.Message}");
             }
         }
     }

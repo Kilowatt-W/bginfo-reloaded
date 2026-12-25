@@ -22,12 +22,24 @@ internal static class ConfigWriter
         "Die Kommentare schreibt der Editor bei jedem Speichern neu - eigene Anmerkungen gehören in \"description\"."
     };
 
+    /// <summary>Kopf in Englisch - gleiche Zeilen wie <see cref="Header"/>.</summary>
+    private static readonly string[] HeaderEnglish =
+    {
+        "Configuration for BGInfo-Reloaded. Place it next to the exe as \"BGInfo-Reloaded.json\", copy it to",
+        "%ProgramData%\\BGInfo-Reloaded\\ or provide it centrally and reference it with",
+        "  BGInfo-Reloaded.exe --config \\\\fileserver.example.com\\share\\BGInfo-Reloaded.json   (or https://...)",
+        "or via the environment variable BGINFORELOADED_CONFIG.",
+        "Comments and trailing commas are allowed. Anything omitted keeps its default value.",
+        "The editor rewrites the comments on every save - put your own notes in \"description\"."
+    };
+
     /// <summary>Erlaeuterung hinter einer Einstellung, Schluessel = Pfad ("panel.margin").</summary>
     private static readonly Dictionary<string, string> Trailing = new(StringComparer.OrdinalIgnoreCase)
     {
         ["configFormat"] = "Format dieser Datei - nicht ändern (2 = mit Profilen; Gruppe ohne Angabe = Standardprofil)",
         ["version"] = "frei wählbare Version dieser Datei, als {configversion} im Panel nutzbar",
         ["description"] = "eigene Anmerkungen zu dieser Datei (bleiben beim Speichern erhalten)",
+        ["language"] = "Sprache von Meldungen, Log und eingebauten Werten: auto = wie Windows (Deutsch, sonst Englisch), de, en",
         ["include"] = "zentrale Datei (Pfad, UNC, URL) mit gemeinsam genutzten \"fields\" und \"items\"",
         ["panel.position"] = "TopLeft, TopCenter, TopRight, MiddleLeft, Center, MiddleRight, BottomLeft, BottomCenter, BottomRight",
         ["panel.margin"] = "Abstand zum Rand in Pixeln",
@@ -126,7 +138,7 @@ internal static class ConfigWriter
             "\"urlEncode\": true kodiert die eingesetzten Werte für Adressen (https://helpdesk.example.com/new?host={hostname}).",
             "\"image\": Bild im Panel (PNG mit Transparenz, Pfad relativ zur Konfiguration), \"height\" in Pixeln (Standard 48),",
             "\"align\": Left / Center / Right (Standard Center); immer voll deckend.",
-            "Block: { \"block\": \"Name\", \"when\": \"{virtual} = nein\" } ... { \"endBlock\": true } - der Inhalt erscheint nur, wenn der Filter zutrifft.",
+            "Block: { \"block\": \"Name\", \"when\": \"{virtual} = false\" } ... { \"endBlock\": true } - der Inhalt erscheint nur, wenn der Filter zutrifft.",
             "\"allProfiles\": \"Top\" / \"Bottom\" (nur hier im Standardprofil): die Zeile steht auch in Profilen mit eigenen Zeilen - davor bzw. danach.",
             "Platzhalter mit aktuellen Werten: BGInfo-Reloaded.exe --list-tags   Kürzen: {cpu,30}  {cpu,30...}  {serial,-8}"
         },
@@ -150,12 +162,142 @@ internal static class ConfigWriter
         }
     };
 
+    /// <summary>Erlaeuterungen in Englisch - gleiche Schluessel wie <see cref="Trailing"/>.</summary>
+    private static readonly Dictionary<string, string> TrailingEnglish = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["configFormat"] = "format of this file - do not change (2 = with profiles; group without settings = default profile)",
+        ["version"] = "version of this file, free to choose, usable as {configversion} in the panel",
+        ["description"] = "your own notes on this file (kept when saving)",
+        ["language"] = "language of messages, log and built-in values: auto = like Windows (German, otherwise English), de, en",
+        ["include"] = "central file (path, UNC, URL) with shared \"fields\" and \"items\"",
+        ["panel.position"] = "TopLeft, TopCenter, TopRight, MiddleLeft, Center, MiddleRight, BottomLeft, BottomCenter, BottomRight",
+        ["panel.margin"] = "distance from the screen edge in pixels",
+        ["panel.padding"] = "inner padding of the panel",
+        ["panel.width"] = "panel width, 0 = fit automatically to the longest entry",
+        ["panel.screenFraction"] = "panel width as a fraction of the screen width: 3 to 8 = 1/3 to 1/8, content is scaled to fit; 0 = off",
+        ["panel.labelWidth"] = "width of the label column, 0 = automatic",
+        ["panel.labelShare"] = "share of the label column in the panel width in percent (10 to 90), 0 = automatic",
+        ["panel.columnGap"] = "gap between label and value with automatic column width",
+        ["panel.textOverflow"] = "texts that are too long: Truncate = cut off with …, Wrap = wrap within the column (not with screenFraction)",
+        ["panel.background"] = "#RRGGBBAA - AA is the opacity",
+        ["panel.cornerRadius"] = "rounded corners of the panel background, 0 = square",
+        ["panel.shadowSize"] = "drop shadow: how far it shows at the bottom right, 0 = none",
+        ["panel.shadowColor"] = "shadow color (#RRGGBBAA), fades out softly at the edge",
+        ["panel.avoidTaskbar"] = "distance measured from the work area: the panel starts above/beside the taskbar",
+        ["panel.hideInPresentation"] = "true = no panel during presentation/full screen (works with --watch)",
+        ["panel.scaleWithDpi"] = "enlarge sizes and font with the Windows scaling (not with fit = None)",
+        ["font.family"] = "font; if it is missing, a fallback font is used",
+        ["font.size"] = "font size of the rows in pixels",
+        ["font.headerSize"] = "font size of the headings",
+        ["colors.header"] = "headings",
+        ["colors.label"] = "labels",
+        ["colors.value"] = "values",
+        ["colors.barUsed"] = "bar (\"bar\" of a row): used part",
+        ["colors.barFree"] = "bar: free part",
+        ["panel.barHeight"] = "height of the bars in pixels",
+        ["panel.separatorWidth"] = "thickness of the separator lines (\"separator\") in pixels",
+        ["colors.separator"] = "separator line between rows (\"separator\": true)",
+        ["panel.opacity"] = "overall opacity in percent (0 to 100), combined with all configured opacities",
+        ["wallpaper.path"] = "fixed wallpaper image; relative to the folder of this file; omit = the user's wallpaper",
+        ["wallpaper.originalPath"] = "for information only: the image was taken from here on the first start",
+        ["wallpaper.byResolution"] = "own assignment per resolution, e.g. {\"3440x1440\": \".\\\\backgrounds\\\\wide.jpg\"} - takes precedence over wallpaper_3440x1440.jpg",
+        ["wallpaper.fit"] = "Fill, Fit, Stretch, Center, Tile or None (original size, Windows scales image and panel)",
+        ["wallpaper.resolutionVariants"] = "per monitor, look for wallpaper_3440x1440.jpg first, otherwise the image without suffix",
+        ["wallpaper.backgroundColor"] = "color for borders and when there is no image",
+        ["monitors.mode"] = "PerMonitor = a separate image per monitor, Single = one image for all",
+        ["monitors.panel"] = "All = panel on every monitor, Primary = only on the primary one, Largest = only on the largest one, External = not on the built-in screen",
+        ["monitors.layouts"] = "profile per display arrangement: [{ \"when\": \"{externalmonitors} > 0\", \"profile\": \"Docked\" }, ...] - the first matching rule applies",
+        ["lockScreen.profile"] = "profile for the lock screen (--lockscreen); omit = the computer's profile",
+        ["lockScreen.resolution"] = "resolution of the lock screen image, e.g. 1920x1080 (the SYSTEM task has no screen)",
+        ["lockScreen.scaling"] = "scaling for font and spacing in percent (100 = 96 DPI)",
+        ["http.windowsAuth"] = "hosts to which {http:...} sends the Windows logon (*.firma.local allowed) - never otherwise",
+        ["http.timeoutSeconds"] = "time limit per {http:...} request in seconds",
+        ["terminalServer.refreshMinutes"] = "terminal server service: re-render all sessions every this many minutes; 0 = only at logon/reconnect",
+        ["terminalServer.maxParallel"] = "at most this many sessions render at the same time",
+        ["terminalServer.lockScreen"] = "allow the lock screen (--lockscreen) in terminal server mode too",
+        ["terminalServer.shortcuts"] = "allow Start menu shortcuts per user (--register-shortcut)",
+        ["terminalServer.userAutostart"] = "allow autostart per user (--register-task, --watch) - otherwise only the service renders",
+        ["terminalServer.sessionUpdate"] = "self-update in every session instead of only in the service",
+        ["terminalServer.sessionInventory"] = "inventory report in every session instead of only in the service",
+        ["hosts.include"] = "whitelist: if not empty, panel only on matching computers - names with * and ?, IP (10.1.1.5), network (10.1.0.0/16), range (10.1.1.10-50)",
+        ["hosts.exclude"] = "blacklist: no panel on matching computers - takes precedence; entries as with include",
+        ["hosts.includeFile"] = "text file (path, UNC, URL) with further whitelist entries, one entry per line; read on every run",
+        ["hosts.excludeFile"] = "text file (path, UNC, URL) with further blacklist entries, one entry per line; read on every run",
+        ["hosts.groups"] = "host groups, checked from top to bottom - the first match decides: \"profile\" = profile from \"profiles\", \"config\" = separate file, neither = default profile, \"mode\": \"Exclude\" = no panel. \"match\": names with * and ? anywhere (*-ts-*, mh-??-xama), case-insensitive, IP (10.1.1.5), network (10.1.0.0/16), range (10.1.1.10-50); \"matchFile\": list from a file",
+        ["hosts.onExcluded"] = "BackgroundOnly = set the background without panel, Skip = leave the wallpaper untouched",
+        ["report.local"] = "inventory report: write %ProgramData%\\BGInfo-Reloaded\\inventory\\<SID>.json on every run (e.g. for an inventory agent)",
+        ["report.path"] = "additionally into this folder (local or UNC, relative to the folder of this file) as <computer>.json or .csv; empty = no",
+        ["report.format"] = "format of the file in report.path: Json or Csv",
+        ["report.panel"] = "include the panel rows as they are displayed",
+        ["border.color"] = "border color (#RRGGBBAA)",
+        ["border.width"] = "line width in pixels, 0 = no border",
+        ["border.style"] = "Solid = line, Dotted = dots, Dashed = dashes",
+        ["border.scope"] = "Panel = around the whole panel, Sections = one box per section, Rows = grid around every row",
+        ["format.date"] = "date only (e.g. BIOS date): .NET format, such as dd.MM.yyyy",
+        ["format.dateTime"] = "date with time (last boot, {now}, file date), such as dd.MM.yyyy HH:mm",
+        ["format.decimals"] = "at most this many decimal places for sizes and speeds (GB, Gbit/s)",
+        ["format.culture"] = "notation of separators, month and day names: de-DE, en-US ...; system = like Windows; omit = neutral (point, English names)",
+        ["update.path"] = "folder (local or UNC) with the current BGInfo-Reloaded.exe for the self-update; relative to the folder of this file",
+        ["update.auto"] = "true = check on every run and fetch a newer version automatically, false = only with --update",
+        ["update.program"] = "update BGInfo-Reloaded.exe (if a higher version is in the folder)",
+        ["update.editor"] = "also update BGInfo-Reloaded-Editor.exe - only where the editor is already next to the exe",
+        ["update.config"] = "fetch BGInfo-Reloaded.json from the folder next to the exe if it is newer there (the previous one is kept as .bak)",
+        ["update.backgrounds"] = "fetch background*.* and the subfolder backgrounds\\ from the folder (newer and missing files)",
+        ["update.repo"] = "GitHub repository for the update from releases (address or owner/name), only on request; \"\" = none",
+    };
+
+    /// <summary>Kommentarzeilen vor einem Abschnitt in Englisch - gleiche Schluessel wie <see cref="Leading"/>.</summary>
+    private static readonly Dictionary<string, string[]> LeadingEnglish = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["fields"] = new[]
+        {
+            "Your own named placeholders: define once, use as {name} in any number of rows."
+        },
+        ["items"] = new[]
+        {
+            "Panel rows: \"section\" (heading), \"spacer\" (empty space), \"separator\" (separator line), \"drives\" (one row per disk),",
+            "\"label\"/\"value\" (normal row, \"hideIfEmpty\" omits it when the value is empty), \"includeItems\" (rows of the central file).",
+            "Filters for every entry: \"onlyOn\" / \"notOn\" (computer name patterns or IP entries as in hosts), \"when\" (condition with placeholders).",
+            "\"split\" splits the value at separators into several rows one below the other, e.g. \", \" for several graphics cards (several separated by |).",
+            "\"bar\" draws a bar from a percentage: \"{percent}\" with \"drives\", \"{rampercent}\", \"{battery}\" - with text below it, without text instead of the value.",
+            "Conditions (\"when\"): \"=\" / \"!=\" compare text (right side with * and ?), \">\", \">=\", \"<\", \"<=\" compare numbers (\"{percent} > 90\").",
+            "\"colorWhen\": [ { \"when\": \"{percent} > 90\", \"color\": \"#FF5050\", \"barColor\": \"#FF5050\", \"labelColor\": \"#FF5050\" }, ... ] - the first",
+            "matching rule colors the value, bar or label (only what is specified); with \"drives\" per drive.",
+            "\"qr\": QR code from the text (with placeholders), centered, \"label\" above it; \"size\" = edge length in pixels (default 120),",
+            "\"urlEncode\": true encodes the inserted values for addresses (https://helpdesk.example.com/new?host={hostname}).",
+            "\"image\": image in the panel (PNG with transparency, path relative to the configuration), \"height\" in pixels (default 48),",
+            "\"align\": Left / Center / Right (default Center); always fully opaque.",
+            "Block: { \"block\": \"Name\", \"when\": \"{virtual} = false\" } ... { \"endBlock\": true } - the content only appears if the filter matches.",
+            "\"allProfiles\": \"Top\" / \"Bottom\" (only here in the default profile): the row also appears in profiles with their own rows - before or after them.",
+            "Placeholders with current values: BGInfo-Reloaded.exe --list-tags   Truncate: {cpu,30}  {cpu,30...}  {serial,-8}"
+        },
+        ["overlays"] = new[]
+        {
+            "Freely positioned images on the background (below the panel): \"path\" (relative to the configuration, e.g. backgrounds\\\\logo.png),",
+            "\"position\" as for the panel, \"margin\" and \"height\" in pixels at 100 % (without height: original size), \"opacity\" 0-100,",
+            "\"monitors\": All / Primary / Largest / External (if omitted, as monitors.panel)."
+        },
+        ["zones"] = new[]
+        {
+            "Labeled areas (below overlays and panel, also without panel): \"title\", \"position\" (corner as for the panel), \"x\"/\"y\" = distance from the corner,",
+            "\"width\"/\"height\" - all in pixels at 100 %; \"background\" (#RRGGBBAA), \"cornerRadius\", \"borderColor\", \"titleColor\", \"titleSize\",",
+            "\"monitors\" as for overlays."
+        },
+        ["profiles"] = new[]
+        {
+            "Profiles: per name only the differences from the default profile (everything above). Blocks such as \"panel\" are overlaid value by value,",
+            "\"fields\" per field, lists such as \"items\" replaced entirely; null = remove the value of the default profile.",
+            "Which computer gets which profile is set in \"hosts\" -> \"groups\" (\"profile\": \"Name\")."
+        }
+    };
+
     /// <summary>
     /// Fruehere Fassungen von Standardkommentaren. Wird ein Kommentartext oben geaendert, den alten
     /// hier eintragen - sonst gilt er in bestehenden Dateien als eigener Kommentar des Benutzers.
     /// </summary>
     private static readonly string[] FormerComments =
     {
+        "Block: { \"block\": \"Name\", \"when\": \"{virtual} = nein\" } ... { \"endBlock\": true } - der Inhalt erscheint nur, wenn der Filter zutrifft.",
         "GitHub-Repository (owner/name) für --update aus Releases; nur auf Aufruf, nie automatisch",
         "All = Panel auf jedem Monitor, Primary = nur auf dem primären",
         "\"monitors\": All / Primary (ohne Angabe wie monitors.panel).",
@@ -170,11 +312,30 @@ internal static class ConfigWriter
     private static readonly HashSet<string> StandardComments =
         // Getrimmt, weil auch der Vergleich in HasForeignComments trimmt - eine eingerueckte Kopfzeile
         // galt sonst als eigener Kommentar, und der Editor fragte bei jeder Datei nach.
-        new(Header.Concat(Trailing.Values).Concat(Leading.Values.SelectMany(lines => lines)).Concat(FormerComments).Select(line => line.Trim()), StringComparer.Ordinal);
+        // Beide Sprachen: eine auf Englisch geschriebene Datei hat im deutschen Editor keine fremden Kommentare (und umgekehrt).
+        new(Header.Concat(Trailing.Values).Concat(Leading.Values.SelectMany(lines => lines))
+            .Concat(HeaderEnglish).Concat(TrailingEnglish.Values).Concat(LeadingEnglish.Values.SelectMany(lines => lines))
+            .Concat(FormerComments).Select(line => line.Trim()), StringComparer.Ordinal);
 
     private const string PlaceholderHeading = "Alle Platzhalter dieser Programmversion (für \"section\", \"label\", \"value\" und \"when\"):";
     private const string DrivePlaceholderHeading = "Nur in Zeilen mit \"drives\": true:";
     private const string GenericPlaceholderHeading = "Beliebige weitere Werte:";
+    private const string PlaceholderHeadingEnglish = "All placeholders of this program version (for \"section\", \"label\", \"value\" and \"when\"):";
+    private const string DrivePlaceholderHeadingEnglish = "Only in rows with \"drives\": true:";
+    private const string GenericPlaceholderHeadingEnglish = "Any other values:";
+
+    /// <summary>Kopfzeilen in der aktuellen Sprache.</summary>
+    private static string[] CurrentHeader => L.English ? HeaderEnglish : Header;
+
+    /// <summary>Erlaeuterung hinter einer Einstellung in der aktuellen Sprache; fehlt die englische, die deutsche.</summary>
+    private static string? TrailingFor(string path) =>
+        L.English && TrailingEnglish.TryGetValue(path, out var english) ? english
+        : Trailing.TryGetValue(path, out var german) ? german : null;
+
+    /// <summary>Kommentarzeilen vor einem Abschnitt in der aktuellen Sprache; fehlen die englischen, die deutschen.</summary>
+    private static string[]? LeadingFor(string name) =>
+        L.English && LeadingEnglish.TryGetValue(name, out var english) ? english
+        : Leading.TryGetValue(name, out var german) ? german : null;
 
     /// <summary>
     /// Kommentarzeilen mit allen Platzhaltern - aus denselben Listen, aus denen auch --list-tags
@@ -190,17 +351,17 @@ internal static class ConfigWriter
             return list.Select(r => $"{r.Tag.PadRight(width)}  {r.Description}");
         }
 
-        yield return PlaceholderHeading;
+        yield return L.T(PlaceholderHeading, PlaceholderHeadingEnglish);
         foreach (var line in Table(ValueResolver.BuiltIns.Select(b => ($"{{{b.Name}}}", b.Description))))
         {
             yield return line;
         }
-        yield return DrivePlaceholderHeading;
+        yield return L.T(DrivePlaceholderHeading, DrivePlaceholderHeadingEnglish);
         foreach (var line in Table(ValueResolver.DriveTags))
         {
             yield return line;
         }
-        yield return GenericPlaceholderHeading;
+        yield return L.T(GenericPlaceholderHeading, GenericPlaceholderHeadingEnglish);
         foreach (var line in Table(ValueResolver.GenericTags))
         {
             yield return line;
@@ -213,7 +374,7 @@ internal static class ConfigWriter
         var root = JsonSerializer.SerializeToNode(config, options)!.AsObject();
         var text = new StringBuilder();
 
-        foreach (var line in Header)
+        foreach (var line in CurrentHeader)
         {
             text.Append("// ").AppendLine(line);
         }
@@ -234,7 +395,7 @@ internal static class ConfigWriter
                 text.AppendLine("  //");
             }
 
-            if (Leading.TryGetValue(name, out var leading))
+            if (LeadingFor(name) is { } leading)
             {
                 foreach (var line in leading)
                 {
@@ -300,7 +461,7 @@ internal static class ConfigWriter
                     // Die Gruppen der Rechner: eine je Zeile, sonst stuende alles in einer einzigen langen.
                     if (childValue is JsonArray groups && groups.Count > 0 && $"{name}.{childName}".Equals("hosts.groups", StringComparison.OrdinalIgnoreCase))
                     {
-                        text.Append("    // ").AppendLine(Trailing["hosts.groups"]);
+                        text.Append("    // ").AppendLine(TrailingFor("hosts.groups"));
                         text.AppendLine($"    {Quote(childName)}: [");
                         for (var g = 0; g < groups.Count; g++)
                         {
@@ -356,7 +517,7 @@ internal static class ConfigWriter
     private static void AppendLine(StringBuilder text, string indent, string content, string path)
     {
         text.Append(indent).Append(content);
-        if (Trailing.TryGetValue(path, out var comment))
+        if (TrailingFor(path) is { } comment)
         {
             text.Append("  // ").Append(comment);
         }
@@ -403,7 +564,8 @@ internal static class ConfigWriter
                     var comment = line[(i + 2)..].Trim();
                     // Die Platzhalter-Liste der Beispielkonfiguration (--with-placeholders) zaehlt als Standard.
                     var isPlaceholderList = comment.Length == 0 || comment.StartsWith('{')
-                        || comment is PlaceholderHeading or DrivePlaceholderHeading or GenericPlaceholderHeading;
+                        || comment is PlaceholderHeading or DrivePlaceholderHeading or GenericPlaceholderHeading
+                            or PlaceholderHeadingEnglish or DrivePlaceholderHeadingEnglish or GenericPlaceholderHeadingEnglish;
                     if (!isPlaceholderList && !StandardComments.Contains(comment))
                     {
                         return true;

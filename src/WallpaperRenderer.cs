@@ -108,7 +108,7 @@ public static class WallpaperRenderer
         using var pictures = new PictureSet();
         foreach (var line in lines.Where(l => l.Kind == LineKind.Image))
         {
-            if (TryLoadPicture(line.Value, "Bild-Zeile") is { } picture)
+            if (TryLoadPicture(line.Value, L.T("Bild-Zeile", "Image row")) is { } picture)
             {
                 pictures.Add(line, picture);
             }
@@ -125,7 +125,8 @@ public static class WallpaperRenderer
             }
             else
             {
-                Console.Error.WriteLine($"Warnung: QR-Code \"{line.Label}\" lässt sich nicht erzeugen (Text zu lang?) – die Zeile entfällt.");
+                Console.Error.WriteLine(L.T($"Warnung: QR-Code \"{line.Label}\" lässt sich nicht erzeugen (Text zu lang?) – die Zeile entfällt.",
+                    $"Warning: QR code \"{line.Label}\" cannot be generated (text too long?) – the row is omitted."));
             }
         }
         lines = lines.Where(l => l.Kind != LineKind.Qr || qrCodes.ContainsKey(l)).ToList();
@@ -443,7 +444,8 @@ public static class WallpaperRenderer
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Warnung: Overlay \"{overlay.Path}\": ungültiger Pfad ({ex.Message}) – wird ausgelassen.");
+                Console.Error.WriteLine(L.T($"Warnung: Overlay \"{overlay.Path}\": ungültiger Pfad ({ex.Message}) – wird ausgelassen.",
+                    $"Warning: overlay \"{overlay.Path}\": invalid path ({ex.Message}) – skipped."));
                 continue;
             }
             if (path == null)
@@ -525,7 +527,7 @@ public static class WallpaperRenderer
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Warnung: Bereich \"{zone.Title}\": {ex.Message} – wird ausgelassen.");
+                Console.Error.WriteLine(L.T($"Warnung: Bereich \"{zone.Title}\": {ex.Message} – wird ausgelassen.", $"Warning: zone \"{zone.Title}\": {ex.Message} – skipped."));
             }
         }
     }
@@ -560,7 +562,7 @@ public static class WallpaperRenderer
     {
         if (!File.Exists(path))
         {
-            Console.Error.WriteLine($"Warnung: {what}: Bild nicht gefunden: {path} – wird ausgelassen.");
+            Console.Error.WriteLine(L.T($"Warnung: {what}: Bild nicht gefunden: {path} – wird ausgelassen.", $"Warning: {what}: image not found: {path} – skipped."));
             return null;
         }
         Bitmap? copy = null;
@@ -581,7 +583,7 @@ public static class WallpaperRenderer
         catch (Exception ex)
         {
             copy?.Dispose();
-            Console.Error.WriteLine($"Warnung: {what}: Bild nicht lesbar: {path} ({ex.Message}) – wird ausgelassen.");
+            Console.Error.WriteLine(L.T($"Warnung: {what}: Bild nicht lesbar: {path} ({ex.Message}) – wird ausgelassen.", $"Warning: {what}: image not readable: {path} ({ex.Message}) – skipped."));
             return null;
         }
     }
@@ -986,8 +988,9 @@ public static class WallpaperRenderer
             }
             return Color.FromArgb((int)(value & 0xFF), (int)(value >> 24), (int)((value >> 16) & 0xFF), (int)((value >> 8) & 0xFF));
         }
-        throw new InvalidOperationException(
-            $"Konfiguration: '{hex}' bei {settingName} ist keine gueltige Farbe (erwartet #RRGGBB oder #RRGGBBAA).");
+        throw new InvalidOperationException(L.T(
+            $"Konfiguration: '{hex}' bei {settingName} ist keine gueltige Farbe (erwartet #RRGGBB oder #RRGGBBAA).",
+            $"Configuration: '{hex}' at {settingName} is not a valid color (expected #RRGGBB or #RRGGBBAA)."));
     }
 
     private static Bitmap LoadBaseImage(string? baseImagePath, Color fallbackBackground, MonitorTarget monitor)
@@ -1121,10 +1124,13 @@ public static class WallpaperRenderer
             }
         }
 
-        throw new InvalidOperationException(
+        throw new InvalidOperationException(L.T(
             "Auf diesem System ist keine einzige Systemschrift registriert - " +
             "das ist z.B. auf sehr schlanken Windows Server Core-Installationen ohne 'Desktop Experience' " +
-            "moeglich. Bitte das Feature 'Desktop Experience' bzw. mindestens ein Sprachpaket/Schriftpaket installieren.");
+            "moeglich. Bitte das Feature 'Desktop Experience' bzw. mindestens ein Sprachpaket/Schriftpaket installieren.",
+            "Not a single system font is registered on this system - " +
+            "this can happen e.g. on very lean Windows Server Core installations without 'Desktop Experience'. " +
+            "Please install the 'Desktop Experience' feature or at least one language pack/font pack."));
     }
 
     private static Font? TryCreateFont(FontFamily family, float size, FontStyle style)

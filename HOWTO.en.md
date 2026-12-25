@@ -54,6 +54,7 @@ Technical background, license notes and the comparison with PowerBGInfo are in
 - **Lock screen** – the panel on the lock screen as well, with its own profile (`--lockscreen`).
 - **Group policy (ADMX)** – set the configuration and the update folder centrally (`policies/`).
 - **Terminal server mode** – one service serves all sessions (RDS, Citrix), without a task per user (`--register-service`).
+- **German and English** – messages, log, help and editor follow the Windows language or `language`.
 - **Values from the network** – `{http:…}` takes a value from an HTTP response or a JSON field, e.g.
   the responsible support person from the CMDB.
 - **Reacts to resolution changes** – in watch mode (`--watch`) the wallpaper is re-rendered
@@ -254,6 +255,7 @@ BGInfo-Reloaded.exe --config BGInfo-Reloaded.sample.json --preview preview.png
 | `--update-source <git-url> [--branch main]` | fetch the source code and rebuild locally |
 | `--version` | show the version |
 | `--help` | show help |
+| `--language de` / `--language en` | language of the output for this call (before `language` of the configuration and the Windows language) – see “Language” |
 
 `--config` can be combined with the normal run, `--preview`, `--watch` and `--register-task`.
 
@@ -472,6 +474,34 @@ slider with number field “Gesamt-Deckkraft”.
 - An invalid format or an unknown culture falls back to the default.
 - In the editor: tab “Aussehen”, section “Datum und Zahlen”, with an example line.
 
+### Language (`language`)
+
+Since 2.32.0 the exe and the editor speak German and English: messages, log, help, `--list-tags`, the comments
+written into the configuration when saving, and the editor's user interface. Which language applies:
+
+1. `--language de` or `--language en` on the command line,
+2. `"language": "de"` or `"en"` in the configuration (in the editor: tab "Datei und Felder" / "File and fields"),
+3. otherwise the display language of Windows – German if Windows displays German, English otherwise.
+
+The editor has its own choice on the right of the toolbar (Auto/DE/EN, under » in a narrow window); it applies after restarting the
+editor. Messages before the configuration is loaded (header line, search for the file) follow `--language` or
+Windows.
+
+What does **not** depend on the language:
+
+- Yes/no values are always `true`/`false` since 2.32.0 (`{pendingreboot}`, `{secureboot}`, `{virtual}` – there
+  e.g. `true (VMware)`). Conditions from older files with `ja`, `nein`, `aktiv`, `aus` keep working
+  (`"{virtual} = ja*"` matches `true (VMware)`); write new conditions with `true`/`false`.
+- Windows values that exist in both languages are shown in the chosen language, but conditions match both:
+  `{systemtype}` Domänencontroller/Domain controller, `{session}` Konsole/Console, `{chassis}` Sonstige/Other,
+  `{nettype}` WLAN/Wi-Fi, `{profile}` Standardprofil/Default profile. So `"{systemtype} = Domain controller"` also
+  matches on a German computer. A whole word at the start of the comparison is translated (also followed by `*`),
+  not part of a word like `Dom*`. As a profile name `Default profile` counts like `Standardprofil` everywhere
+  (`lockScreen.profile`, `monitors.layouts`, host groups).
+- Dates, numbers and the uptime still follow `format` (see above).
+- The inventory report is always English (schema 2).
+- Your own texts in the configuration (headings, labels) stay as written.
+
 ### Splitting a value into several lines (`split`)
 
 If a placeholder returns several entries in one text – several graphics adapters, DNS servers,
@@ -518,8 +548,8 @@ example, or a pending restart in orange:
     { "when": "{percent} > 90", "color": "#FF5050", "barColor": "#FF5050" },   // above 90 %: red
     { "when": "{percent} > 75", "color": "#FFB000", "barColor": "#FFB000" }    // above 75 %: orange
 ] }
-{ "label": "Restart", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = ja", "color": "#FFB000" } ] }
-{ "label": "Secure Boot", "value": "{secureboot}", "colorWhen": [ { "when": "{secureboot} = aus", "color": "#FF5050", "labelColor": "#FF5050" } ] }
+{ "label": "Restart", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = true", "color": "#FFB000" } ] }
+{ "label": "Secure Boot", "value": "{secureboot}", "colorWhen": [ { "when": "{secureboot} = false", "color": "#FF5050", "labelColor": "#FF5050" } ] }
 { "label": "Last update", "value": "{lastupdate}", "colorWhen": [ { "when": "{lastupdatedays} > 30", "color": "#FFE070" } ] }
 ```
 
@@ -749,14 +779,14 @@ monitors and a small one on the road:
   "layouts": [
     { "when": "{monitorcount} >= 3", "profile": "Desk" },
     { "when": "{externalmonitors} > 0", "profile": "Docked" },
-    { "when": "{monitorcount} = 1", "profile": "Standardprofil" }
+    { "when": "{monitorcount} = 1", "profile": "Default profile" }
   ]
 }
 ```
 
 - Conditions as in `when` of a row; `{monitorcount}` (number of monitors) and `{externalmonitors}`
   (number of the ones not built in) fit here.
-- `profile`: a profile from `profiles` of this file, `Standardprofil` for the file without a profile.
+- `profile`: a profile from `profiles` of this file, `Default profile` (or `Standardprofil`) for the file without a profile.
 - Evaluated after the host group and exactly one level deep: the rules are in the default profile (or
   in the group's profile), those of the chosen profile are not checked again. For a group with its own
   file (`config`) the rules and profiles of that file apply.
@@ -982,11 +1012,11 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{hostname}`, `{fqdn}` | computer name, fully qualified name |
 | `{user}`, `{username}`, `{domain}` | `DOMAIN\user`, user only, domain only |
 | `{machinedomain}`, `{logonserver}` | domain or workgroup of the machine, logon server |
-| `{systemtype}` | role of the machine: workstation, server or domain controller |
+| `{systemtype}` | role of the machine: `Workstation`, `Server` or `Domain controller` (German `Domänencontroller`) |
 | `{ipv4}`, `{ipv6}` | first IPv4 or IPv6 address of an active network adapter |
 | `{subnet}` | subnet mask of the IPv4 address (e.g. `255.255.255.0`) |
 | `{mac}`, `{gateway}`, `{dns}`, `{dhcp}` | MAC address, default gateway, DNS servers, DHCP server |
-| `{nic}`, `{netspeed}`, `{nettype}` | name, speed and type (Ethernet/WLAN) of the active network adapter |
+| `{nic}`, `{netspeed}`, `{nettype}` | name, speed and type (Ethernet/Wi-Fi, German WLAN) of the active network adapter |
 | `{os}`, `{osversion}`, `{displayversion}`, `{build}`, `{arch}` | Windows name, version, release (e.g. `24H2`), build, architecture |
 | `{boot}`, `{uptime}` | last system start, uptime since then |
 | `{timezone}` | time zone |
@@ -997,14 +1027,14 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{manufacturer}`, `{model}` | manufacturer, model |
 | `{allips}` | all IPv4 addresses of the active adapters |
 | `{adsite}`, `{ou}` | Active Directory site and OU path of the machine (e.g. `Berlin/Clients`) |
-| `{session}`, `{rdpclient}` | type of session (console/RDP), name of the RDP client |
+| `{session}`, `{rdpclient}` | type of session (Console/RDP, German Konsole), name of the RDP client |
 | `{language}`, `{installdate}` | display language and installation date of Windows |
-| `{lastupdate}`, `{pendingreboot}` | most recently installed Windows update with KB number; whether a restart is pending (`ja`/`nein`) |
+| `{lastupdate}`, `{pendingreboot}` | most recently installed Windows update with KB number; whether a restart is pending (`true`/`false`) |
 | `{lastupdatedays}` | days since the most recently installed update, as a number (for `when`/`colorWhen`, e.g. `{lastupdatedays} > 30`) |
 | `{lastbsod}` | time of the last blue screen according to the event log (event 1001, BugCheck); empty if there was none – see “Event log” |
 | `{unexpectedshutdowns}` | number of unexpected shutdowns in the last 7 days (Kernel-Power 41), as a number |
-| `{secureboot}`, `{antivirus}` | Secure Boot (`aktiv`/`aus`), registered antivirus (client Windows only) |
-| `{virtual}`, `{chassis}` | virtual machine (`ja (VMware)`/`nein`), form factor (desktop, notebook, server …) |
+| `{secureboot}`, `{antivirus}` | Secure Boot (`true`/`false`), registered antivirus (client Windows only) |
+| `{virtual}`, `{chassis}` | virtual machine (`true (VMware)`/`false`), form factor (Desktop, Notebook, Tablet, Server, Other – German Sonstige) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | asset tag, UUID and BIOS date |
 | `{gpu}`, `{disk}` | graphics card, physical disks with size |
 | `{rampercent}`, `{battery}` | used memory and battery level in percent |
@@ -1013,7 +1043,7 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{now}` | current date and time |
 | `{appversion}` | version of BGInfo-Reloaded |
 | `{configversion}` | version of the configuration file – the value of `"version"` at the very top of the file |
-| `{profile}` | the profile that applies on this machine (see [Profiles](#profiles-several-configurations-in-one-file-profiles)), otherwise `Standardprofil`; in the editor the one being edited |
+| `{profile}` | the profile that applies on this machine (see [Profiles](#profiles-several-configurations-in-one-file-profiles)), otherwise `Default profile` (German `Standardprofil`); in the editor the one being edited |
 
 **Generic – for extending without a rebuild**
 
@@ -1156,11 +1186,11 @@ The comparison operator is only looked for outside of `{…}`; the first one app
 hardware (`{virtual}` yields the German values `nein` or `ja (…)`):
 
 ```json
-{ "block": "Physical", "when": "{virtual} = nein" },
+{ "block": "Physical", "when": "{virtual} = false" },
   { "label": "Form factor", "value": "{chassis}" },
   { "label": "BIOS date", "value": "{biosdate}" },
 { "endBlock": true },
-{ "block": "VMs only", "when": "{virtual} = ja*" },
+{ "block": "VMs only", "when": "{virtual} = true*" },
   { "label": "Hypervisor", "value": "{virtual}" },
 { "endBlock": true }
 ```
@@ -1367,11 +1397,11 @@ share. It is off by default.
 - To try it: `BGInfo-Reloaded.exe --export-inventory report.json --config …`, or "Bericht dieses
   Rechners speichern…" in the editor.
 
-**Structure (JSON, schema 1)** – fields are only added; if a meaning changes, `schema` goes up:
+**Structure (JSON, schema 2)** – fields are only added; if a meaning changes, `schema` goes up:
 
 | Field | Content |
 |---|---|
-| `schema` | version of this structure (1) |
+| `schema` | version of this structure: 2 since 2.32.0 (values always English, yes/no as `true`/`false`); 1 up to 2.31 (German values, `ja`/`nein`) |
 | `source`, `version` | `BGInfo-Reloaded` and the program version |
 | `generated` | time in UTC, `yyyy-MM-ddTHH:mm:ssZ` |
 | `host`, `fqdn` | machine name and full name |

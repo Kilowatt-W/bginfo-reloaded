@@ -136,12 +136,12 @@
     // Filter (fuer jede Art von Eintrag, alle angegebenen muessen zutreffen):
     //   onlyOn / notOn = Muster fuer Rechnernamen, when = Bedingung mit Platzhaltern
     { "label": "Rolle", "value": "{systemtype}", "when": "{systemtype} != Workstation" },
-    { "label": "Neustart ausstehend", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = ja", "color": "#FFB000" } ] },
+    { "label": "Neustart ausstehend", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = true", "color": "#FFB000" } ] },
     { "label": "Letztes Update", "value": "{lastupdate}", "colorWhen": [ { "when": "{lastupdatedays} > 30", "color": "#FFE070" } ] },   // > >= < <= vergleichen Zahlen
     { "label": "DHCP-Server", "value": "{dhcp}", "notOn": ["SRV-*"], "hideIfEmpty": true },
     // Block: der Inhalt bis "endBlock" erscheint nur, wenn der Filter des Blockanfangs zutrifft
     // (onlyOn / notOn / when) - hier nur auf echter Hardware, nicht auf virtuellen Maschinen.
-    { "block": "Blech", "when": "{virtual} = nein" },
+    { "block": "Blech", "when": "{virtual} = false" },
       { "label": "Bauform", "value": "{chassis}" },
       { "label": "BIOS-Datum", "value": "{biosdate}" },
     { "endBlock": true },

@@ -24,18 +24,20 @@ public static class TagList
             var rows = ValueResolver.ListWmiClass(className);
             if (rows.Count == 0)
             {
-                throw new InvalidOperationException($"WMI-Klasse '{className}' liefert keine Instanz (Name pruefen, z.B. Win32_BIOS).");
+                throw new InvalidOperationException(L.T($"WMI-Klasse '{className}' liefert keine Instanz (Name pruefen, z.B. Win32_BIOS).",
+                    $"WMI class '{className}' returns no instance (check the name, e.g. Win32_BIOS)."));
             }
-            PrintSection($"WMI-KLASSE {className} (erste Instanz)", rows.Select(r => (r.Tag, "", r.Value)));
+            PrintSection(L.T($"WMI-KLASSE {className} (erste Instanz)", $"WMI CLASS {className} (first instance)"), rows.Select(r => (r.Tag, "", r.Value)));
         }
         else if (filter.StartsWith("reg:", StringComparison.OrdinalIgnoreCase))
         {
             var keyPath = filter[4..].Trim();
-            PrintSection($"REGISTRY-SCHLUESSEL {keyPath}", ValueResolver.ListRegistryKey(keyPath).Select(r => (r.Tag, "", r.Value)));
+            PrintSection(L.T($"REGISTRY-SCHLUESSEL {keyPath}", $"REGISTRY KEY {keyPath}"), ValueResolver.ListRegistryKey(keyPath).Select(r => (r.Tag, "", r.Value)));
         }
         else
         {
-            throw new ArgumentException("--list-tags kennt nur: (ohne Angabe), wmi:<Klasse> oder reg:<Schluessel>");
+            throw new ArgumentException(L.T("--list-tags kennt nur: (ohne Angabe), wmi:<Klasse> oder reg:<Schluessel>",
+                "--list-tags only accepts: (nothing), wmi:<class> or reg:<key>"));
         }
     }
 
@@ -47,11 +49,11 @@ public static class TagList
 
         if (config.Fields.Count > 0)
         {
-            PrintSection($"EIGENE FELDER ({loadedFrom})",
+            PrintSection(L.T($"EIGENE FELDER ({loadedFrom})", $"CUSTOM FIELDS ({loadedFrom})"),
                 config.Fields.Select(f => ($"{{{f.Key}}}", f.Value, resolver.Expand($"{{{f.Key}}}"))));
         }
 
-        PrintSection("EINGEBAUTE PLATZHALTER",
+        PrintSection(L.T("EINGEBAUTE PLATZHALTER", "BUILT-IN PLACEHOLDERS"),
             ValueResolver.BuiltIns.Select(b => ($"{{{b.Name}}}", b.Description, resolver.Expand($"{{{b.Name}}}"))));
 
         var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
@@ -61,7 +63,8 @@ public static class TagList
             var values = drives.Select(d => SystemInfoCollector.FormatDrive(d, tag));
             driveRows.Add((tag, description, string.Join(" | ", values)));
         }
-        PrintSection("LAUFWERKE (nur in Zeilen mit \"drives\": true, ein Wert je Festplatte)", driveRows);
+        PrintSection(L.T("LAUFWERKE (nur in Zeilen mit \"drives\": true, ein Wert je Festplatte)",
+            "DRIVES (only in rows with \"drives\": true, one value per disk)"), driveRows);
 
         // Zu einigen generischen Quellen ein ausgerechnetes Beispiel; die Liste selbst steht im ValueResolver.
         var examples = new Dictionary<string, string>
@@ -69,18 +72,18 @@ public static class TagList
             ["{filever:Pfad}"] = @"{filever:%WINDIR%\explorer.exe}",
             ["{name,20}  {name,20...}  {name,-8}"] = "{os,20...}",
             ["{now:Format}"] = "{now:dd.MM.yyyy HH:mm}",
-            ["{uptime:Format}"] = "{uptime:d' Tage 'h' Std.'}"
+            ["{uptime:Format}"] = L.T("{uptime:d' Tage 'h' Std.'}", "{uptime:d' days 'h' hrs'}")
         };
-        PrintSection("GENERISCHE QUELLEN (Beispiele)", ValueResolver.GenericTags.Select(t =>
+        PrintSection(L.T("GENERISCHE QUELLEN (Beispiele)", "GENERIC SOURCES (examples)"), ValueResolver.GenericTags.Select(t =>
             (t.Tag, t.Description, examples.TryGetValue(t.Tag, out var example) ? $"{resolver.Expand(example)}  ({example})" : "")));
 
-        PrintSection("UMGEBUNGSVARIABLEN",
+        PrintSection(L.T("UMGEBUNGSVARIABLEN", "ENVIRONMENT VARIABLES"),
             Environment.GetEnvironmentVariables().Cast<DictionaryEntry>()
                 .OrderBy(e => (string)e.Key, StringComparer.OrdinalIgnoreCase)
                 .Select(e => ($"{{env:{e.Key}}}", "", e.Value?.ToString() ?? "")));
 
         Console.WriteLine();
-        Console.WriteLine("Weitere Werte nachschlagen:");
+        Console.WriteLine(L.T("Weitere Werte nachschlagen:", "Look up more values:"));
         Console.WriteLine("  BGInfo-Reloaded.exe --list-tags wmi:Win32_ComputerSystem");
         Console.WriteLine(@"  BGInfo-Reloaded.exe --list-tags ""reg:HKLM\SOFTWARE\Microsoft\Windows NT\CurrentVersion""");
     }

@@ -96,7 +96,8 @@ public static class InfoText
             }
             if (!opened)
             {
-                throw new InvalidOperationException("Die Zwischenablage ist von einem anderen Programm belegt.");
+                throw new InvalidOperationException(L.T("Die Zwischenablage ist von einem anderen Programm belegt.",
+                    "The clipboard is in use by another program."));
             }
             try
             {
@@ -105,7 +106,7 @@ public static class InfoText
                 var memory = GlobalAlloc(GMEM_MOVEABLE, (UIntPtr)bytes);
                 if (memory == IntPtr.Zero)
                 {
-                    throw new OutOfMemoryException("Kein Speicher für die Zwischenablage.");
+                    throw new OutOfMemoryException(L.T("Kein Speicher für die Zwischenablage.", "No memory for the clipboard."));
                 }
                 var target = GlobalLock(memory);
                 Marshal.Copy(text.ToCharArray(), 0, target, text.Length);
@@ -114,7 +115,8 @@ public static class InfoText
                 if (SetClipboardData(CF_UNICODETEXT, memory) == IntPtr.Zero)
                 {
                     GlobalFree(memory);
-                    throw new InvalidOperationException($"Zwischenablage: Fehler {Marshal.GetLastWin32Error()}.");
+                    var error = Marshal.GetLastWin32Error();
+                    throw new InvalidOperationException(L.T($"Zwischenablage: Fehler {error}.", $"Clipboard: error {error}."));
                 }
                 // Ab hier gehoert der Speicher der Zwischenablage.
             }
@@ -142,10 +144,12 @@ public static class InfoText
     public const string ToggleShortcutName = "Systeminfos aus-einblenden.lnk";
 
     /// <summary>Die Verknuepfungen im Startmenue des Benutzers: Dateiname, Argument, Beschreibung.</summary>
-    private static readonly (string Name, string Argument, string Description)[] Shortcuts =
+    private static (string Name, string Argument, string Description)[] Shortcuts => new[]
     {
-        (ShortcutName, "--copy-info", "Systeminfos dieses Rechners in die Zwischenablage kopieren (BGInfo-Reloaded)"),
-        (ToggleShortcutName, "--toggle", "Systeminfos auf dem Hintergrund aus- bzw. wieder einblenden (BGInfo-Reloaded)")
+        (ShortcutName, "--copy-info", L.T("Systeminfos dieses Rechners in die Zwischenablage kopieren (BGInfo-Reloaded)",
+            "Copy the system info of this computer to the clipboard (BGInfo-Reloaded)")),
+        (ToggleShortcutName, "--toggle", L.T("Systeminfos auf dem Hintergrund aus- bzw. wieder einblenden (BGInfo-Reloaded)",
+            "Hide or show the system info on the background (BGInfo-Reloaded)"))
     };
 
     private static string StartMenuPath(string name) => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), name);
@@ -159,7 +163,7 @@ public static class InfoText
     /// </summary>
     public static List<string> RegisterShortcut(string? configSource)
     {
-        var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Pfad der exe nicht ermittelbar.");
+        var exe = Environment.ProcessPath ?? throw new InvalidOperationException(L.T("Pfad der exe nicht ermittelbar.", "Path of the exe cannot be determined."));
         var config = "";
         if (!string.IsNullOrWhiteSpace(configSource))
         {
@@ -167,7 +171,8 @@ public static class InfoText
             config = $" --config \"{(isUrl ? configSource : Path.GetFullPath(configSource))}\"";
         }
 
-        var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException("WScript.Shell ist auf diesem Rechner nicht verfügbar.");
+        var shellType = Type.GetTypeFromProgID("WScript.Shell") ?? throw new InvalidOperationException(L.T("WScript.Shell ist auf diesem Rechner nicht verfügbar.",
+            "WScript.Shell is not available on this computer."));
         dynamic shell = Activator.CreateInstance(shellType)!;
         var created = new List<string>();
         try

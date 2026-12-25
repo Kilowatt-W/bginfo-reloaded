@@ -33,13 +33,16 @@ public static class RunLog
         }
 
         // Synchronisiert: der Dienst schreibt aus mehreren Threads (je Sitzung einer).
-        Console.SetOut(TextWriter.Synchronized(new TeeWriter(Console.Out, "INFO  ")));
-        Console.SetError(TextWriter.Synchronized(new TeeWriter(Console.Error, "FEHLER")));
-        Append("INFO  ", $"--- Start {Environment.UserDomainName}\\{Environment.UserName}: {(args.Length > 0 ? string.Join(' ', args) : "(ohne Argumente)")}");
+        Console.SetOut(TextWriter.Synchronized(new TeeWriter(Console.Out, error: false)));
+        Console.SetError(TextWriter.Synchronized(new TeeWriter(Console.Error, error: true)));
+        Append(Level(false), $"--- Start {Environment.UserDomainName}\\{Environment.UserName}: {(args.Length > 0 ? string.Join(' ', args) : L.T("(ohne Argumente)", "(no arguments)"))}");
     }
 
     public static void Finish(int exitCode) =>
-        Append(exitCode == 0 ? "INFO  " : "FEHLER", $"--- Ende, Exit-Code {exitCode}");
+        Append(Level(exitCode != 0), L.T($"--- Ende, Exit-Code {exitCode}", $"--- End, exit code {exitCode}"));
+
+    /// <summary>Kennung der Zeile im Log (gleich breit) - erst beim Schreiben, die Sprache kann sich im Lauf aendern.</summary>
+    private static string Level(bool error) => error ? L.T("FEHLER", "ERROR ") : "INFO  ";
 
     /// <summary>
     /// Haelt die Datei klein: ab 256 KB wird sie zu bginfo.log.old, es bleibt genau eine Vorgaengerdatei. Der
@@ -76,7 +79,7 @@ public static class RunLog
         }
     }
 
-    private sealed class TeeWriter(TextWriter inner, string level) : TextWriter
+    private sealed class TeeWriter(TextWriter inner, bool error) : TextWriter
     {
         private readonly StringBuilder _line = new();
 
@@ -92,7 +95,7 @@ public static class RunLog
                 _line.Clear();
                 if (text.Length > 0)
                 {
-                    Append(level, text);
+                    Append(Level(error), text);
                 }
             }
             else

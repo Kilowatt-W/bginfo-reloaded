@@ -46,32 +46,34 @@ public static class FolderUpdater
 
         if (AppConfig.IsUrl(folder))
         {
-            throw new InvalidOperationException(
+            throw new InvalidOperationException(L.T(
                 $"update.path '{folder}' ist eine URL - erwartet wird ein Ordner (lokal oder UNC-Share). " +
-                "Fuer Updates aus GitHub-Releases: \"update.repo\" bzw. --update --repo <owner/name>.");
+                "Fuer Updates aus GitHub-Releases: \"update.repo\" bzw. --update --repo <owner/name>.",
+                $"update.path '{folder}' is a URL - a folder (local or UNC share) is expected. " +
+                "For updates from GitHub releases: \"update.repo\" or --update --repo <owner/name>."));
         }
 
         var currentExe = Environment.ProcessPath
-            ?? throw new InvalidOperationException("Konnte den eigenen Programmpfad nicht ermitteln.");
+            ?? throw new InvalidOperationException(L.T("Konnte den eigenen Programmpfad nicht ermitteln.", "Could not determine the program's own path."));
         var ownDirectory = Path.GetDirectoryName(currentExe)!;
 
         if (!Directory.Exists(folder))
         {
-            log($"Warnung: Update-Ordner '{folder}' ist nicht erreichbar - kein Update geprueft.");
+            log(L.T($"Warnung: Update-Ordner '{folder}' ist nicht erreichbar - kein Update geprueft.", $"Warning: update folder '{folder}' is not reachable - no update checked."));
             return new FolderUpdateResult(0, false, false, Reachable: false);
         }
         if (string.Equals(Path.GetFullPath(folder).TrimEnd('\\'), ownDirectory.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
         {
             if (!quiet)
             {
-                log($"Update-Ordner '{folder}' ist der eigene Programmordner - nichts zu tun.");
+                log(L.T($"Update-Ordner '{folder}' ist der eigene Programmordner - nichts zu tun.", $"Update folder '{folder}' is the program's own folder - nothing to do."));
             }
             return new FolderUpdateResult(0, false, false, Reachable: true);
         }
 
         if (!quiet)
         {
-            log($"Update-Ordner: {folder}");
+            log(L.T($"Update-Ordner: {folder}", $"Update folder: {folder}"));
         }
 
         var changes = 0;
@@ -91,7 +93,7 @@ public static class FolderUpdater
             restartPending = true;
             if (!quiet)
             {
-                log($"{name}: bereits aktualisiert - die neue Version wird mit dem naechsten Start aktiv.");
+                log(L.T($"{name}: bereits aktualisiert - die neue Version wird mit dem naechsten Start aktiv.", $"{name}: already updated - the new version takes effect at the next start."));
             }
             return true;
         }
@@ -120,11 +122,11 @@ public static class FolderUpdater
 
         if (!quiet && changes == 0)
         {
-            log("Alles aktuell - nichts zu holen.");
+            log(L.T("Alles aktuell - nichts zu holen.", "Everything up to date - nothing to fetch."));
         }
         else if (checkOnly && changes > 0 && !quiet)
         {
-            log("Nur geprueft - --update ohne --check-only holt die genannten Dateien.");
+            log(L.T("Nur geprueft - --update ohne --check-only holt die genannten Dateien.", "Only checked - --update without --check-only fetches the files listed."));
         }
         return new FolderUpdateResult(changes, configUpdated, selfUpdated, Reachable: true, restartPending);
     }
@@ -150,7 +152,7 @@ public static class FolderUpdater
         {
             if (!onlyIfInstalled)
             {
-                log($"Warnung: im Update-Ordner '{folder}' liegt keine {name}.");
+                log(L.T($"Warnung: im Update-Ordner '{folder}' liegt keine {name}.", $"Warning: there is no {name} in the update folder '{folder}'."));
             }
             return 0;
         }
@@ -165,8 +167,9 @@ public static class FolderUpdater
         newer |= rebuilt;
         if (!quiet || newer)
         {
-            log($"{name}: installiert {(installedHere ? installed?.ToString() ?? "unbekannt" : "nicht vorhanden")}, verfuegbar {available?.ToString() ?? "unbekannt (keine Dateiversion)"}"
-                + (rebuilt ? " - gleiche Version, aber neuere Datei (Datum und Groesse weichen ab)" : ""));
+            log(L.T($"{name}: installiert {(installedHere ? installed?.ToString() ?? "unbekannt" : "nicht vorhanden")}, verfuegbar {available?.ToString() ?? "unbekannt (keine Dateiversion)"}",
+                    $"{name}: installed {(installedHere ? installed?.ToString() ?? "unknown" : "not present")}, available {available?.ToString() ?? "unknown (no file version)"}")
+                + (rebuilt ? L.T(" - gleiche Version, aber neuere Datei (Datum und Groesse weichen ab)", " - same version, but newer file (date and size differ)") : ""));
         }
         if (!newer)
         {
@@ -174,7 +177,7 @@ public static class FolderUpdater
         }
         if (checkOnly)
         {
-            log(rebuilt ? "  -> neuere Datei gleicher Version verfuegbar" : $"  -> neuere Version {available} verfuegbar");
+            log(rebuilt ? L.T("  -> neuere Datei gleicher Version verfuegbar", "  -> newer file of the same version available") : L.T($"  -> neuere Version {available} verfuegbar", $"  -> newer version {available} available"));
             return 1;
         }
 
@@ -189,17 +192,17 @@ public static class FolderUpdater
             // Pruefen und Kopieren noch ausgetauscht werden.
             if (installedHere && RejectedSignature(local, staged) is { } reason)
             {
-                log($"Warnung: {name} {available} aus '{folder}' NICHT eingespielt - {reason}.");
+                log(L.T($"Warnung: {name} {available} aus '{folder}' NICHT eingespielt - {reason}.", $"Warning: {name} {available} from '{folder}' NOT installed - {reason}."));
                 File.Delete(staged);
                 return 0;
             }
             ExecutableSwap.Replace(local, staged);
-            log($"  -> {name} auf {available} aktualisiert, aktiv ab dem naechsten Start");
+            log(L.T($"  -> {name} auf {available} aktualisiert, aktiv ab dem naechsten Start", $"  -> {name} updated to {available}, active from the next start"));
             return 1;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log($"Warnung: {name} konnte nicht aktualisiert werden ({ex.Message}).");
+            log(L.T($"Warnung: {name} konnte nicht aktualisiert werden ({ex.Message}).", $"Warning: {name} could not be updated ({ex.Message})."));
             try
             {
                 File.Delete(staged);
@@ -230,12 +233,13 @@ public static class FolderUpdater
         if (candidateSigner == null)
         {
             return CodeSignature.AnySigner(candidate) is { } invalid
-                ? $"ihre Signatur ({invalid}) ist ungueltig oder nicht vertrauenswuerdig; die installierte ist signiert von {installedSigner}"
-                : $"sie ist nicht signiert, die installierte schon ({installedSigner})";
+                ? L.T($"ihre Signatur ({invalid}) ist ungueltig oder nicht vertrauenswuerdig; die installierte ist signiert von {installedSigner}",
+                    $"its signature ({invalid}) is invalid or not trusted; the installed one is signed by {installedSigner}")
+                : L.T($"sie ist nicht signiert, die installierte schon ({installedSigner})", $"it is not signed, but the installed one is ({installedSigner})");
         }
         return string.Equals(candidateSigner, installedSigner, StringComparison.OrdinalIgnoreCase)
             ? null
-            : $"sie ist von {candidateSigner} signiert, die installierte von {installedSigner}";
+            : L.T($"sie ist von {candidateSigner} signiert, die installierte von {installedSigner}", $"it is signed by {candidateSigner}, the installed one by {installedSigner}");
     }
 
     private static int SyncBackgrounds(string folder, string ownDirectory, bool checkOnly, Action<string> log)
@@ -279,7 +283,7 @@ public static class FolderUpdater
         var name = Path.GetFileName(target);
         if (checkOnly)
         {
-            log($"{name}: {(exists ? "neuere Fassung" : "neu")} im Update-Ordner");
+            log(L.T($"{name}: {(exists ? "neuere Fassung" : "neu")} im Update-Ordner", $"{name}: {(exists ? "newer version" : "new")} in the update folder"));
             return 1;
         }
 
@@ -293,7 +297,7 @@ public static class FolderUpdater
             if (validate?.Invoke(staged) is { } problem)
             {
                 File.Delete(staged);
-                log($"Warnung: {name} aus dem Update-Ordner NICHT übernommen - {problem}");
+                log(L.T($"Warnung: {name} aus dem Update-Ordner NICHT übernommen - {problem}", $"Warning: {name} from the update folder NOT applied - {problem}"));
                 return 0;
             }
             if (exists && keepBackup)
@@ -301,12 +305,13 @@ public static class FolderUpdater
                 File.Copy(target, target + ".bak", overwrite: true);
             }
             File.Move(staged, target, overwrite: true);
-            log($"{name} {(exists ? "aktualisiert" : "geholt")}{(exists && keepBackup ? $" (vorherige Fassung: {name}.bak)" : "")}.");
+            log(L.T($"{name} {(exists ? "aktualisiert" : "geholt")}{(exists && keepBackup ? $" (vorherige Fassung: {name}.bak)" : "")}.",
+                $"{name} {(exists ? "updated" : "fetched")}{(exists && keepBackup ? $" (previous version: {name}.bak)" : "")}."));
             return 1;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            log($"Warnung: {name} konnte nicht geholt werden ({ex.Message}).");
+            log(L.T($"Warnung: {name} konnte nicht geholt werden ({ex.Message}).", $"Warning: {name} could not be fetched ({ex.Message})."));
             try
             {
                 File.Delete(staged);

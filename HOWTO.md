@@ -48,6 +48,7 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
 - **Sperrbildschirm** – das Panel auch auf dem Sperrbildschirm, mit eigenem Profil (`--lockscreen`).
 - **Gruppenrichtlinie (ADMX)** – Konfiguration und Update-Ordner zentral vorgeben (`policies/`).
 - **Terminalserver-Modus** – ein Dienst bedient alle Sitzungen (RDS, Citrix), ohne Task je Benutzer (`--register-service`).
+- **Deutsch und Englisch** – Meldungen, Log, Hilfe und Editor nach der Sprache von Windows oder `language`.
 - **Werte aus dem Netz** – `{http:…}` holt einen Wert aus einer HTTP-Antwort oder einem JSON-Feld,
   z. B. den zuständigen Betreuer aus der CMDB.
 - **Reagiert auf Auflösungswechsel** – im Überwachungsmodus (`--watch`) wird bei Änderung von
@@ -241,6 +242,7 @@ BGInfo-Reloaded.exe --register-task            4. künftig automatisch aktualisi
 | `--update-source <git-url> [--branch main]` | Quellcode holen und lokal neu bauen |
 | `--version` | Version anzeigen |
 | `--help` | Hilfe anzeigen |
+| `--language de` / `--language en` | Sprache der Ausgabe für diesen Aufruf (vor `language` der Konfiguration und der Sprache von Windows) – siehe „Sprache“ |
 
 `--config` lässt sich mit dem normalen Lauf, `--preview`, `--watch` und `--register-task` kombinieren.
 
@@ -458,6 +460,34 @@ Reiter „Aussehen“, Schieberegler mit Zahlenfeld „Gesamt-Deckkraft“.
 - Ein ungültiges Format oder eine unbekannte Kultur fällt auf den Standard zurück.
 - Im Editor: Reiter „Aussehen“, Abschnitt „Datum und Zahlen“, mit Beispielzeile.
 
+### Sprache (`language`)
+
+Seit 2.32.0 sprechen exe und Editor Deutsch und Englisch: Meldungen, Log, Hilfe, `--list-tags`, die Kommentare,
+die beim Speichern in die Konfiguration geschrieben werden, und die Oberfläche des Editors. Welche Sprache gilt:
+
+1. `--language de` bzw. `--language en` beim Aufruf,
+2. `"language": "de"` bzw. `"en"` in der Konfiguration (im Editor: Reiter „Datei und Felder“),
+3. sonst die Anzeigesprache von Windows – Deutsch, wenn Windows deutsch anzeigt, sonst Englisch.
+
+Der Editor hat dafür eine eigene Auswahl rechts in der Symbolleiste (Auto/DE/EN, bei schmalem Fenster unter »); sie gilt nach einem
+Neustart des Editors. Die Meldungen vor dem Laden der Konfiguration (Kopfzeile, Suche nach der Datei) folgen
+`--language` bzw. Windows.
+
+Was **nicht** von der Sprache abhängt:
+
+- Ja/Nein-Werte sind seit 2.32.0 immer `true`/`false` (`{pendingreboot}`, `{secureboot}`, `{virtual}` –
+  dort z. B. `true (VMware)`). Bedingungen aus älteren Dateien mit `ja`, `nein`, `aktiv`, `aus` gelten weiter
+  (`"{virtual} = ja*"` trifft `true (VMware)`); neue Bedingungen mit `true`/`false` schreiben.
+- Werte von Windows, die es in beiden Sprachen gibt, zeigt das Panel in der eingestellten Sprache, Bedingungen treffen
+  aber in beiden: `{systemtype}` Domänencontroller/Domain controller, `{session}` Konsole/Console, `{chassis}`
+  Sonstige/Other, `{nettype}` WLAN/Wi-Fi, `{profile}` Standardprofil/Default profile. `"{systemtype} = Domain controller"`
+  trifft also auch auf einem deutschen Rechner. Übersetzt wird ein ganzes Wort am Anfang des Vergleichs (auch mit
+  `*` dahinter), nicht ein Wortteil wie `Dom*`. Als Profilname gilt `Default profile` überall wie `Standardprofil`
+  (`lockScreen.profile`, `monitors.layouts`, Rechnergruppen).
+- Datum, Zahlen und die Laufzeit richten sich weiter nach `format` (siehe oben).
+- Der Inventar-Bericht ist immer englisch (Schema 2).
+- Eigene Texte der Konfiguration (Überschriften, Bezeichnungen) bleiben, wie sie geschrieben sind.
+
 ### Wert auf mehrere Zeilen teilen (`split`)
 
 Liefert ein Platzhalter mehrere Angaben in einem Text – mehrere Grafikkarten, DNS-Server,
@@ -505,8 +535,8 @@ Rot oder ein ausstehender Neustart in Orange:
     { "when": "{percent} > 90", "color": "#FF5050", "barColor": "#FF5050" },   // über 90 %: rot
     { "when": "{percent} > 75", "color": "#FFB000", "barColor": "#FFB000" }    // über 75 %: orange
 ] }
-{ "label": "Neustart", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = ja", "color": "#FFB000" } ] }
-{ "label": "Secure Boot", "value": "{secureboot}", "colorWhen": [ { "when": "{secureboot} = aus", "color": "#FF5050", "labelColor": "#FF5050" } ] }
+{ "label": "Neustart", "value": "{pendingreboot}", "colorWhen": [ { "when": "{pendingreboot} = true", "color": "#FFB000" } ] }
+{ "label": "Secure Boot", "value": "{secureboot}", "colorWhen": [ { "when": "{secureboot} = false", "color": "#FF5050", "labelColor": "#FF5050" } ] }
 { "label": "Letztes Update", "value": "{lastupdate}", "colorWhen": [ { "when": "{lastupdatedays} > 30", "color": "#FFE070" } ] }
 ```
 
@@ -747,7 +777,7 @@ Monitoren und ein kleines unterwegs:
 
 - Bedingungen wie bei `when` einer Zeile; dazu passen `{monitorcount}` (Anzahl der Monitore) und
   `{externalmonitors}` (Anzahl der nicht eingebauten).
-- `profile`: ein Profil aus `profiles` dieser Datei, `Standardprofil` für die Datei ohne Profil.
+- `profile`: ein Profil aus `profiles` dieser Datei, `Standardprofil` (oder `Default profile`) für die Datei ohne Profil.
 - Ausgewertet wird nach der Rechnergruppe und genau eine Stufe tief: die Regeln stehen im
   Standardprofil (bzw. im Profil der Gruppe), die des gewählten Profils werden nicht mehr geprüft.
   Bei einer Gruppe mit eigener Datei (`config`) gelten die Regeln und Profile dieser Datei.
@@ -972,11 +1002,11 @@ stehen.
 | `{hostname}`, `{fqdn}` | Rechnername, voll qualifizierter Name |
 | `{user}`, `{username}`, `{domain}` | `DOMÄNE\Benutzer`, nur Benutzer, nur Domäne |
 | `{machinedomain}`, `{logonserver}` | Domäne bzw. Arbeitsgruppe des Rechners, Anmeldeserver |
-| `{systemtype}` | Rolle des Rechners: Workstation, Server oder Domänencontroller |
+| `{systemtype}` | Rolle des Rechners: Workstation, Server oder Domänencontroller (englisch Domain controller) |
 | `{ipv4}`, `{ipv6}` | erste IPv4- bzw. IPv6-Adresse eines aktiven Netzwerkadapters |
 | `{subnet}` | Subnetzmaske zur IPv4-Adresse (z. B. `255.255.255.0`) |
 | `{mac}`, `{gateway}`, `{dns}`, `{dhcp}` | MAC-Adresse, Standardgateway, DNS-Server, DHCP-Server |
-| `{nic}`, `{netspeed}`, `{nettype}` | Name, Geschwindigkeit und Art (Ethernet/WLAN) des aktiven Netzwerkadapters |
+| `{nic}`, `{netspeed}`, `{nettype}` | Name, Geschwindigkeit und Art (Ethernet/WLAN, englisch Wi-Fi) des aktiven Netzwerkadapters |
 | `{os}`, `{osversion}`, `{displayversion}`, `{build}`, `{arch}` | Windows-Name, Version, Release (z. B. `24H2`), Build, Architektur |
 | `{boot}`, `{uptime}` | letzter Systemstart, Laufzeit seitdem |
 | `{timezone}` | Zeitzone |
@@ -987,14 +1017,14 @@ stehen.
 | `{manufacturer}`, `{model}` | Hersteller, Modell |
 | `{allips}` | alle IPv4-Adressen der aktiven Adapter |
 | `{adsite}`, `{ou}` | Active-Directory-Standort und OU-Pfad des Rechners (z. B. `Berlin/Clients`) |
-| `{session}`, `{rdpclient}` | Art der Sitzung (Konsole/RDP), Name des RDP-Clients |
+| `{session}`, `{rdpclient}` | Art der Sitzung (Konsole/RDP, englisch Console), Name des RDP-Clients |
 | `{language}`, `{installdate}` | Anzeigesprache und Installationsdatum von Windows |
-| `{lastupdate}`, `{pendingreboot}` | zuletzt installiertes Windows-Update mit KB-Nummer; steht ein Neustart aus (`ja`/`nein`) |
+| `{lastupdate}`, `{pendingreboot}` | zuletzt installiertes Windows-Update mit KB-Nummer; steht ein Neustart aus (`true`/`false`) |
 | `{lastupdatedays}` | Tage seit dem zuletzt installierten Update, als Zahl (für `when`/`colorWhen`, z. B. `{lastupdatedays} > 30`) |
 | `{lastbsod}` | Zeitpunkt des letzten Bluescreens laut Ereignisprotokoll (Event 1001, BugCheck); leer, wenn keiner – siehe „Ereignisprotokoll“ |
 | `{unexpectedshutdowns}` | Anzahl unerwarteter Abschaltungen der letzten 7 Tage (Kernel-Power 41), als Zahl |
-| `{secureboot}`, `{antivirus}` | Secure Boot (`aktiv`/`aus`), registrierter Virenschutz (nur Client-Windows) |
-| `{virtual}`, `{chassis}` | virtuelle Maschine (`ja (VMware)`/`nein`), Bauform (Desktop, Notebook, Server …) |
+| `{secureboot}`, `{antivirus}` | Secure Boot (`true`/`false`), registrierter Virenschutz (nur Client-Windows) |
+| `{virtual}`, `{chassis}` | virtuelle Maschine (`true (VMware)`/`false`), Bauform (Desktop, Notebook, Tablet, Server, Sonstige – englisch Other) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | Asset-Tag, UUID und BIOS-Datum |
 | `{gpu}`, `{disk}` | Grafikkarte, physische Datenträger mit Größe |
 | `{rampercent}`, `{battery}` | belegter Arbeitsspeicher und Akkustand in Prozent |
@@ -1003,7 +1033,7 @@ stehen.
 | `{now}` | aktuelles Datum und Uhrzeit |
 | `{appversion}` | Version von BGInfo-Reloaded |
 | `{configversion}` | Version der Konfigurationsdatei – der Wert von `"version"` ganz oben in der Datei |
-| `{profile}` | das Profil, das auf diesem Rechner gilt (siehe [Profile](#profile-mehrere-konfigurationen-in-einer-datei-profiles)), sonst `Standardprofil`; im Editor das gerade bearbeitete |
+| `{profile}` | das Profil, das auf diesem Rechner gilt (siehe [Profile](#profile-mehrere-konfigurationen-in-einer-datei-profiles)), sonst `Standardprofil` (englisch `Default profile`); im Editor das gerade bearbeitete |
 
 **Generisch – zum Erweitern ohne Neubau**
 
@@ -1147,11 +1177,11 @@ Der Vergleichsoperator wird nur außerhalb von `{…}` gesucht; der erste gilt.
 Hardware sinnvoll sind:
 
 ```json
-{ "block": "Blech", "when": "{virtual} = nein" },
+{ "block": "Blech", "when": "{virtual} = false" },
   { "label": "Bauform", "value": "{chassis}" },
   { "label": "BIOS-Datum", "value": "{biosdate}" },
 { "endBlock": true },
-{ "block": "Nur VMs", "when": "{virtual} = ja*" },
+{ "block": "Nur VMs", "when": "{virtual} = true*" },
   { "label": "Hypervisor", "value": "{virtual}" },
 { "endBlock": true }
 ```
@@ -1364,11 +1394,11 @@ Ordner auf einem Share. Standardmäßig ist das aus.
 - Zum Ausprobieren: `BGInfo-Reloaded.exe --export-inventory bericht.json --config …` bzw. im Editor
   „Bericht dieses Rechners speichern…“.
 
-**Aufbau (JSON, Schema 1)** – Felder kommen nur dazu; ändert sich die Bedeutung, steigt `schema`:
+**Aufbau (JSON, Schema 2)** – Felder kommen nur dazu; ändert sich die Bedeutung, steigt `schema`:
 
 | Feld | Inhalt |
 |---|---|
-| `schema` | Version dieses Aufbaus (1) |
+| `schema` | Version dieses Aufbaus: 2 seit 2.32.0 (Werte immer englisch, Ja/Nein als `true`/`false`); 1 bis 2.31 (deutsche Werte, `ja`/`nein`) |
 | `source`, `version` | `BGInfo-Reloaded` und die Programmversion |
 | `generated` | Zeitpunkt in UTC, `yyyy-MM-ddTHH:mm:ssZ` |
 | `host`, `fqdn` | Rechnername und voller Name |

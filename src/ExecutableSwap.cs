@@ -17,7 +17,7 @@ public static class ExecutableSwap
     public static void ReplaceRunningExecutable(string newFilePath)
     {
         var currentExe = Environment.ProcessPath
-            ?? throw new InvalidOperationException("Konnte den eigenen Programmpfad nicht ermitteln.");
+            ?? throw new InvalidOperationException(L.T("Konnte den eigenen Programmpfad nicht ermitteln.", "Could not determine the program's own path."));
         Replace(currentExe, newFilePath);
     }
 
@@ -95,7 +95,7 @@ public static class ExecutableSwap
                     File.Delete(backupPath);
                     if (backupPath.StartsWith(currentExe + ".", StringComparison.OrdinalIgnoreCase))
                     {
-                        Console.WriteLine("Alte Version aus vorherigem Update aufgeraeumt.");
+                        Console.WriteLine(L.T("Alte Version aus vorherigem Update aufgeraeumt.", "Old version from a previous update cleaned up."));
                     }
                 }
                 catch

@@ -26,7 +26,7 @@ public static class AppTaskScheduler
     public static void Register(int refreshMinutes, string? configSource = null, bool watch = false)
     {
         var exePath = Environment.ProcessPath
-            ?? throw new InvalidOperationException("Konnte den eigenen Programmpfad nicht ermitteln.");
+            ?? throw new InvalidOperationException(L.T("Konnte den eigenen Programmpfad nicht ermitteln.", "Could not determine the program's own path."));
         var user = $"{Environment.UserDomainName}\\{Environment.UserName}";
 
         // Lokale/UNC-Pfade absolut machen - der Task startet spaeter mit einem anderen Arbeitsverzeichnis.
@@ -43,12 +43,14 @@ public static class AppTaskScheduler
         var logonArguments = watch ? $"{arguments} --watch".Trim() : arguments;
         CreateTask(LogonTaskName, user, exePath, logonArguments, logonTrigger,
             watch
-                ? "Aktualisiert das BGInfo-Reloaded-Wallpaper bei der Anmeldung und danach bei jeder Aenderung von Aufloesung oder Skalierung."
-                : "Aktualisiert das BGInfo-Reloaded-Wallpaper bei der Anmeldung.",
+                ? L.T("Aktualisiert das BGInfo-Reloaded-Wallpaper bei der Anmeldung und danach bei jeder Aenderung von Aufloesung oder Skalierung.",
+                    "Updates the BGInfo-Reloaded wallpaper at logon and then on every change of resolution or scaling.")
+                : L.T("Aktualisiert das BGInfo-Reloaded-Wallpaper bei der Anmeldung.", "Updates the BGInfo-Reloaded wallpaper at logon."),
             longRunning: watch);
         Console.WriteLine(watch
-            ? $"Task '{LogonTaskName}' registriert (startet bei jeder Anmeldung von {user} und bleibt aktiv, um auf Aufloesungswechsel zu reagieren)."
-            : $"Task '{LogonTaskName}' registriert (laeuft bei jeder Anmeldung von {user}).");
+            ? L.T($"Task '{LogonTaskName}' registriert (startet bei jeder Anmeldung von {user} und bleibt aktiv, um auf Aufloesungswechsel zu reagieren).",
+                $"Task '{LogonTaskName}' registered (starts at every logon of {user} and stays active to react to resolution changes).")
+            : L.T($"Task '{LogonTaskName}' registriert (laeuft bei jeder Anmeldung von {user}).", $"Task '{LogonTaskName}' registered (runs at every logon of {user})."));
 
         if (refreshMinutes > 0)
         {
@@ -59,8 +61,8 @@ public static class AppTaskScheduler
                 new XElement(Ns + "StartBoundary", DateTime.Today.ToString("yyyy-MM-dd'T'HH:mm:ss")),
                 new XElement(Ns + "Enabled", "true"));
             CreateTask(RefreshTaskName, user, exePath, arguments, refreshTrigger,
-                $"Aktualisiert das BGInfo-Reloaded-Wallpaper alle {refreshMinutes} Minuten.", longRunning: false);
-            Console.WriteLine($"Task '{RefreshTaskName}' registriert (Refresh alle {refreshMinutes} Minuten).");
+                L.T($"Aktualisiert das BGInfo-Reloaded-Wallpaper alle {refreshMinutes} Minuten.", $"Updates the BGInfo-Reloaded wallpaper every {refreshMinutes} minutes."), longRunning: false);
+            Console.WriteLine(L.T($"Task '{RefreshTaskName}' registriert (Refresh alle {refreshMinutes} Minuten).", $"Task '{RefreshTaskName}' registered (refresh every {refreshMinutes} minutes)."));
         }
         else
         {
@@ -85,7 +87,7 @@ public static class AppTaskScheduler
     public static void RegisterLockScreen(int minutes, string? configSource)
     {
         var exePath = Environment.ProcessPath
-            ?? throw new InvalidOperationException("Konnte den eigenen Programmpfad nicht ermitteln.");
+            ?? throw new InvalidOperationException(L.T("Konnte den eigenen Programmpfad nicht ermitteln.", "Could not determine the program's own path."));
         var arguments = "--lockscreen";
         if (!string.IsNullOrWhiteSpace(configSource))
         {
@@ -112,25 +114,29 @@ public static class AppTaskScheduler
         {
             CreateTask(LockScreenTaskName, principal, exePath, arguments, triggers,
                 minutes > 0
-                    ? $"Setzt das BGInfo-Reloaded-Panel auf den Sperrbildschirm - beim Systemstart und alle {minutes} Minuten."
-                    : "Setzt das BGInfo-Reloaded-Panel auf den Sperrbildschirm - beim Systemstart.",
+                    ? L.T($"Setzt das BGInfo-Reloaded-Panel auf den Sperrbildschirm - beim Systemstart und alle {minutes} Minuten.",
+                        $"Sets the BGInfo-Reloaded panel on the lock screen - at system startup and every {minutes} minutes.")
+                    : L.T("Setzt das BGInfo-Reloaded-Panel auf den Sperrbildschirm - beim Systemstart.", "Sets the BGInfo-Reloaded panel on the lock screen - at system startup."),
                 longRunning: false);
         }
         catch (InvalidOperationException ex) when (!IsElevated())
         {
-            throw new InvalidOperationException($"Den Task für den Sperrbildschirm (als SYSTEM) darf nur ein Administrator einrichten - in einer Konsole „Als Administrator“ starten. ({ex.Message.Trim()})");
+            throw new InvalidOperationException(L.T($"Den Task für den Sperrbildschirm (als SYSTEM) darf nur ein Administrator einrichten - in einer Konsole „Als Administrator“ starten. ({ex.Message.Trim()})",
+                $"Only an administrator may set up the lock screen task (as SYSTEM) - start it in a console with \"Run as administrator\". ({ex.Message.Trim()})"));
         }
         Console.WriteLine(minutes > 0
-            ? $"Task '{LockScreenTaskName}' registriert (als SYSTEM, beim Systemstart und alle {minutes} Minuten)."
-            : $"Task '{LockScreenTaskName}' registriert (als SYSTEM, beim Systemstart).");
+            ? L.T($"Task '{LockScreenTaskName}' registriert (als SYSTEM, beim Systemstart und alle {minutes} Minuten).",
+                $"Task '{LockScreenTaskName}' registered (as SYSTEM, at system startup and every {minutes} minutes).")
+            : L.T($"Task '{LockScreenTaskName}' registriert (als SYSTEM, beim Systemstart).", $"Task '{LockScreenTaskName}' registered (as SYSTEM, at system startup)."));
         try
         {
             RunSchtasks($"/Run /TN \"{LockScreenTaskName}\"");
-            Console.WriteLine("Der Task läuft jetzt einmal. Sein Log: %SystemRoot%\\System32\\config\\systemprofile\\AppData\\Local\\BGInfo-Reloaded\\bginfo.log");
+            Console.WriteLine(L.T("Der Task läuft jetzt einmal. Sein Log: %SystemRoot%\\System32\\config\\systemprofile\\AppData\\Local\\BGInfo-Reloaded\\bginfo.log",
+                "The task now runs once. Its log: %SystemRoot%\\System32\\config\\systemprofile\\AppData\\Local\\BGInfo-Reloaded\\bginfo.log"));
         }
         catch (InvalidOperationException ex)
         {
-            Console.WriteLine($"Warnung: Task nicht sofort gestartet: {ex.Message.Trim()}");
+            Console.WriteLine(L.T($"Warnung: Task nicht sofort gestartet: {ex.Message.Trim()}", $"Warning: task not started immediately: {ex.Message.Trim()}"));
         }
     }
 
@@ -168,33 +174,40 @@ public static class AppTaskScheduler
 
         /// <summary>Kurzform fuer die Fusszeile.</summary>
         public string Summary => !Active
-            ? (Logon != null || Refresh != null ? "Autostart: deaktiviert" : "Autostart: aus")
-            : "Autostart: aktiv" + (Logon is { Watch: true } ? (WatchRunning ? " (überwacht, läuft)" : " (überwacht)") : "")
-              + (Refresh is { Enabled: true, Interval: { } every } ? $", alle {Minutes(every)} min" : "");
+            ? (Logon != null || Refresh != null ? L.T("Autostart: deaktiviert", "Autostart: disabled") : L.T("Autostart: aus", "Autostart: off"))
+            : L.T("Autostart: aktiv", "Autostart: active") + (Logon is { Watch: true } ? (WatchRunning ? L.T(" (überwacht, läuft)", " (monitoring, running)") : L.T(" (überwacht)", " (monitoring)")) : "")
+              + (Refresh is { Enabled: true, Interval: { } every } ? L.T($", alle {Minutes(every)} min", $", every {Minutes(every)} min") : "");
 
         /// <summary>Ausfuehrlich, eine Angabe je Zeile.</summary>
         public IEnumerable<string> Details()
         {
             if (Logon == null && Refresh == null)
             {
-                yield return "Kein Autostart eingerichtet – das Wallpaper wird nur aktualisiert, wenn BGInfo-Reloaded.exe von Hand oder per Skript läuft.";
+                yield return L.T("Kein Autostart eingerichtet – das Wallpaper wird nur aktualisiert, wenn BGInfo-Reloaded.exe von Hand oder per Skript läuft.",
+                    "No autostart set up – the wallpaper is only updated when BGInfo-Reloaded.exe runs manually or from a script.");
                 yield break;
             }
             if (Logon != null)
             {
-                yield return $"Bei der Anmeldung: {(Logon.Enabled ? "eingerichtet" : "eingerichtet, aber in der Aufgabenplanung deaktiviert")}"
-                    + (Logon.Watch ? $", bleibt danach aktiv und reagiert auf Auflösungswechsel (--watch) – {(WatchRunning ? "läuft gerade" : "läuft gerade nicht")}" : "");
+                yield return L.T($"Bei der Anmeldung: {(Logon.Enabled ? "eingerichtet" : "eingerichtet, aber in der Aufgabenplanung deaktiviert")}",
+                        $"At logon: {(Logon.Enabled ? "set up" : "set up, but disabled in Task Scheduler")}")
+                    + (Logon.Watch
+                        ? L.T($", bleibt danach aktiv und reagiert auf Auflösungswechsel (--watch) – {(WatchRunning ? "läuft gerade" : "läuft gerade nicht")}",
+                            $", then stays active and reacts to resolution changes (--watch) – {(WatchRunning ? "currently running" : "currently not running")}")
+                        : "");
             }
             else
             {
-                yield return "Bei der Anmeldung: nicht eingerichtet";
+                yield return L.T("Bei der Anmeldung: nicht eingerichtet", "At logon: not set up");
             }
             yield return Refresh == null
-                ? "Regelmäßig: nicht eingerichtet (nur bei der Anmeldung)"
-                : $"Regelmäßig: alle {(Refresh.Interval is { } every ? Minutes(every) : "?")} Minuten{(Refresh.Enabled ? "" : " – in der Aufgabenplanung deaktiviert")}";
+                ? L.T("Regelmäßig: nicht eingerichtet (nur bei der Anmeldung)", "Periodically: not set up (only at logon)")
+                : L.T($"Regelmäßig: alle {(Refresh.Interval is { } every ? Minutes(every) : "?")} Minuten{(Refresh.Enabled ? "" : " – in der Aufgabenplanung deaktiviert")}",
+                    $"Periodically: every {(Refresh.Interval is { } every2 ? Minutes(every2) : "?")} minutes{(Refresh.Enabled ? "" : " – disabled in Task Scheduler")}");
             var task = Logon ?? Refresh!;
-            yield return $"Programm: {task.Command}";
-            yield return $"Konfiguration: {task.Config ?? "ohne --config (Gruppenrichtlinie, BGINFORELOADED_CONFIG, Startverzeichnis, Programmordner, dann %ProgramData%)"}";
+            yield return L.T($"Programm: {task.Command}", $"Program: {task.Command}");
+            yield return L.T($"Konfiguration: {task.Config ?? "ohne --config (Gruppenrichtlinie, BGINFORELOADED_CONFIG, Startverzeichnis, Programmordner, dann %ProgramData%)"}",
+                $"Configuration: {task.Config ?? "without --config (group policy, BGINFORELOADED_CONFIG, start directory, program folder, then %ProgramData%)"}");
         }
 
         private static string Minutes(TimeSpan span) => ((int)span.TotalMinutes).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -300,13 +313,13 @@ public static class AppTaskScheduler
         try
         {
             RunSchtasks($"/Delete /TN \"{taskName}\" /F");
-            Console.WriteLine($"Task '{taskName}' entfernt.");
+            Console.WriteLine(L.T($"Task '{taskName}' entfernt.", $"Task '{taskName}' removed."));
         }
         catch (Exception ex)
         {
             if (!quietIfMissing)
             {
-                Console.WriteLine($"Task '{taskName}' konnte nicht entfernt werden (existierte er?): {ex.Message}");
+                Console.WriteLine(L.T($"Task '{taskName}' konnte nicht entfernt werden (existierte er?): {ex.Message}", $"Task '{taskName}' could not be removed (did it exist?): {ex.Message}"));
             }
         }
     }
@@ -321,14 +334,14 @@ public static class AppTaskScheduler
             CreateNoWindow = true
         };
 
-        using var process = Process.Start(psi) ?? throw new InvalidOperationException("schtasks.exe konnte nicht gestartet werden.");
+        using var process = Process.Start(psi) ?? throw new InvalidOperationException(L.T("schtasks.exe konnte nicht gestartet werden.", "Could not start schtasks.exe."));
         var stdout = process.StandardOutput.ReadToEnd();
         var stderr = process.StandardError.ReadToEnd();
         process.WaitForExit();
 
         if (process.ExitCode != 0)
         {
-            throw new InvalidOperationException($"schtasks.exe {arguments} fehlgeschlagen (Exit {process.ExitCode}): {stderr}{stdout}");
+            throw new InvalidOperationException(L.T($"schtasks.exe {arguments} fehlgeschlagen (Exit {process.ExitCode}): {stderr}{stdout}", $"schtasks.exe {arguments} failed (exit {process.ExitCode}): {stderr}{stdout}"));
         }
         return stdout;
     }

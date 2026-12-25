@@ -26,7 +26,7 @@ public static class PanelVisibility
     {
         Registry.CurrentUser.DeleteSubKeyTree(KeyPath, throwOnMissingSubKey: false);
         using var key = Registry.CurrentUser.CreateSubKey(KeyPath, writable: true, RegistryOptions.Volatile)
-            ?? throw new InvalidOperationException("Zustand konnte nicht gespeichert werden.");
+            ?? throw new InvalidOperationException(L.T("Zustand konnte nicht gespeichert werden.", "State could not be saved."));
         key.SetValue(UntilValue, duration is { } span
             ? DateTime.UtcNow.Add(span).ToString("o", CultureInfo.InvariantCulture)
             : "");
@@ -92,12 +92,14 @@ public static class PanelVisibility
         if (ManualHidden(out var until))
         {
             return until is { } end
-                ? $"ausgeblendet bis {ValueFormat.FormatDateTime(end)} (--show blendet früher ein)"
-                : "ausgeblendet bis --show oder zur nächsten Anmeldung";
+                ? L.T($"ausgeblendet bis {ValueFormat.FormatDateTime(end)} (--show blendet früher ein)",
+                    $"hidden until {ValueFormat.FormatDateTime(end)} (--show shows it earlier)")
+                : L.T("ausgeblendet bis --show oder zur nächsten Anmeldung", "hidden until --show or the next logon");
         }
         if (hideInPresentation && Presenting())
         {
-            return "ausgeblendet wegen Präsentation bzw. Vollbild-Anwendung (panel.hideInPresentation)";
+            return L.T("ausgeblendet wegen Präsentation bzw. Vollbild-Anwendung (panel.hideInPresentation)",
+                "hidden because of a presentation or full-screen application (panel.hideInPresentation)");
         }
         return null;
     }

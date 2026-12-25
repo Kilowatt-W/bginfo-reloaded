@@ -401,6 +401,20 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   `BGINFORELOADED_TEST_SERVICE=1` (Modus an), `BGINFORELOADED_TEST_ANY_OWNER=1` (Besitzer egal),
   `--debug-record-machine-values` und `--debug-sessions`. Echter Dienstbetrieb ist auf dem Entwicklungsrechner
   ungetestet (nicht erhöht).
+- **Zweisprachigkeit (`Localization.cs`, seit 2.32.0)**: jeder Text für Benutzer (Konsole, Log, Hilfe, Editor,
+  Kommentare von `ConfigWriter`, Beschreibungen der Platzhalter) als Paar `L.T("deutsch", "english")` an der Stelle,
+  an der er gebraucht wird – nie in statischen Feldern oder `const` festhalten, die Sprache wechselt nach dem Laden
+  der Konfiguration (`AppConfig.Load` setzt `language`, nur wenn `FollowsConfiguredLanguage`; `--language`
+  gewinnt; sonst `L.FromSystem()` über `GetUserDefaultUILanguage`, Deutsch erkannt, sonst Englisch). Der Editor
+  stellt seine Sprache beim Start selbst ein (eigene Einstellung, wirkt nach Neustart). Nicht übersetzt werden
+  Werte, die Programme lesen: Ja/Nein ist immer `true`/`false`. Werte von Windows, die es in beiden Sprachen gibt
+  (`Domänencontroller`, `Konsole`, `Sonstige`, `WLAN`, `Standardprofil`), folgen der Sprache; `=`/`!=` vergleichen über
+  `SystemInfoCollector.MatchesInAnyLanguage` (Tabelle `ValueSynonyms`, ganzes Wort am Anfang des Musters, auch alte
+  `ja`/`nein`/`aktiv`/`aus`) – neue sprachabhängige Werte dort eintragen, sonst brechen Konfigurationen beim
+  Sprachwechsel. Profilnamen nur über `ValueResolver.IsStandardProfile` prüfen. Der Inventar-Bericht wird immer
+  englisch gebaut (`L.With`, `SchemaVersion` 2), Werte, die schon `format.culture` folgen (`{uptime}`), bleiben
+  dabei. Der Schlüssel der Maschinenwerte enthält die Sprache. Der Release-Workflow schreibt die Beispieldatei mit
+  `--language de` (der Runner ist englisch). `ConfigWriter` erkennt die Standardkommentare beider Sprachen.
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte

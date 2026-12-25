@@ -82,19 +82,22 @@ public static class HttpTags
             using var response = http.GetAsync(uri).GetAwaiter().GetResult();
             if (!response.IsSuccessStatusCode)
             {
-                Console.WriteLine($"Warnung: {{http:{Describe(uri)}}} antwortet mit {(int)response.StatusCode} {response.ReasonPhrase}.");
+                Console.WriteLine(L.T($"Warnung: {{http:{Describe(uri)}}} antwortet mit {(int)response.StatusCode} {response.ReasonPhrase}.",
+                    $"Warning: {{http:{Describe(uri)}}} responds with {(int)response.StatusCode} {response.ReasonPhrase}."));
                 return null;
             }
             if (response.Content.Headers.ContentType?.MediaType is { } mediaType && mediaType.Contains("html", StringComparison.OrdinalIgnoreCase))
             {
-                Console.WriteLine($"Warnung: {{http:{Describe(uri)}}} liefert eine HTML-Seite ({mediaType}) - gilt als nicht erreichbar.");
+                Console.WriteLine(L.T($"Warnung: {{http:{Describe(uri)}}} liefert eine HTML-Seite ({mediaType}) - gilt als nicht erreichbar.",
+                    $"Warning: {{http:{Describe(uri)}}} returns an HTML page ({mediaType}) - treated as unreachable."));
                 return null;
             }
             return response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or InvalidOperationException or IOException)
         {
-            Console.WriteLine($"Warnung: {{http:{Describe(uri)}}} nicht erreichbar: {(ex is TaskCanceledException ? "Zeitlimit" : ex.Message)} - es gilt der zuletzt gelesene Wert (falls vorhanden).");
+            Console.WriteLine(L.T($"Warnung: {{http:{Describe(uri)}}} nicht erreichbar: {(ex is TaskCanceledException ? "Zeitlimit" : ex.Message)} - es gilt der zuletzt gelesene Wert (falls vorhanden).",
+                $"Warning: {{http:{Describe(uri)}}} unreachable: {(ex is TaskCanceledException ? "timeout" : ex.Message)} - the last value read applies (if any)."));
             return null;
         }
     }

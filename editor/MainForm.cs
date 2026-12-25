@@ -11,6 +11,8 @@ internal static class EditorProgram
         // PerMonitorV2 macht zugleich den Prozess DPI-aware - Voraussetzung dafuer, dass die Vorschau
         // in derselben (echten) Aufloesung rendert wie BGInfo-Reloaded.exe.
         ValueFormat.PinInvariantCulture();
+        // Sprache der Oberflaeche: gemerkte Wahl des Editors (editor-layout.txt), sonst die Anzeigesprache von Windows.
+        L.Set(MainForm.EditorLanguage());
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -45,23 +47,23 @@ public sealed partial class MainForm : Form
     private readonly Label _valueCaption = new() { AutoSize = true, Anchor = AnchorStyles.Left };
     private readonly TextBox _itemLabel = new() { Dock = DockStyle.Fill };
     private readonly TextBox _itemValue = new() { Dock = DockStyle.Fill };
-    private readonly TextBox _itemSplit = new() { Dock = DockStyle.Fill, PlaceholderText = "leer = nicht teilen; z. B.  ,   oder mehrere mit | getrennt:  ,|;" };
-    private readonly TextBox _itemBar = new() { Dock = DockStyle.Fill, PlaceholderText = "leer = kein Balken; Prozentwert, z. B. {percent} bei Laufwerken, {rampercent}, {battery}" };
+    private readonly TextBox _itemSplit = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("leer = nicht teilen; z. B.  ,   oder mehrere mit | getrennt:  ,|;", "empty = do not split; e.g.  ,   or several separated by |:  ,|;") };
+    private readonly TextBox _itemBar = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("leer = kein Balken; Prozentwert, z. B. {percent} bei Laufwerken, {rampercent}, {battery}", "empty = no bar; percentage, e.g. {percent} for drives, {rampercent}, {battery}") };
     private readonly TextBox _itemCurrent = new() { Dock = DockStyle.Fill, ReadOnly = true, TabStop = false, BackColor = SystemColors.Control };
     private readonly System.Windows.Forms.Timer _currentTimer = new() { Interval = 350 };
     private int _currentGeneration;
     private bool _fillingFieldValues;
-    private readonly CheckBox _itemHide = new() { AutoSize = true, Text = "Zeile weglassen, wenn der Wert leer oder n/a ist" };
-    private readonly CheckBox _itemSeparator = new() { AutoSize = true, Text = "Als Trennstrich zeichnen (sonst nur Leerraum)" };
+    private readonly CheckBox _itemHide = new() { AutoSize = true, Text = L.T("Zeile weglassen, wenn der Wert leer oder n/a ist", "Omit the line if the value is empty or n/a") };
+    private readonly CheckBox _itemSeparator = new() { AutoSize = true, Text = L.T("Als Trennstrich zeichnen (sonst nur Leerraum)", "Draw as a separator line (otherwise blank space only)") };
     // QR-Code-Zeile: Kantenlaenge und URL-Kodierung der eingesetzten Werte.
     private readonly NumericUpDown _itemQrSize = new() { Minimum = 20, Maximum = 1000, Value = ItemConfig.DefaultQrSize, Width = 80 };
-    private readonly CheckBox _itemUrlEncode = new() { AutoSize = true, Text = "Eingesetzte Werte URL-kodieren (für Adressen)", Margin = new Padding(16, 4, 0, 0) };
+    private readonly CheckBox _itemUrlEncode = new() { AutoSize = true, Text = L.T("Eingesetzte Werte URL-kodieren (für Adressen)", "URL-encode inserted values (for addresses)"), Margin = new Padding(16, 4, 0, 0) };
     // Bild-Zeile: Hoehe, Ausrichtung, Datei waehlen.
     private readonly NumericUpDown _itemImageHeight = new() { Minimum = 4, Maximum = 2000, Value = ItemConfig.DefaultImageHeight, Width = 80 };
     private readonly ComboBox _itemImageAlign = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 110, Margin = new Padding(16, 2, 0, 0) };
-    private readonly Button _itemImageBrowse = new() { Text = "Datei wählen…", AutoSize = true, Margin = new Padding(16, 0, 0, 0) };
-    private static readonly (ImageAlign Value, string Text)[] ImageAlignChoices =
-        { (ImageAlign.Left, "Links"), (ImageAlign.Center, "Mittig"), (ImageAlign.Right, "Rechts") };
+    private readonly Button _itemImageBrowse = new() { Text = L.T("Datei wählen…", "Choose file…"), AutoSize = true, Margin = new Padding(16, 0, 0, 0) };
+    private static (ImageAlign Value, string Text)[] ImageAlignChoices =>
+        new[] { (ImageAlign.Left, L.T("Links", "Left")), (ImageAlign.Center, L.T("Mittig", "Center")), (ImageAlign.Right, L.T("Rechts", "Right")) };
     // Reiter "Hintergrund": frei positionierte Bilder (overlays).
     private readonly DataGridView _overlays = new()
     {
@@ -82,18 +84,18 @@ public sealed partial class MainForm : Form
         MultiSelect = false, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None
     };
     private bool _fillingLayouts;
-    private readonly TextBox _itemOnlyOn = new() { Dock = DockStyle.Fill, PlaceholderText = "leer = überall; Muster mit Komma trennen, z. B. SRV-*, *-DC??" };
-    private readonly TextBox _itemNotOn = new() { Dock = DockStyle.Fill, PlaceholderText = "Muster mit Komma trennen, z. B. KIOSK-*" };
-    private readonly TextBox _itemWhen = new() { Dock = DockStyle.Fill, PlaceholderText = "z. B. {systemtype} = Server   oder   {env:STANDORT} != Berlin   oder   {rampercent} > 85" };
+    private readonly TextBox _itemOnlyOn = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("leer = überall; Muster mit Komma trennen, z. B. SRV-*, *-DC??", "empty = everywhere; separate patterns with commas, e.g. SRV-*, *-DC??") };
+    private readonly TextBox _itemNotOn = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("Muster mit Komma trennen, z. B. KIOSK-*", "separate patterns with commas, e.g. KIOSK-*") };
+    private readonly TextBox _itemWhen = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("z. B. {systemtype} = Server   oder   {env:STANDORT} != Berlin   oder   {rampercent} > 85", "e.g. {systemtype} = Server   or   {env:SITE} != Berlin   or   {rampercent} > 85") };
     // "colorWhen" der Zeile: nur Anzeige, bearbeitet wird im Dialog (Knopf daneben).
-    private readonly TextBox _itemColorWhen = new() { Dock = DockStyle.Fill, ReadOnly = true, TabStop = false, BackColor = SystemColors.Control, PlaceholderText = "keine – Knopf „Bearbeiten …“, z. B. Laufwerk über 90 % rot" };
-    private readonly Button _itemColorWhenEdit = new() { Text = "Bearbeiten …", AutoSize = true, Margin = new Padding(6, 2, 0, 2) };
+    private readonly TextBox _itemColorWhen = new() { Dock = DockStyle.Fill, ReadOnly = true, TabStop = false, BackColor = SystemColors.Control, PlaceholderText = L.T("keine – Knopf „Bearbeiten …“, z. B. Laufwerk über 90 % rot", "none – button “Edit …”, e.g. drive above 90 % red") };
+    private readonly Button _itemColorWhenEdit = new() { Text = L.T("Bearbeiten …", "Edit …"), AutoSize = true, Margin = new Padding(6, 2, 0, 2) };
     private readonly DataGridView _fields = new() { Dock = DockStyle.Fill, AllowUserToResizeRows = false, RowHeadersWidth = 30, AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill, BackgroundColor = SystemColors.Window, BorderStyle = BorderStyle.FixedSingle };
     private bool _tagsStale;
     // Reiter "Hintergrund": gefundene Bilder je Aufloesung und eigene Zuordnungen (wallpaper.byResolution).
     private readonly ListView _resolutions = new() { View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
     private int _resolutionGeneration;
-    private readonly TextBox _tagSearch = new() { Dock = DockStyle.Fill, PlaceholderText = "in Platzhalter, Bedeutung und Wert suchen …" };
+    private readonly TextBox _tagSearch = new() { Dock = DockStyle.Fill, PlaceholderText = L.T("in Platzhalter, Bedeutung und Wert suchen …", "search placeholder, meaning and value …") };
     // Alle Platzhalter in Listenreihenfolge; angezeigt werden die, die zur Suche passen.
     private readonly List<ListViewItem> _allTags = new();
     private readonly ListView _tags = new() { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, MultiSelect = false, HideSelection = false };
@@ -103,8 +105,8 @@ public sealed partial class MainForm : Form
     private readonly ToolStripStatusLabel _fileLabel = new() { BorderSides = ToolStripStatusLabelBorderSides.Left, Padding = new Padding(6, 0, 6, 0) };
     private readonly ToolStripStatusLabel _versionLabel = new() { BorderSides = ToolStripStatusLabelBorderSides.Left, Padding = new Padding(6, 0, 2, 0) };
     private readonly NumericUpDown _taskInterval = new() { Minimum = 0, Maximum = 1440, Value = 30, Width = 110 };
-    private readonly CheckBox _taskWatch = new() { AutoSize = true, Text = "Zusätzlich auf Wechsel von Auflösung und Skalierung reagieren (--watch)" };
-    private readonly CheckBox _taskUseConfig = new() { AutoSize = true, Checked = true, Text = "Die geöffnete Konfigurationsdatei im Task verwenden (--config)" };
+    private readonly CheckBox _taskWatch = new() { AutoSize = true, Text = L.T("Zusätzlich auf Wechsel von Auflösung und Skalierung reagieren (--watch)", "Also react to changes of resolution and scaling (--watch)") };
+    private readonly CheckBox _taskUseConfig = new() { AutoSize = true, Checked = true, Text = L.T("Die geöffnete Konfigurationsdatei im Task verwenden (--config)", "Use the open configuration file in the task (--config)") };
     private readonly SplitContainer _split = new() { Dock = DockStyle.Fill };
     // Reiter "Inhalt": Zeilen links, Platzhalter rechts.
     private readonly SplitContainer _itemsSplit = new() { Dock = DockStyle.Fill };
@@ -182,7 +184,7 @@ public sealed partial class MainForm : Form
         _previewHostNote.Height = _previewHostNote.Font.Height + LogicalToDeviceUnits(10);
         // Bekommt dieser Rechner ein anderes Profil als das bearbeitete, fuehrt ein Klick dorthin.
         _previewHostNote.Click += (_, _) => SwitchToMachineProfile();
-        var detailCaption = new Label { Text = "Info-Panel – Doppelklick: Originalgröße / einpassen", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 3, 4) };
+        var detailCaption = new Label { Text = L.T("Info-Panel – Doppelklick: Originalgröße / einpassen", "Info panel – double-click: original size / fit"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 3, 4) };
         var screenBoxes = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = Padding.Empty };
         var panelBoxes = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Anchor = AnchorStyles.Right, Margin = Padding.Empty };
         TableLayoutPanel PreviewPane(Control caption, FlowLayoutPanel boxes, Control picture)
@@ -206,20 +208,22 @@ public sealed partial class MainForm : Form
         _previewSplit.SplitterWidth = LogicalToDeviceUnits(7);
         _previewSplit.BackColor = SystemColors.ControlDark;
         _previewSplit.Panel1.BackColor = _previewSplit.Panel2.BackColor = SystemColors.Control;
-        _tips.SetToolTip(_previewSplit, "Teiler ziehen: Platz zwischen Bildschirm-Vorschau und Info-Panel verteilen");
+        _tips.SetToolTip(_previewSplit, L.T("Teiler ziehen: Platz zwischen Bildschirm-Vorschau und Info-Panel verteilen", "Drag the splitter: divide the space between screen preview and info panel"));
         _detail.Resize += (_, _) => FitDetail();
         _detail.DoubleClick += (_, _) =>
         {
             _detailOriginalSize = !_detailOriginalSize;
             FitDetail();
-            _status.Text = _detailOriginalSize ? "Info-Panel in Originalgröße (Doppelklick: einpassen)." : "Info-Panel eingepasst (Doppelklick: Originalgröße).";
+            _status.Text = _detailOriginalSize
+                ? L.T("Info-Panel in Originalgröße (Doppelklick: einpassen).", "Info panel at original size (double-click: fit).")
+                : L.T("Info-Panel eingepasst (Doppelklick: Originalgröße).", "Info panel fitted (double-click: original size).");
         };
 
         var layout = ReadLayout();
-        var showScreen = new CheckBox { Text = "Bildschirm", AutoSize = true, Checked = !layout.TryGetValue("preview.screen", out var s1) || s1 != "0", Margin = new Padding(8, 3, 3, 3) };
-        var showPanel = new CheckBox { Text = "Info-Panel", AutoSize = true, Checked = !layout.TryGetValue("preview.panel", out var s2) || s2 != "0", Margin = new Padding(8, 3, 3, 3) };
-        _tips.SetToolTip(showScreen, "Vorschau des ganzen Bildschirms ein- oder ausblenden – das Info-Panel bekommt dann die ganze Fläche");
-        _tips.SetToolTip(showPanel, "Vorschau des Info-Panels ein- oder ausblenden – der Bildschirm bekommt dann die ganze Fläche");
+        var showScreen = new CheckBox { Text = L.T("Bildschirm", "Screen"), AutoSize = true, Checked = !layout.TryGetValue("preview.screen", out var s1) || s1 != "0", Margin = new Padding(8, 3, 3, 3) };
+        var showPanel = new CheckBox { Text = L.T("Info-Panel", "Info panel"), AutoSize = true, Checked = !layout.TryGetValue("preview.panel", out var s2) || s2 != "0", Margin = new Padding(8, 3, 3, 3) };
+        _tips.SetToolTip(showScreen, L.T("Vorschau des ganzen Bildschirms ein- oder ausblenden – das Info-Panel bekommt dann die ganze Fläche", "Show or hide the preview of the whole screen – the info panel then gets the whole area"));
+        _tips.SetToolTip(showPanel, L.T("Vorschau des Info-Panels ein- oder ausblenden – der Bildschirm bekommt dann die ganze Fläche", "Show or hide the preview of the info panel – the screen then gets the whole area"));
         void PlacePreviewBoxes()
         {
             // Jedes Kaestchen steht bei seinem Bild; ist das Bild ausgeblendet, beim anderen.
@@ -265,7 +269,7 @@ public sealed partial class MainForm : Form
         status.Items.Add(_fileLabel);
         status.Items.Add(_versionLabel);
         _versionLabel.Text = $"BGInfo-Reloaded {GitHubUpdater.CurrentVersion.ToString(3)}";
-        _versionLabel.ToolTipText = "Version von Editor und BGInfo-Reloaded.exe aus diesem Build";
+        _versionLabel.ToolTipText = L.T("Version von Editor und BGInfo-Reloaded.exe aus diesem Build", "Version of the editor and BGInfo-Reloaded.exe from this build");
 
         // Reihenfolge zaehlt: das fuellende Element zuerst, die Leisten danach.
         Controls.Add(_split);
@@ -274,10 +278,11 @@ public sealed partial class MainForm : Form
         if (_policy.Any)
         {
             var lines = _policy.Describe().ToList();
-            _policyNote.Text = $"Gruppenrichtlinie aktiv – {string.Join("  ·  ", lines)}";
+            _policyNote.Text = L.T($"Gruppenrichtlinie aktiv – {string.Join("  ·  ", lines)}", $"Group policy active – {string.Join("  ·  ", lines)}");
             _policyNote.Height = Font.Height + LogicalToDeviceUnits(10);
             _policyNote.Visible = true;
-            _tips.SetToolTip(_policyNote, $"Vorgegeben per Gruppenrichtlinie ({Policy.KeyPath}, Computer vor Benutzer):\r\n{string.Join("\r\n", lines)}\r\n\r\nDiese Werte gelten statt der Datei; vorgegebene Felder sind im Editor gesperrt.");
+            _tips.SetToolTip(_policyNote, L.T($"Vorgegeben per Gruppenrichtlinie ({Policy.KeyPath}, Computer vor Benutzer):\r\n{string.Join("\r\n", lines)}\r\n\r\nDiese Werte gelten statt der Datei; vorgegebene Felder sind im Editor gesperrt.",
+                $"Set by group policy ({Policy.KeyPath}, computer before user):\r\n{string.Join("\r\n", lines)}\r\n\r\nThese values apply instead of the file; fields set by policy are locked in the editor."));
             Controls.Add(_policyNote);
         }
         Controls.Add(_previewHostNote); // liegt ueber der Fusszeile
@@ -371,39 +376,76 @@ public sealed partial class MainForm : Form
         }
 
         // Zeichen aus der Symbolschrift von Windows (Segoe Fluent Icons bzw. Segoe MDL2 Assets).
-        bar.Items.Add(Button("Neu", '\uE7C3', "Mit den eingebauten Standardwerten beginnen", NewConfig));
-        bar.Items.Add(Button("Öffnen…", '\uE8E5', "Eine BGInfo-Reloaded.json laden", () =>
+        bar.Items.Add(Button(L.T("Neu", "New"), '\uE7C3', L.T("Mit den eingebauten Standardwerten beginnen", "Start with the built-in defaults"), NewConfig));
+        bar.Items.Add(Button(L.T("Öffnen…", "Open…"), '\uE8E5', L.T("Eine BGInfo-Reloaded.json laden", "Load a BGInfo-Reloaded.json"), () =>
         {
-            using var dialog = new OpenFileDialog { Filter = "BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*" };
+            using var dialog = new OpenFileDialog { Filter = L.T("BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*", "BgInfo configuration (*.json)|*.json|All files|*.*") };
             if (ConfirmDiscard() && dialog.ShowDialog(this) == DialogResult.OK)
             {
                 OpenFile(dialog.FileName);
             }
         }));
-        bar.Items.Add(Button("Speichern", '\uE74E', "In die geöffnete Datei speichern", () => Save(false)));
-        bar.Items.Add(Button("Speichern unter…", '\uE792', "In eine neue Datei speichern", () => Save(true)));
+        bar.Items.Add(Button(L.T("Speichern", "Save"), '\uE74E', L.T("In die geöffnete Datei speichern", "Save to the open file"), () => Save(false)));
+        bar.Items.Add(Button(L.T("Speichern unter…", "Save as…"), '\uE792', L.T("In eine neue Datei speichern", "Save to a new file"), () => Save(true)));
         bar.Items.Add(new ToolStripSeparator());
         AddProfileTools(bar, iconSize);
         bar.Items.Add(new ToolStripSeparator());
-        var previewToggle = Button("Vorschau", '\uE7B3', "Vorschaubereich rechts ein- oder ausblenden (ausgeblendet wird auch nicht gerendert)", () => { });
+        var previewToggle = Button(L.T("Vorschau", "Preview"), '\uE7B3', L.T("Vorschaubereich rechts ein- oder ausblenden (ausgeblendet wird auch nicht gerendert)", "Show or hide the preview area on the right (when hidden, nothing is rendered)"), () => { });
         previewToggle.CheckOnClick = true;
         previewToggle.Checked = _previewEnabled;
         previewToggle.CheckedChanged += (_, _) => SetPreviewEnabled(previewToggle.Checked);
         bar.Items.Add(previewToggle);
         // "100 %": das Panel so zeichnen wie ohne Windows-Skalierung - schaltet dafuer die beiden
         // Einstellungen zusammen, die es sonst vergroessern (Skalierung mit der DPI, relative Breite).
-        _scaleToggle = Button("100 %", '\uE8A3', "Panel wie bei 100 % zeichnen: Windows-Skalierung und relative Breite gelten dann nicht.\r\nEntspricht im Reiter „Aussehen“: „Größe mit der Windows-Skalierung vergrößern“ aus, „Relative Breite“ aus.\r\nAusschalten stellt die vorherigen Werte wieder her.", () => { });
+        _scaleToggle = Button("100 %", '\uE8A3', L.T("Panel wie bei 100 % zeichnen: Windows-Skalierung und relative Breite gelten dann nicht.\r\nEntspricht im Reiter „Aussehen“: „Größe mit der Windows-Skalierung vergrößern“ aus, „Relative Breite“ aus.\r\nAusschalten stellt die vorherigen Werte wieder her.",
+            "Draw the panel as at 100 %: Windows scaling and relative width do not apply.\r\nCorresponds in the “Appearance” tab to: “Enlarge with Windows scaling” off, “Relative width” off.\r\nSwitching off restores the previous values."), () => { });
         _scaleToggle.CheckOnClick = true;
         _scaleToggle.CheckedChanged += (_, _) => SetUnscaled(_scaleToggle.Checked);
         bar.Items.Add(_scaleToggle);
-        bar.Items.Add(Button("Vorschau aktualisieren", '\uE72C', "Werte neu abfragen und Vorschau neu rendern", RenderPreview));
-        bar.Items.Add(Button("Vorschau anzeigen", '\uE740', "Die aktuelle Darstellung als Vollbild zeigen – so, wie sie auf dem Desktop aussieht (Esc oder Klick schließt)", ShowFullscreenPreview));
-        bar.Items.Add(Button("Jetzt anwenden", '\uE768', "Speichern und BGInfo-Reloaded.exe mit dieser Konfiguration ausführen", () => Apply(false)));
+        bar.Items.Add(Button(L.T("Vorschau aktualisieren", "Refresh preview"), '\uE72C', L.T("Werte neu abfragen und Vorschau neu rendern", "Query values again and re-render the preview"), RenderPreview));
+        bar.Items.Add(Button(L.T("Vorschau anzeigen", "Show preview"), '\uE740', L.T("Die aktuelle Darstellung als Vollbild zeigen – so, wie sie auf dem Desktop aussieht (Esc oder Klick schließt)", "Show the current result full screen – as it looks on the desktop (Esc or click closes)"), ShowFullscreenPreview));
+        bar.Items.Add(Button(L.T("Jetzt anwenden", "Apply now"), '\uE768', L.T("Speichern und BGInfo-Reloaded.exe mit dieser Konfiguration ausführen", "Save and run BGInfo-Reloaded.exe with this configuration"), () => Apply(false)));
         bar.Items.Add(new ToolStripSeparator());
         _updateIconSize = iconSize;
-        bar.Items.Add(_updateButton = Button("Aktualisieren", '\uE896', "Programm jetzt aktualisieren: den Update-Ordner aus der Konfiguration prüfen und Neueres holen –\r\nauch wenn das automatische Prüfen ausgeschaltet ist. Wurde der Editor selbst aktualisiert, bietet die Meldung den Neustart an.\r\nOhne Ordner, aber mit GitHub-Repository: Update über BGInfo-Reloaded.exe --update.", UpdateNow));
-        bar.Items.Insert(bar.Items.Count - 2, Button("Anwenden und beenden", '\uE8FB', "Speichern, BGInfo-Reloaded.exe mit dieser Konfiguration ausführen und den Editor danach schließen.\r\nBei einem Fehler bleibt der Editor offen.", () => Apply(true)));
+        bar.Items.Add(_updateButton = Button(L.T("Aktualisieren", "Update"), '\uE896', L.T("Programm jetzt aktualisieren: den Update-Ordner aus der Konfiguration prüfen und Neueres holen –\r\nauch wenn das automatische Prüfen ausgeschaltet ist. Wurde der Editor selbst aktualisiert, bietet die Meldung den Neustart an.\r\nOhne Ordner, aber mit GitHub-Repository: Update über BGInfo-Reloaded.exe --update.",
+            "Update the program now: check the update folder from the configuration and fetch anything newer –\r\neven if automatic checking is switched off. If the editor itself was updated, the message offers a restart.\r\nWithout a folder but with a GitHub repository: update via BGInfo-Reloaded.exe --update."), UpdateNow));
+        bar.Items.Insert(bar.Items.Count - 2, Button(L.T("Anwenden und beenden", "Apply and exit"), '\uE8FB', L.T("Speichern, BGInfo-Reloaded.exe mit dieser Konfiguration ausführen und den Editor danach schließen.\r\nBei einem Fehler bleibt der Editor offen.",
+            "Save, run BGInfo-Reloaded.exe with this configuration and then close the editor.\r\nOn an error the editor stays open."), () => Apply(true)));
+        bar.Items.Add(BuildLanguageChooser());
         return bar;
+    }
+
+    /// <summary>
+    /// Sprache des Editors (rechts in der Leiste): Automatisch (Windows), Deutsch, English. Gemerkt in editor-layout.txt
+    /// ("language=auto|de|en"); gilt nach einem Neustart des Editors.
+    /// </summary>
+    private ToolStripComboBox BuildLanguageChooser()
+    {
+        var codes = new[] { "auto", "de", "en" };
+        var chooser = new ToolStripComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList,
+            Alignment = ToolStripItemAlignment.Right,
+            AutoSize = false,
+            // Schmal, damit sie auch neben der breiteren deutschen Symbolleiste Platz hat; bei schmalem Fenster im Überlauf (»).
+            Width = LogicalToDeviceUnits(64),
+            ToolTipText = L.T("Sprache des Editors / Language of the editor (Auto = wie Windows)",
+                "Language of the editor / Sprache des Editors (Auto = like Windows)")
+        };
+        chooser.Items.AddRange(new object[] { "Auto", "DE", "EN" });
+        chooser.SelectedIndex = SavedEditorLanguage() switch
+        {
+            UiLanguage.German => 1,
+            UiLanguage.English => 2,
+            _ => 0
+        };
+        chooser.SelectedIndexChanged += (_, _) =>
+        {
+            SaveLayout("language", codes[Math.Max(0, chooser.SelectedIndex)]);
+            MessageBox.Show(this, "Die Sprache gilt nach einem Neustart des Editors.\r\nThe language applies after restarting the editor.",
+                "Sprache / Language", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        };
+        return chooser;
     }
 
     /// <summary>
@@ -441,21 +483,21 @@ public sealed partial class MainForm : Form
             buttons.Controls.Add(button);
         }
 
-        Add("+ Überschrift", () => InsertItem(new ItemConfig { Section = "ÜBERSCHRIFT" }));
-        Add("+ Zeile", () => InsertItem(new ItemConfig { Label = "Bezeichnung", Value = "" }));
-        Add("+ Leerraum", () => InsertItem(new ItemConfig { Spacer = true }));
-        Add("+ Trennstrich", () => InsertItem(new ItemConfig { Separator = true }));
-        Add("+ Laufwerke", () => InsertItem(new ItemConfig { Drives = true }));
-        Add("+ Balken", AddBar);
-        Add("+ QR-Code", () => InsertItem(new ItemConfig { Qr = "{hostname} {serial}", Label = "Support" }));
-        Add("+ Bild", () =>
+        Add(L.T("+ Überschrift", "+ Heading"), () => InsertItem(new ItemConfig { Section = L.T("ÜBERSCHRIFT", "HEADING") }));
+        Add(L.T("+ Zeile", "+ Line"), () => InsertItem(new ItemConfig { Label = NewLineLabel, Value = "" }));
+        Add(L.T("+ Leerraum", "+ Space"), () => InsertItem(new ItemConfig { Spacer = true }));
+        Add(L.T("+ Trennstrich", "+ Separator"), () => InsertItem(new ItemConfig { Separator = true }));
+        Add(L.T("+ Laufwerke", "+ Drives"), () => InsertItem(new ItemConfig { Drives = true }));
+        Add(L.T("+ Balken", "+ Bar"), AddBar);
+        Add(L.T("+ QR-Code", "+ QR code"), () => InsertItem(new ItemConfig { Qr = "{hostname} {serial}", Label = "Support" }));
+        Add(L.T("+ Bild", "+ Image"), () =>
         {
-            if (ChooseImageFile("Bild für das Panel wählen") is { } file)
+            if (ChooseImageFile(L.T("Bild für das Panel wählen", "Choose an image for the panel")) is { } file)
             {
                 InsertItem(new ItemConfig { Image = file });
             }
         });
-        Add("+ Zentrale Zeilen", () => InsertItem(new ItemConfig { IncludeItems = true }));
+        Add(L.T("+ Zentrale Zeilen", "+ Central lines"), () => InsertItem(new ItemConfig { IncludeItems = true }));
         Add("+ Block", () =>
         {
             // Anfang und Ende zusammen einfuegen; die Bedingung kommt in die Filterfelder des Anfangs.
@@ -466,7 +508,7 @@ public sealed partial class MainForm : Form
             Changed();
             _itemWhen.Focus();
         });
-        Add("Entfernen", RemoveItem);
+        Add(L.T("Entfernen", "Remove"), RemoveItem);
         Add("▲", () => MoveItem(-1));
         Add("▼", () => MoveItem(1));
 
@@ -478,70 +520,80 @@ public sealed partial class MainForm : Form
         detail.Controls.Add(_itemLabel);
         detail.Controls.Add(_valueCaption);
         detail.Controls.Add(_itemValue);
-        detail.Controls.Add(new Label { Text = "Trennen bei", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        detail.Controls.Add(new Label { Text = L.T("Trennen bei", "Split at"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         detail.Controls.Add(_itemSplit);
-        _tips.SetToolTip(_itemSplit, "Teilt den Wert an diesen Zeichen: der erste Teil steht neben der Bezeichnung,\r\njeder weitere in einer eigenen Zeile darunter – z. B. bei mehreren Grafikkarten.\r\nMehrere Trennzeichen mit | trennen. Leerzeichen um die Teile entfallen.");
+        _tips.SetToolTip(_itemSplit, L.T("Teilt den Wert an diesen Zeichen: der erste Teil steht neben der Bezeichnung,\r\njeder weitere in einer eigenen Zeile darunter – z. B. bei mehreren Grafikkarten.\r\nMehrere Trennzeichen mit | trennen. Leerzeichen um die Teile entfallen.",
+            "Splits the value at these characters: the first part stands next to the label,\r\neach further part in its own line below – e.g. with several graphics cards.\r\nSeparate several separators with |. Spaces around the parts are removed."));
         _itemSplit.TextChanged += (_, _) => EditSelectedItem();
-        detail.Controls.Add(new Label { Text = "Balken", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        detail.Controls.Add(new Label { Text = L.T("Balken", "Bar"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         detail.Controls.Add(_itemBar);
-        _tips.SetToolTip(_itemBar, "Zeichnet einen Balken aus einem Prozentwert von 0 bis 100 (Platzhalter erlaubt):\r\n{percent} bei Laufwerken, {rampercent} für den Arbeitsspeicher, {battery} für den Akku.\r\nMit Text in „Value“ steht der Balken darunter; ist „Value“ leer, steht nur der Balken.\r\nFarben und Höhe: Reiter „Aussehen“.");
+        _tips.SetToolTip(_itemBar, L.T("Zeichnet einen Balken aus einem Prozentwert von 0 bis 100 (Platzhalter erlaubt):\r\n{percent} bei Laufwerken, {rampercent} für den Arbeitsspeicher, {battery} für den Akku.\r\nMit Text in „Value“ steht der Balken darunter; ist „Value“ leer, steht nur der Balken.\r\nFarben und Höhe: Reiter „Aussehen“.",
+            "Draws a bar from a percentage from 0 to 100 (placeholders allowed):\r\n{percent} for drives, {rampercent} for memory, {battery} for the battery.\r\nWith text in “Value” the bar is drawn below it; if “Value” is empty, only the bar is shown.\r\nColors and height: “Appearance” tab."));
         _itemBar.TextChanged += (_, _) => EditSelectedItem();
         _itemBar.Enter += (_, _) => _lastItemTextBox = _itemBar;
-        detail.Controls.Add(new Label { Text = "QR-Code", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        detail.Controls.Add(new Label { Text = L.T("QR-Code", "QR code"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         var qrRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
-        qrRow.Controls.Add(new Label { Text = "Größe in Pixeln", AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
+        qrRow.Controls.Add(new Label { Text = L.T("Größe in Pixeln", "Size in pixels"), AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
         qrRow.Controls.Add(_itemQrSize);
         qrRow.Controls.Add(_itemUrlEncode);
         detail.Controls.Add(qrRow);
-        _tips.SetToolTip(_itemQrSize, "Kantenlänge des QR-Codes samt weißem Rand, bei 100 % Skalierung.\r\nWächst mit dem Panel (Windows-Skalierung, relative Panelbreite);\r\njedes Modul bekommt ganze Pixel, mindestens 2.");
-        _tips.SetToolTip(_itemUrlEncode, "Für Adressen wie https://helpdesk.example.com/new?host={hostname}:\r\nLeerzeichen, & und ? in den eingesetzten Werten werden kodiert, der feste Text bleibt.");
+        _tips.SetToolTip(_itemQrSize, L.T("Kantenlänge des QR-Codes samt weißem Rand, bei 100 % Skalierung.\r\nWächst mit dem Panel (Windows-Skalierung, relative Panelbreite);\r\njedes Modul bekommt ganze Pixel, mindestens 2.",
+            "Edge length of the QR code including the white border, at 100 % scaling.\r\nGrows with the panel (Windows scaling, relative panel width);\r\neach module gets whole pixels, at least 2."));
+        _tips.SetToolTip(_itemUrlEncode, L.T("Für Adressen wie https://helpdesk.example.com/new?host={hostname}:\r\nLeerzeichen, & und ? in den eingesetzten Werten werden kodiert, der feste Text bleibt.",
+            "For addresses like https://helpdesk.example.com/new?host={hostname}:\r\nspaces, & and ? in the inserted values are encoded, the fixed text stays."));
         _itemQrSize.ValueChanged += (_, _) => EditSelectedItem();
         _itemUrlEncode.CheckedChanged += (_, _) => EditSelectedItem();
-        detail.Controls.Add(new Label { Text = "Bild", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        detail.Controls.Add(new Label { Text = L.T("Bild", "Image"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         var imageRow = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, Margin = Padding.Empty };
-        imageRow.Controls.Add(new Label { Text = "Höhe in Pixeln", AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
+        imageRow.Controls.Add(new Label { Text = L.T("Höhe in Pixeln", "Height in pixels"), AutoSize = true, Margin = new Padding(0, 6, 6, 0) });
         imageRow.Controls.Add(_itemImageHeight);
         imageRow.Controls.Add(_itemImageAlign);
         imageRow.Controls.Add(_itemImageBrowse);
         detail.Controls.Add(imageRow);
         _itemImageAlign.Items.AddRange(ImageAlignChoices.Select(choice => (object)choice.Text).ToArray());
-        _tips.SetToolTip(_itemImageHeight, "Höhe des Bilds bei 100 % Skalierung; die Breite folgt dem Seitenverhältnis.\r\nWächst mit dem Panel (Windows-Skalierung, relative Panelbreite).");
-        _tips.SetToolTip(_itemImageAlign, "Lage des Bilds in der Zeile");
-        _tips.SetToolTip(_itemImageBrowse, "Bilddatei wählen (PNG mit Transparenz, JPG, BMP, GIF).\r\nLiegt sie im Ordner der Konfiguration oder darunter, wird sie relativ eingetragen –\r\nim Unterordner backgrounds\\ verteilt „update.backgrounds“ sie mit.");
+        _tips.SetToolTip(_itemImageHeight, L.T("Höhe des Bilds bei 100 % Skalierung; die Breite folgt dem Seitenverhältnis.\r\nWächst mit dem Panel (Windows-Skalierung, relative Panelbreite).",
+            "Height of the image at 100 % scaling; the width follows the aspect ratio.\r\nGrows with the panel (Windows scaling, relative panel width)."));
+        _tips.SetToolTip(_itemImageAlign, L.T("Lage des Bilds in der Zeile", "Position of the image in the line"));
+        _tips.SetToolTip(_itemImageBrowse, L.T("Bilddatei wählen (PNG mit Transparenz, JPG, BMP, GIF).\r\nLiegt sie im Ordner der Konfiguration oder darunter, wird sie relativ eingetragen –\r\nim Unterordner backgrounds\\ verteilt „update.backgrounds“ sie mit.",
+            "Choose an image file (PNG with transparency, JPG, BMP, GIF).\r\nIf it is in the configuration's folder or below, it is entered as a relative path –\r\nin the subfolder backgrounds\\ “update.backgrounds” distributes it as well."));
         _itemImageHeight.ValueChanged += (_, _) => EditSelectedItem();
         _itemImageAlign.SelectedIndexChanged += (_, _) => EditSelectedItem();
         _itemImageBrowse.Click += (_, _) =>
         {
-            if (ChooseImageFile("Bild für das Panel wählen") is { } file)
+            if (ChooseImageFile(L.T("Bild für das Panel wählen", "Choose an image for the panel")) is { } file)
             {
                 _itemValue.Text = file; // loest EditSelectedItem aus
             }
         };
         // Was "Value" auf diesem Rechner gerade ergibt - nur Anzeige, wird nicht gespeichert.
-        detail.Controls.Add(new Label { Text = "Aktueller Wert", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        detail.Controls.Add(new Label { Text = L.T("Aktueller Wert", "Current value"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         detail.Controls.Add(_itemCurrent);
-        _tips.SetToolTip(_itemCurrent, "Das Ergebnis von „Value“ auf diesem Rechner, mit aufgelösten Platzhaltern.\r\nNur zur Ansicht – auf anderen Rechnern steht hier deren Wert.");
+        _tips.SetToolTip(_itemCurrent, L.T("Das Ergebnis von „Value“ auf diesem Rechner, mit aufgelösten Platzhaltern.\r\nNur zur Ansicht – auf anderen Rechnern steht hier deren Wert.",
+            "The result of “Value” on this computer, with placeholders resolved.\r\nFor viewing only – on other computers their value appears here."));
         detail.Controls.Add(new Label { AutoSize = true });
         detail.Controls.Add(_itemHide);
         detail.Controls.Add(new Label { AutoSize = true });
         detail.Controls.Add(_itemSeparator);
-        _tips.SetToolTip(_itemSeparator, "Für Leerraum und Trennstrich: eine Linie in der Mitte über die ganze Breite des Panels.\r\nFarbe und Stärke: Reiter „Aussehen“, Abschnitt „Trennstrich“.");
+        _tips.SetToolTip(_itemSeparator, L.T("Für Leerraum und Trennstrich: eine Linie in der Mitte über die ganze Breite des Panels.\r\nFarbe und Stärke: Reiter „Aussehen“, Abschnitt „Trennstrich“.",
+            "For space and separator: a line in the middle across the whole width of the panel.\r\nColor and thickness: “Appearance” tab, section “Separator”."));
         _itemSeparator.CheckedChanged += (_, _) => EditSelectedItem();
-        foreach (var (caption, box) in new[] { ("Nur auf Rechnern", _itemOnlyOn), ("Nicht auf Rechnern", _itemNotOn), ("Nur wenn", _itemWhen) })
+        foreach (var (caption, box) in new[] { (L.T("Nur auf Rechnern", "Only on computers"), _itemOnlyOn), (L.T("Nicht auf Rechnern", "Not on computers"), _itemNotOn), (L.T("Nur wenn", "Only if"), _itemWhen) })
         {
             detail.Controls.Add(new Label { Text = caption, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
             detail.Controls.Add(box);
             box.TextChanged += (_, _) => EditSelectedItem();
         }
-        _tips.SetToolTip(_itemWhen, "Bedingung mit Platzhaltern: = und != vergleichen Text (rechts mit * und ?),\r\n> >= < <= vergleichen Zahlen (die erste Zahl im Text, „45 %“ = 45).");
-        detail.Controls.Add(new Label { Text = "Farbe wenn", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
+        _tips.SetToolTip(_itemWhen, L.T("Bedingung mit Platzhaltern: = und != vergleichen Text (rechts mit * und ?),\r\n> >= < <= vergleichen Zahlen (die erste Zahl im Text, „45 %“ = 45).",
+            "Condition with placeholders: = and != compare text (right side with * and ?),\r\n> >= < <= compare numbers (the first number in the text, “45 %” = 45)."));
+        detail.Controls.Add(new Label { Text = L.T("Farbe wenn", "Color if"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 6, 10, 6) });
         var colorWhenRow = new TableLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, ColumnCount = 2, Margin = Padding.Empty };
         colorWhenRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         colorWhenRow.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         colorWhenRow.Controls.Add(_itemColorWhen);
         colorWhenRow.Controls.Add(_itemColorWhenEdit);
         detail.Controls.Add(colorWhenRow);
-        _tips.SetToolTip(_itemColorWhen, "Farbe je Bedingung: die erste zutreffende Regel färbt Wert, Balken bzw. Bezeichnung.\r\nBei Laufwerken je Laufwerk ausgewertet ({percent}, {free} …).");
+        _tips.SetToolTip(_itemColorWhen, L.T("Farbe je Bedingung: die erste zutreffende Regel färbt Wert, Balken bzw. Bezeichnung.\r\nBei Laufwerken je Laufwerk ausgewertet ({percent}, {free} …).",
+            "Color per condition: the first matching rule colors the value, bar or label.\r\nFor drives evaluated per drive ({percent}, {free} …)."));
         _itemColorWhenEdit.Click += (_, _) => EditColorRules();
 
         var left = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
@@ -552,14 +604,15 @@ public sealed partial class MainForm : Form
         left.Controls.Add(_items);
         left.Controls.Add(detail);
 
-        _tags.Columns.Add("Platzhalter", 150);
-        _tags.Columns.Add("Bedeutung", 210);
-        _tags.Columns.Add("Wert auf diesem Rechner", 260);
-        var tagBox = new GroupBox { Text = "Platzhalter", Dock = DockStyle.Fill, Padding = new Padding(8) };
+        _tags.Columns.Add(L.T("Platzhalter", "Placeholder"), 150);
+        _tags.Columns.Add(L.T("Bedeutung", "Meaning"), 210);
+        _tags.Columns.Add(L.T("Wert auf diesem Rechner", "Value on this computer"), 260);
+        var tagBox = new GroupBox { Text = L.T("Platzhalter", "Placeholders"), Dock = DockStyle.Fill, Padding = new Padding(8) };
         // Der Bedienhinweis steht als eigene, umbrechende Zeile ueber der Liste - im Rahmentitel wurde er abgeschnitten.
         var tagHint = new Label
         {
-            Text = "Doppelklick fügt in die markierte Zeile ein. Ziehen auf die Zeilenliste legt dort eine neue Zeile an, Ziehen auf ein Textfeld fügt dort ein.",
+            Text = L.T("Doppelklick fügt in die markierte Zeile ein. Ziehen auf die Zeilenliste legt dort eine neue Zeile an, Ziehen auf ein Textfeld fügt dort ein.",
+                "Double-click inserts into the selected line. Dragging onto the line list creates a new line there, dragging onto a text field inserts there."),
             Dock = DockStyle.Top,
             AutoSize = false,
             ForeColor = SystemColors.GrayText,
@@ -580,8 +633,8 @@ public sealed partial class MainForm : Form
         };
         var clearSearch = new Button { Text = "✕", Dock = DockStyle.Right, Width = LogicalToDeviceUnits(32), FlatStyle = FlatStyle.System };
         clearSearch.Click += (_, _) => { _tagSearch.Clear(); _tagSearch.Focus(); };
-        _tips.SetToolTip(clearSearch, "Suche leeren (Esc)");
-        var searchLabel = new Label { Text = "Suchen", Dock = DockStyle.Left, AutoSize = true, Padding = new Padding(0, 5, 8, 0) };
+        _tips.SetToolTip(clearSearch, L.T("Suche leeren (Esc)", "Clear search (Esc)"));
+        var searchLabel = new Label { Text = L.T("Suchen", "Search"), Dock = DockStyle.Left, AutoSize = true, Padding = new Padding(0, 5, 8, 0) };
         var searchRow = new Panel { Dock = DockStyle.Bottom, Height = _tagSearch.PreferredHeight + LogicalToDeviceUnits(8), Padding = new Padding(0, LogicalToDeviceUnits(6), 0, 0) };
         searchRow.Controls.Add(_tagSearch);
         searchRow.Controls.Add(clearSearch);
@@ -601,7 +654,7 @@ public sealed partial class MainForm : Form
         };
         _tags.DrawItem += (_, e) => e.DrawDefault = true;
         _tags.DrawSubItem += (_, e) => e.DrawDefault = true;
-        var wmi = new Button { Text = "WMI-Abfrage…", AutoSize = true, Dock = DockStyle.Bottom };
+        var wmi = new Button { Text = L.T("WMI-Abfrage…", "WMI query…"), AutoSize = true, Dock = DockStyle.Bottom };
         wmi.Click += (_, _) =>
         {
             using var dialog = new WmiDialog();
@@ -611,23 +664,24 @@ public sealed partial class MainForm : Form
             }
         };
         // Platzhalter mit Dateipfad ueber den Explorer zusammenstellen und an der Schreibmarke einfuegen.
-        var fileTag = new Button { Text = "Datei wählen…", AutoSize = true, Dock = DockStyle.Bottom };
-        _tips.SetToolTip(fileTag, "Eine Datei im Explorer wählen und daraus einen Platzhalter einfügen:\r\n{file:…} erste Zeile, {filever:…} Dateiversion, {filetime:…} Änderungsdatum.\r\nPfade mit Leerzeichen gehen mit und ohne Anführungszeichen.");
+        var fileTag = new Button { Text = L.T("Datei wählen…", "Choose file…"), AutoSize = true, Dock = DockStyle.Bottom };
+        _tips.SetToolTip(fileTag, L.T("Eine Datei im Explorer wählen und daraus einen Platzhalter einfügen:\r\n{file:…} erste Zeile, {filever:…} Dateiversion, {filetime:…} Änderungsdatum.\r\nPfade mit Leerzeichen gehen mit und ohne Anführungszeichen.",
+            "Choose a file in Explorer and insert a placeholder from it:\r\n{file:…} first line, {filever:…} file version, {filetime:…} modification date.\r\nPaths with spaces work with and without quotes."));
         var fileMenu = new ContextMenuStrip();
         void AddFileTag(string kind, string text)
         {
             fileMenu.Items.Add(text, null, (_, _) =>
             {
-                using var dialog = new OpenFileDialog { Title = text, Filter = kind == "file" ? "Textdateien (*.txt;*.ini;*.log;*.csv)|*.txt;*.ini;*.log;*.csv|Alle Dateien|*.*" : "Alle Dateien|*.*" };
+                using var dialog = new OpenFileDialog { Title = text, Filter = kind == "file" ? L.T("Textdateien (*.txt;*.ini;*.log;*.csv)|*.txt;*.ini;*.log;*.csv|Alle Dateien|*.*", "Text files (*.txt;*.ini;*.log;*.csv)|*.txt;*.ini;*.log;*.csv|All files|*.*") : L.T("Alle Dateien|*.*", "All files|*.*") };
                 if (dialog.ShowDialog(this) == DialogResult.OK)
                 {
                     InsertAtCaret($"{{{kind}:{dialog.FileName}}}");
                 }
             });
         }
-        AddFileTag("file", "Erste Zeile einer Datei – {file:…}");
-        AddFileTag("filever", "Dateiversion – {filever:…}");
-        AddFileTag("filetime", "Änderungsdatum einer Datei – {filetime:…}");
+        AddFileTag("file", L.T("Erste Zeile einer Datei – {file:…}", "First line of a file – {file:…}"));
+        AddFileTag("filever", L.T("Dateiversion – {filever:…}", "File version – {filever:…}"));
+        AddFileTag("filetime", L.T("Änderungsdatum einer Datei – {filetime:…}", "Modification date of a file – {filetime:…}"));
         fileTag.Click += (_, _) => fileMenu.Show(fileTag, new Point(0, fileTag.Height));
 
         // Reihenfolge zaehlt: das fuellende Element zuerst.
@@ -681,13 +735,13 @@ public sealed partial class MainForm : Form
         _items.SelectionMode = SelectionMode.MultiExtended;
         SetUpSharedItems();
         var itemMenu = new ContextMenuStrip();
-        itemMenu.Items.Add("Zeilen kopieren (Strg+C)", null, (_, _) => CopyItems());
-        itemMenu.Items.Add("Einfügen (Strg+V)", null, (_, _) => PasteItems());
-        itemMenu.Items.Add("In Profile kopieren…", null, (_, _) => CopyItemsToProfiles());
+        itemMenu.Items.Add(L.T("Zeilen kopieren (Strg+C)", "Copy lines (Ctrl+C)"), null, (_, _) => CopyItems());
+        itemMenu.Items.Add(L.T("Einfügen (Strg+V)", "Paste (Ctrl+V)"), null, (_, _) => PasteItems());
+        itemMenu.Items.Add(L.T("In Profile kopieren…", "Copy to profiles…"), null, (_, _) => CopyItemsToProfiles());
         itemMenu.Items.Add(new ToolStripSeparator());
-        var shareTop = itemMenu.Items.Add("Für alle Profile: oben", null, (_, _) => SetShared(SharedPosition.Top));
-        var shareBottom = itemMenu.Items.Add("Für alle Profile: unten", null, (_, _) => SetShared(SharedPosition.Bottom));
-        var shareNone = itemMenu.Items.Add("Nicht mehr für alle Profile", null, (_, _) => SetShared(null));
+        var shareTop = itemMenu.Items.Add(L.T("Für alle Profile: oben", "For all profiles: top"), null, (_, _) => SetShared(SharedPosition.Top));
+        var shareBottom = itemMenu.Items.Add(L.T("Für alle Profile: unten", "For all profiles: bottom"), null, (_, _) => SetShared(SharedPosition.Bottom));
+        var shareNone = itemMenu.Items.Add(L.T("Nicht mehr für alle Profile", "No longer for all profiles"), null, (_, _) => SetShared(null));
         itemMenu.Opening += (_, _) => shareTop.Enabled = shareBottom.Enabled = shareNone.Enabled = _profile == null;
         _items.ContextMenuStrip = itemMenu;
         _items.MouseDown += (_, e) =>
@@ -717,7 +771,7 @@ public sealed partial class MainForm : Form
         };
         SetUpPlaceholderDragDrop();
 
-        var page = new TabPage("Inhalt");
+        var page = new TabPage(L.T("Inhalt", "Content"));
         page.Controls.Add(root);
         return page;
     }
@@ -726,15 +780,15 @@ public sealed partial class MainForm : Form
     {
         var table = NewFormTable();
 
-        Heading(table, "Lage und Größe");
+        Heading(table, L.T("Lage und Größe", "Position and size"));
         Row(table, "Position", Combo(new[]
         {
-            (PanelPosition.TopLeft, "Oben links"), (PanelPosition.TopCenter, "Oben Mitte"), (PanelPosition.TopRight, "Oben rechts"),
-            (PanelPosition.MiddleLeft, "Mitte links"), (PanelPosition.Center, "Mitte"), (PanelPosition.MiddleRight, "Mitte rechts"),
-            (PanelPosition.BottomLeft, "Unten links"), (PanelPosition.BottomCenter, "Unten Mitte"), (PanelPosition.BottomRight, "Unten rechts")
+            (PanelPosition.TopLeft, L.T("Oben links", "Top left")), (PanelPosition.TopCenter, L.T("Oben Mitte", "Top center")), (PanelPosition.TopRight, L.T("Oben rechts", "Top right")),
+            (PanelPosition.MiddleLeft, L.T("Mitte links", "Middle left")), (PanelPosition.Center, L.T("Mitte", "Center")), (PanelPosition.MiddleRight, L.T("Mitte rechts", "Middle right")),
+            (PanelPosition.BottomLeft, L.T("Unten links", "Bottom left")), (PanelPosition.BottomCenter, L.T("Unten Mitte", "Bottom center")), (PanelPosition.BottomRight, L.T("Unten rechts", "Bottom right"))
         }, () => _config.Panel.Position, v => _config.Panel.Position = v));
-        Row(table, "Abstand zum Bildschirmrand", Number(0, 2000, () => _config.Panel.Margin, v => _config.Panel.Margin = (int)v));
-        Row(table, "Innenabstand", Number(0, 500, () => _config.Panel.Padding, v => _config.Panel.Padding = (int)v));
+        Row(table, L.T("Abstand zum Bildschirmrand", "Distance to the screen edge"), Number(0, 2000, () => _config.Panel.Margin, v => _config.Panel.Margin = (int)v));
+        Row(table, L.T("Innenabstand", "Padding"), Number(0, 500, () => _config.Panel.Padding, v => _config.Panel.Padding = (int)v));
         // Gesamt-Deckkraft: Schieberegler und Zahlenfeld, beide verbunden.
         var opacityBar = new TrackBar { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 1, LargeChange = 10, Width = 260, AutoSize = false, Height = LogicalToDeviceUnits(30) };
         var opacityBox = Number(0, 100, () => _config.Panel.Opacity, v => _config.Panel.Opacity = (int)v);
@@ -758,64 +812,68 @@ public sealed partial class MainForm : Form
         opacityRow.Controls.Add(opacityBar);
         opacityRow.Controls.Add(opacityBox);
         opacityRow.Controls.Add(new Label { Text = "%", AutoSize = true, Margin = new Padding(4, 7, 3, 0) });
-        Row(table, "Gesamt-Deckkraft", opacityRow);
-        Row(table, "", Hint("Verrechnet sich mit allen eingestellten Deckkräften – Hintergrund, Schatten, Texte, Balken, Rahmen.\r\n100 % = wie eingestellt, 50 % = alles halb so deckend."));
-        Row(table, "", Check("Größe mit der Windows-Skalierung des Monitors vergrößern", () => _config.Panel.ScaleWithDpi, v => _config.Panel.ScaleWithDpi = v));
+        Row(table, L.T("Gesamt-Deckkraft", "Overall opacity"), opacityRow);
+        Row(table, "", Hint(L.T("Verrechnet sich mit allen eingestellten Deckkräften – Hintergrund, Schatten, Texte, Balken, Rahmen.\r\n100 % = wie eingestellt, 50 % = alles halb so deckend.",
+            "Combines with all configured opacities – background, shadow, texts, bars, border.\r\n100 % = as configured, 50 % = everything half as opaque.")));
+        Row(table, "", Check(L.T("Größe mit der Windows-Skalierung des Monitors vergrößern", "Enlarge with the monitor's Windows scaling"), () => _config.Panel.ScaleWithDpi, v => _config.Panel.ScaleWithDpi = v));
 
-        Heading(table, "Breite des Panels");
+        Heading(table, L.T("Breite des Panels", "Panel width"));
         // Die feste Breite gilt nur ohne relative Breite - das Feld wird sonst gesperrt, damit das sichtbar ist.
         var fixedWidth = Number(0, 10000, () => _config.Panel.Width, v => _config.Panel.Width = (int)v);
         var overflow = Combo(new[]
         {
-            (TextOverflow.Truncate, "Abschneiden – der Text endet mit …"),
-            (TextOverflow.Wrap, "Umbrechen – der Text läuft in der Spalte in die nächste Zeile")
+            (TextOverflow.Truncate, L.T("Abschneiden – der Text endet mit …", "Truncate – the text ends with …")),
+            (TextOverflow.Wrap, L.T("Umbrechen – der Text läuft in der Spalte in die nächste Zeile", "Wrap – the text continues on the next line within the column"))
         }, () => _config.Panel.TextOverflow, v => _config.Panel.TextOverflow = v);
         void SyncWidthFields()
         {
             fixedWidth.Enabled = overflow.Enabled = _config.Panel.ScreenFraction <= 0;
         }
         _loaders.Add(SyncWidthFields);
-        Row(table, "Relative Breite", Combo(new[]
+        Row(table, L.T("Relative Breite", "Relative width"), Combo(new[]
         {
-            (0, "Aus – Breite nach Inhalt bzw. feste Breite unten"),
-            (3, "1/3 der Bildschirmbreite"), (4, "1/4 der Bildschirmbreite"), (5, "1/5 der Bildschirmbreite"),
-            (6, "1/6 der Bildschirmbreite"), (7, "1/7 der Bildschirmbreite"), (8, "1/8 der Bildschirmbreite")
+            (0, L.T("Aus – Breite nach Inhalt bzw. feste Breite unten", "Off – width by content or fixed width below")),
+            (3, L.T("1/3 der Bildschirmbreite", "1/3 of the screen width")), (4, L.T("1/4 der Bildschirmbreite", "1/4 of the screen width")), (5, L.T("1/5 der Bildschirmbreite", "1/5 of the screen width")),
+            (6, L.T("1/6 der Bildschirmbreite", "1/6 of the screen width")), (7, L.T("1/7 der Bildschirmbreite", "1/7 of the screen width")), (8, L.T("1/8 der Bildschirmbreite", "1/8 of the screen width"))
         }, () => _config.Panel.ScreenFraction, v =>
         {
             _config.Panel.ScreenFraction = v;
             SyncWidthFields();
         }));
-        Row(table, "", Hint("Mit relativer Breite werden Schrift, Abstände, Ecken und Schatten so skaliert, dass der Inhalt genau\r\ndiese Breite füllt – das Panel wirkt dann auf jedem Monitor gleich groß. Die Schriftgrößen weiter\r\nunten bestimmen dann nur noch das Verhältnis von Überschrift zu Zeile."));
-        Row(table, "Feste Breite in Pixeln (0 = nach Inhalt)", fixedWidth);
-        Row(table, "Texte, die nicht hineinpassen", overflow);
-        Row(table, "", Hint("Die feste Breite und diese Auswahl gelten nur ohne relative Breite – dort wird der Inhalt passend skaliert.\r\nBeim Umbrechen wird die betroffene Zeile des Panels höher; das gilt auch für eine schmal eingestellte Spalte."));
+        Row(table, "", Hint(L.T("Mit relativer Breite werden Schrift, Abstände, Ecken und Schatten so skaliert, dass der Inhalt genau\r\ndiese Breite füllt – das Panel wirkt dann auf jedem Monitor gleich groß. Die Schriftgrößen weiter\r\nunten bestimmen dann nur noch das Verhältnis von Überschrift zu Zeile.",
+            "With relative width, font, spacing, corners and shadow are scaled so that the content fills exactly\r\nthis width – the panel then looks the same size on every monitor. The font sizes further\r\ndown then only determine the ratio of heading to line.")));
+        Row(table, L.T("Feste Breite in Pixeln (0 = nach Inhalt)", "Fixed width in pixels (0 = by content)"), fixedWidth);
+        Row(table, L.T("Texte, die nicht hineinpassen", "Texts that do not fit"), overflow);
+        Row(table, "", Hint(L.T("Die feste Breite und diese Auswahl gelten nur ohne relative Breite – dort wird der Inhalt passend skaliert.\r\nBeim Umbrechen wird die betroffene Zeile des Panels höher; das gilt auch für eine schmal eingestellte Spalte.",
+            "The fixed width and this choice only apply without relative width – there the content is scaled to fit.\r\nWhen wrapping, the affected line of the panel gets taller; this also applies to a narrow column.")));
 
-        Heading(table, "Spalten: Bezeichnung und Wert");
-        Row(table, "Anteil der Bezeichnungsspalte", Slider(0, 90, 5,
-            v => v == 0 ? "automatisch (längste Bezeichnung)" : $"{Math.Max(v, 10)} % Bezeichnung, {100 - Math.Max(v, 10)} % Wert",
+        Heading(table, L.T("Spalten: Bezeichnung und Wert", "Columns: label and value"));
+        Row(table, L.T("Anteil der Bezeichnungsspalte", "Share of the label column"), Slider(0, 90, 5,
+            v => v == 0 ? L.T("automatisch (längste Bezeichnung)", "automatic (longest label)") : L.T($"{Math.Max(v, 10)} % Bezeichnung, {100 - Math.Max(v, 10)} % Wert", $"{Math.Max(v, 10)} % label, {100 - Math.Max(v, 10)} % value"),
             () => _config.Panel.LabelShare, v => _config.Panel.LabelShare = v));
-        Row(table, "Abstand zwischen den Spalten", Number(0, 500, () => _config.Panel.ColumnGap, v => _config.Panel.ColumnGap = (int)v));
-        Row(table, "Bezeichnungsspalte in Pixeln (0 = automatisch)", Number(0, 5000, () => _config.Panel.LabelWidth, v => _config.Panel.LabelWidth = (int)v));
-        Row(table, "", Hint("Der Anteil hat Vorrang vor dem Pixelwert; der Abstand wirkt bei automatischer Spalte.\r\nWas nicht in seine Spalte passt, wird mit „…“ gekürzt."));
+        Row(table, L.T("Abstand zwischen den Spalten", "Gap between the columns"), Number(0, 500, () => _config.Panel.ColumnGap, v => _config.Panel.ColumnGap = (int)v));
+        Row(table, L.T("Bezeichnungsspalte in Pixeln (0 = automatisch)", "Label column in pixels (0 = automatic)"), Number(0, 5000, () => _config.Panel.LabelWidth, v => _config.Panel.LabelWidth = (int)v));
+        Row(table, "", Hint(L.T("Der Anteil hat Vorrang vor dem Pixelwert; der Abstand wirkt bei automatischer Spalte.\r\nWas nicht in seine Spalte passt, wird mit „…“ gekürzt.",
+            "The share takes precedence over the pixel value; the gap applies with an automatic column.\r\nWhatever does not fit into its column is shortened with “…”.")));
 
-        Heading(table, "Taskleiste");
-        Row(table, "", Check("Abstand ab der Taskleiste messen – das Panel beginnt über bzw. neben ihr statt dahinter", () => _config.Panel.AvoidTaskbar, v => _config.Panel.AvoidTaskbar = v));
-        Row(table, "", Check("Bei Präsentation oder Vollbild-Anwendung ausblenden (sofort nur mit Autostart „… reagieren (--watch)“)", () => _config.Panel.HideInPresentation, v => _config.Panel.HideInPresentation = v));
-        Row(table, "", Hint("Der Abstand selbst ist „Abstand zum Bildschirmrand“ oben. Ohne Haken zählt er ab der Monitorkante."));
+        Heading(table, L.T("Taskleiste", "Taskbar"));
+        Row(table, "", Check(L.T("Abstand ab der Taskleiste messen – das Panel beginnt über bzw. neben ihr statt dahinter", "Measure the distance from the taskbar – the panel starts above or beside it instead of behind it"), () => _config.Panel.AvoidTaskbar, v => _config.Panel.AvoidTaskbar = v));
+        Row(table, "", Check(L.T("Bei Präsentation oder Vollbild-Anwendung ausblenden (sofort nur mit Autostart „… reagieren (--watch)“)", "Hide during presentations or full-screen applications (immediately only with autostart “… react (--watch)”)"), () => _config.Panel.HideInPresentation, v => _config.Panel.HideInPresentation = v));
+        Row(table, "", Hint(L.T("Der Abstand selbst ist „Abstand zum Bildschirmrand“ oben. Ohne Haken zählt er ab der Monitorkante.", "The distance itself is “Distance to the screen edge” above. Unchecked, it counts from the monitor edge.")));
 
-        Heading(table, "Hintergrund des Panels");
-        Row(table, "Runde Ecken – Radius (0 = eckig)", Number(0, 500, () => _config.Panel.CornerRadius, v => _config.Panel.CornerRadius = (int)v));
-        Row(table, "Schatten – Größe (0 = ohne)", Number(0, 500, () => _config.Panel.ShadowSize, v => _config.Panel.ShadowSize = (int)v));
-        Row(table, "Schatten – Farbe", ColorButton(() => _config.Panel.ShadowColor, v => _config.Panel.ShadowColor = v));
-        Row(table, "Schatten – Deckkraft (0–255)", Number(0, 255,
+        Heading(table, L.T("Hintergrund des Panels", "Panel background"));
+        Row(table, L.T("Runde Ecken – Radius (0 = eckig)", "Rounded corners – radius (0 = square)"), Number(0, 500, () => _config.Panel.CornerRadius, v => _config.Panel.CornerRadius = (int)v));
+        Row(table, L.T("Schatten – Größe (0 = ohne)", "Shadow – size (0 = none)"), Number(0, 500, () => _config.Panel.ShadowSize, v => _config.Panel.ShadowSize = (int)v));
+        Row(table, L.T("Schatten – Farbe", "Shadow – color"), ColorButton(() => _config.Panel.ShadowColor, v => _config.Panel.ShadowColor = v));
+        Row(table, L.T("Schatten – Deckkraft (0–255)", "Shadow – opacity (0–255)"), Number(0, 255,
             () => SafeColor(_config.Panel.ShadowColor).A,
             v =>
             {
                 _config.Panel.ShadowColor = ToHex(SafeColor(_config.Panel.ShadowColor), (int)v);
                 ReloadControls();
             }));
-        Row(table, "Farbe des Panels", ColorButton(() => _config.Panel.Background, v => _config.Panel.Background = v));
-        Row(table, "Deckkraft des Panels (0–255)", Number(0, 255,
+        Row(table, L.T("Farbe des Panels", "Panel color"), ColorButton(() => _config.Panel.Background, v => _config.Panel.Background = v));
+        Row(table, L.T("Deckkraft des Panels (0–255)", "Panel opacity (0–255)"), Number(0, 255,
             () => SafeColor(_config.Panel.Background).A,
             v =>
             {
@@ -823,7 +881,7 @@ public sealed partial class MainForm : Form
                 ReloadControls();
             }));
 
-        Heading(table, "Schrift");
+        Heading(table, L.T("Schrift", "Font"));
         var family = new ComboBox { Width = 260, DropDownStyle = ComboBoxStyle.DropDown };
         using (var installed = new InstalledFontCollection())
         {
@@ -838,44 +896,47 @@ public sealed partial class MainForm : Form
                 Changed();
             }
         };
-        Row(table, "Schriftart", family);
-        Row(table, "Schriftgröße", Number(4, 200, () => (decimal)_config.Font.Size, v => _config.Font.Size = (float)v, 1));
-        Row(table, "Schriftgröße der Überschriften", Number(4, 200, () => (decimal)_config.Font.HeaderSize, v => _config.Font.HeaderSize = (float)v, 1));
+        Row(table, L.T("Schriftart", "Font family"), family);
+        Row(table, L.T("Schriftgröße", "Font size"), Number(4, 200, () => (decimal)_config.Font.Size, v => _config.Font.Size = (float)v, 1));
+        Row(table, L.T("Schriftgröße der Überschriften", "Font size of headings"), Number(4, 200, () => (decimal)_config.Font.HeaderSize, v => _config.Font.HeaderSize = (float)v, 1));
 
-        Heading(table, "Textfarben");
-        Row(table, "Überschriften", ColorButton(() => _config.Colors.Header, v => _config.Colors.Header = v));
-        Row(table, "Bezeichnungen", ColorButton(() => _config.Colors.Label, v => _config.Colors.Label = v));
-        Row(table, "Werte", ColorButton(() => _config.Colors.Value, v => _config.Colors.Value = v));
+        Heading(table, L.T("Textfarben", "Text colors"));
+        Row(table, L.T("Überschriften", "Headings"), ColorButton(() => _config.Colors.Header, v => _config.Colors.Header = v));
+        Row(table, L.T("Bezeichnungen", "Labels"), ColorButton(() => _config.Colors.Label, v => _config.Colors.Label = v));
+        Row(table, L.T("Werte", "Values"), ColorButton(() => _config.Colors.Value, v => _config.Colors.Value = v));
 
-        Heading(table, "Balken");
-        Row(table, "Belegter Teil", ColorButton(() => _config.Colors.BarUsed, v => _config.Colors.BarUsed = v));
-        Row(table, "Freier Teil", ColorButton(() => _config.Colors.BarFree, v => _config.Colors.BarFree = v));
-        Row(table, "Höhe in Pixeln", Number(1, 60, () => _config.Panel.BarHeight, v => _config.Panel.BarHeight = (int)v));
+        Heading(table, L.T("Balken", "Bars"));
+        Row(table, L.T("Belegter Teil", "Used part"), ColorButton(() => _config.Colors.BarUsed, v => _config.Colors.BarUsed = v));
+        Row(table, L.T("Freier Teil", "Free part"), ColorButton(() => _config.Colors.BarFree, v => _config.Colors.BarFree = v));
+        Row(table, L.T("Höhe in Pixeln", "Height in pixels"), Number(1, 60, () => _config.Panel.BarHeight, v => _config.Panel.BarHeight = (int)v));
 
-        Heading(table, "Trennstrich");
-        Row(table, "Farbe", ColorButton(() => _config.Colors.Separator, v => _config.Colors.Separator = v));
-        Row(table, "Stärke in Pixeln", Number(1, 20, () => _config.Panel.SeparatorWidth, v => _config.Panel.SeparatorWidth = (int)v));
-        Row(table, "", Hint("Zeilenart „+ Trennstrich“ im Reiter „Inhalt“ – oder bei einem Leerraum „Als Trennstrich zeichnen“ anhaken."));
-        Row(table, "", Hint("Ein Balken gehört zu einer Zeile: im Reiter „Inhalt“ das Feld „Balken“ mit einem Prozentwert füllen – {percent} bei der\r\nLaufwerke-Zeile, {rampercent} für den Arbeitsspeicher, {battery} für den Akku."));
+        Heading(table, L.T("Trennstrich", "Separator"));
+        Row(table, L.T("Farbe", "Color"), ColorButton(() => _config.Colors.Separator, v => _config.Colors.Separator = v));
+        Row(table, L.T("Stärke in Pixeln", "Thickness in pixels"), Number(1, 20, () => _config.Panel.SeparatorWidth, v => _config.Panel.SeparatorWidth = (int)v));
+        Row(table, "", Hint(L.T("Zeilenart „+ Trennstrich“ im Reiter „Inhalt“ – oder bei einem Leerraum „Als Trennstrich zeichnen“ anhaken.",
+            "Line type “+ Separator” in the “Content” tab – or check “Draw as a separator line” for a space.")));
+        Row(table, "", Hint(L.T("Ein Balken gehört zu einer Zeile: im Reiter „Inhalt“ das Feld „Balken“ mit einem Prozentwert füllen – {percent} bei der\r\nLaufwerke-Zeile, {rampercent} für den Arbeitsspeicher, {battery} für den Akku.",
+            "A bar belongs to a line: in the “Content” tab fill the field “Bar” with a percentage – {percent} for the\r\ndrives line, {rampercent} for memory, {battery} for the battery.")));
 
-        Heading(table, "Rahmen");
-        Row(table, "Rahmen um", Combo(new[]
+        Heading(table, L.T("Rahmen", "Border"));
+        Row(table, L.T("Rahmen um", "Border around"), Combo(new[]
         {
-            (BorderScope.Panel, "Das ganze Panel"),
-            (BorderScope.Sections, "Jeden Abschnitt – Überschrift mit ihren Zeilen"),
-            (BorderScope.Rows, "Jede Zeile – Gitter mit Trennlinie zwischen Bezeichnung und Wert")
+            (BorderScope.Panel, L.T("Das ganze Panel", "The whole panel")),
+            (BorderScope.Sections, L.T("Jeden Abschnitt – Überschrift mit ihren Zeilen", "Each section – heading with its lines")),
+            (BorderScope.Rows, L.T("Jede Zeile – Gitter mit Trennlinie zwischen Bezeichnung und Wert", "Each line – grid with a dividing line between label and value"))
         }, () => _config.Border.Scope, v => _config.Border.Scope = v));
-        Row(table, "Strichstärke (0 = kein Rahmen)", Number(0, 40, () => _config.Border.Width, v => _config.Border.Width = (int)v));
-        Row(table, "Art", Combo(new[]
+        Row(table, L.T("Strichstärke (0 = kein Rahmen)", "Line width (0 = no border)"), Number(0, 40, () => _config.Border.Width, v => _config.Border.Width = (int)v));
+        Row(table, L.T("Art", "Style"), Combo(new[]
         {
-            (BorderLine.Solid, "Linie"),
-            (BorderLine.Dotted, "Punkte"),
-            (BorderLine.Dashed, "Strichliert")
+            (BorderLine.Solid, L.T("Linie", "Solid")),
+            (BorderLine.Dotted, L.T("Punkte", "Dotted")),
+            (BorderLine.Dashed, L.T("Strichliert", "Dashed"))
         }, () => _config.Border.Style, v => _config.Border.Style = v));
-        Row(table, "Farbe", ColorButton(() => _config.Border.Color, v => _config.Border.Color = v));
-        Row(table, "", Hint("Der Rahmen liegt im vorhandenen Innen- und Zeilenabstand – Größe und Lage des Panels ändern sich nicht.\r\nFür Kästen und Gitter gegebenenfalls den Innenabstand oben etwas vergrößern."));
+        Row(table, L.T("Farbe", "Color"), ColorButton(() => _config.Border.Color, v => _config.Border.Color = v));
+        Row(table, "", Hint(L.T("Der Rahmen liegt im vorhandenen Innen- und Zeilenabstand – Größe und Lage des Panels ändern sich nicht.\r\nFür Kästen und Gitter gegebenenfalls den Innenabstand oben etwas vergrößern.",
+            "The border lies within the existing padding and line spacing – size and position of the panel do not change.\r\nFor boxes and grids, increase the padding above a little if needed.")));
 
-        Heading(table, "Datum und Zahlen");
+        Heading(table, L.T("Datum und Zahlen", "Dates and numbers"));
         var formatSample = new Label { AutoSize = true, ForeColor = SystemColors.GrayText };
         void ShowFormatSample()
         {
@@ -883,8 +944,8 @@ public sealed partial class MainForm : Form
             ValueFormat.Current = _config.Format;
             var now = DateTime.Now;
             var unknownCulture = !string.IsNullOrWhiteSpace(_config.Format.Culture) && ValueFormat.ResolveCulture(_config.Format.Culture) == null;
-            formatSample.Text = $"Beispiel:  {ValueFormat.FormatDate(now)}   ·   {ValueFormat.FormatDateTime(now)}   ·   {ValueFormat.FormatNumber(1234.5678)} GB"
-                + (unknownCulture ? $"\r\nSprache „{_config.Format.Culture}“ ist unbekannt – es gilt die neutrale Schreibweise." : "");
+            formatSample.Text = L.T("Beispiel:", "Example:") + $"  {ValueFormat.FormatDate(now)}   ·   {ValueFormat.FormatDateTime(now)}   ·   {ValueFormat.FormatNumber(1234.5678)} GB"
+                + (unknownCulture ? L.T($"\r\nSprache „{_config.Format.Culture}“ ist unbekannt – es gilt die neutrale Schreibweise.", $"\r\nLanguage “{_config.Format.Culture}” is unknown – the neutral notation applies.") : "");
         }
         // Auswahlfeld mit Vorschlaegen, frei ueberschreibbar.
         ComboBox FormatCombo(string[] suggestions, Func<string> get, Action<string> set)
@@ -903,30 +964,31 @@ public sealed partial class MainForm : Form
             };
             return combo;
         }
-        Row(table, "Datum", FormatCombo(
+        Row(table, L.T("Datum", "Date"), FormatCombo(
             new[] { "yyyy-MM-dd", "dd.MM.yyyy", "d.M.yyyy", "d. MMMM yyyy", "ddd, dd.MM.yyyy", "dd/MM/yyyy", "MM/dd/yyyy" },
             () => _config.Format.Date, v => _config.Format.Date = v));
-        Row(table, "Datum mit Uhrzeit", FormatCombo(
+        Row(table, L.T("Datum mit Uhrzeit", "Date with time"), FormatCombo(
             new[] { "yyyy-MM-dd HH:mm", "dd.MM.yyyy HH:mm", "dd.MM.yyyy HH:mm:ss", "d. MMMM yyyy, HH:mm", "ddd, dd.MM.yyyy HH:mm", "dd/MM/yyyy HH:mm", "MM/dd/yyyy hh:mm tt" },
             () => _config.Format.DateTime, v => _config.Format.DateTime = v));
         var decimals = Number(0, 6, () => _config.Format.Decimals, v => _config.Format.Decimals = (int)v);
         decimals.ValueChanged += (_, _) => ShowFormatSample();
-        Row(table, "Nachkommastellen (höchstens)", decimals);
-        Row(table, "Sprache für Trennzeichen und Namen", FormatCombo(
+        Row(table, L.T("Nachkommastellen (höchstens)", "Decimal places (at most)"), decimals);
+        Row(table, L.T("Sprache für Trennzeichen und Namen", "Language for separators and names"), FormatCombo(
             new[] { "", ValueFormat.SystemCultureName, "de-DE", "de-AT", "de-CH", "en-US", "en-GB", "fr-FR", "it-IT", "es-ES", "nl-NL" },
             () => _config.Format.Culture ?? "", v => _config.Format.Culture = v.Length == 0 ? null : v));
         Row(table, "", formatSample);
-        Row(table, "", Hint("Formatangaben wie in .NET: d/dd Tag, M/MM Monat, MMMM Monatsname, yy/yyyy Jahr, ddd Wochentag, HH Stunde (24 h),\r\nhh Stunde (12 h) mit tt, mm Minute, ss Sekunde. Gilt für Werte wie {boot}, {now}, {biosdate}, {lastupdate}; ein eigenes\r\n{now:Format} in einer Zeile hat Vorrang. Sprache: leer = neutral (Punkt, englische Namen), system = wie das jeweilige Windows, sonst z. B. de-DE.\r\nNachkommastellen: {ram}, {netspeed}, Laufwerke."));
+        Row(table, "", Hint(L.T("Formatangaben wie in .NET: d/dd Tag, M/MM Monat, MMMM Monatsname, yy/yyyy Jahr, ddd Wochentag, HH Stunde (24 h),\r\nhh Stunde (12 h) mit tt, mm Minute, ss Sekunde. Gilt für Werte wie {boot}, {now}, {biosdate}, {lastupdate}; ein eigenes\r\n{now:Format} in einer Zeile hat Vorrang. Sprache: leer = neutral (Punkt, englische Namen), system = wie das jeweilige Windows, sonst z. B. de-DE.\r\nNachkommastellen: {ram}, {netspeed}, Laufwerke.",
+            "Format strings as in .NET: d/dd day, M/MM month, MMMM month name, yy/yyyy year, ddd weekday, HH hour (24 h),\r\nhh hour (12 h) with tt, mm minute, ss second. Applies to values like {boot}, {now}, {biosdate}, {lastupdate}; a custom\r\n{now:Format} in a line takes precedence. Language: empty = neutral (dot, English names), system = like the respective Windows, otherwise e.g. de-DE.\r\nDecimal places: {ram}, {netspeed}, drives.")));
         _loaders.Add(ShowFormatSample);
 
-        return ScrollPage("Aussehen", table);
+        return ScrollPage(L.T("Aussehen", "Appearance"), table);
     }
 
     private TabPage BuildBackgroundTab()
     {
         var table = NewFormTable();
 
-        Heading(table, "Hintergrundbild");
+        Heading(table, L.T("Hintergrundbild", "Background image"));
         // Beim ersten Start uebernommenes Wallpaper: zeigen, woher die Kopie stammt (nur Anzeige).
         var original = new TextBox { Width = 420, ReadOnly = true, TabStop = false };
         void ShowOriginal()
@@ -934,8 +996,8 @@ public sealed partial class MainForm : Form
             var from = _config.Wallpaper.OriginalPath;
             original.Text = string.IsNullOrWhiteSpace(from) ? "–" : from;
             _tips.SetToolTip(original, string.IsNullOrWhiteSpace(from)
-                ? "Das Bild wurde nicht vom gesetzten Wallpaper übernommen."
-                : $"Beim ersten Start vom gesetzten Wallpaper übernommen:\r\n{from}");
+                ? L.T("Das Bild wurde nicht vom gesetzten Wallpaper übernommen.", "The image was not taken over from the current wallpaper.")
+                : L.T($"Beim ersten Start vom gesetzten Wallpaper übernommen:\r\n{from}", $"Taken over from the current wallpaper at first start:\r\n{from}"));
         }
         _loaders.Add(ShowOriginal);
         var path = TextField(() => _config.Wallpaper.Path ?? "", v =>
@@ -953,7 +1015,7 @@ public sealed partial class MainForm : Form
         var browse = new Button { Text = "…", AutoSize = true };
         browse.Click += (_, _) =>
         {
-            using var dialog = new OpenFileDialog { Filter = "Bilder (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|Alle Dateien|*.*" };
+            using var dialog = new OpenFileDialog { Filter = L.T("Bilder (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|Alle Dateien|*.*", "Images (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|All files|*.*") };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 // Liegt das Bild neben der Konfigurationsdatei, relativ eintragen - dann funktioniert
@@ -968,33 +1030,35 @@ public sealed partial class MainForm : Form
                 if (!string.Equals(plain, chosen, StringComparison.OrdinalIgnoreCase))
                 {
                     var stem = Path.GetFileNameWithoutExtension(plain);
-                    _status.Text = $"{Path.GetFileName(chosen)} gilt als Standardbild; Fassungen für andere Auflösungen werden als {stem}_BxH{Path.GetExtension(chosen)} im selben Ordner gesucht – siehe Liste darunter.";
+                    _status.Text = L.T($"{Path.GetFileName(chosen)} gilt als Standardbild; Fassungen für andere Auflösungen werden als {stem}_BxH{Path.GetExtension(chosen)} im selben Ordner gesucht – siehe Liste darunter.",
+                        $"{Path.GetFileName(chosen)} is the default image; versions for other resolutions are looked for as {stem}_WxH{Path.GetExtension(chosen)} in the same folder – see the list below.");
                 }
             }
         };
         var pathRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         pathRow.Controls.Add(path);
         pathRow.Controls.Add(browse);
-        Row(table, "Bilddatei", pathRow);
-        Row(table, "Übernommen von (Originalpfad)", original);
-        Row(table, "", Hint("Leer = das Wallpaper des jeweiligen Benutzers. Für die Verteilung einen Pfad angeben, der auf allen\r\nRechnern gilt: UNC-Share, %ProgramData%\\… oder relativ zur Konfigurationsdatei (.\\bild.jpg)."));
-        Row(table, "Anpassung an die Auflösung", Combo(new[]
+        Row(table, L.T("Bilddatei", "Image file"), pathRow);
+        Row(table, L.T("Übernommen von (Originalpfad)", "Taken over from (original path)"), original);
+        Row(table, "", Hint(L.T("Leer = das Wallpaper des jeweiligen Benutzers. Für die Verteilung einen Pfad angeben, der auf allen\r\nRechnern gilt: UNC-Share, %ProgramData%\\… oder relativ zur Konfigurationsdatei (.\\bild.jpg).",
+            "Empty = the respective user's wallpaper. For distribution, enter a path that is valid on all\r\ncomputers: UNC share, %ProgramData%\\… or relative to the configuration file (.\\image.jpg).")));
+        Row(table, L.T("Anpassung an die Auflösung", "Fit to the resolution"), Combo(new[]
         {
-            (WallpaperFit.Fill, "Ausfüllen – füllt den Bildschirm, Überstand wird abgeschnitten"),
-            (WallpaperFit.Fit, "Anpassen – ganzes Bild, Ränder in der Hintergrundfarbe"),
-            (WallpaperFit.Stretch, "Dehnen – füllt den Bildschirm, Bild wird verzerrt"),
-            (WallpaperFit.Center, "Zentriert – unskaliert in der Mitte"),
-            (WallpaperFit.Tile, "Nebeneinander – unskaliert gekachelt"),
-            (WallpaperFit.None, "Keine – Originalgröße, Windows skaliert Bild samt Panel")
+            (WallpaperFit.Fill, L.T("Ausfüllen – füllt den Bildschirm, Überstand wird abgeschnitten", "Fill – fills the screen, overhang is cut off")),
+            (WallpaperFit.Fit, L.T("Anpassen – ganzes Bild, Ränder in der Hintergrundfarbe", "Fit – whole image, borders in the background color")),
+            (WallpaperFit.Stretch, L.T("Dehnen – füllt den Bildschirm, Bild wird verzerrt", "Stretch – fills the screen, image is distorted")),
+            (WallpaperFit.Center, L.T("Zentriert – unskaliert in der Mitte", "Center – unscaled in the middle")),
+            (WallpaperFit.Tile, L.T("Nebeneinander – unskaliert gekachelt", "Tile – unscaled, tiled")),
+            (WallpaperFit.None, L.T("Keine – Originalgröße, Windows skaliert Bild samt Panel", "None – original size, Windows scales the image including the panel"))
         }, () => _config.Wallpaper.Fit, v => _config.Wallpaper.Fit = v));
-        Row(table, "", Check("Eigenes Bild je Auflösung bevorzugen (z. B. bild_3440x1440.jpg)", () => _config.Wallpaper.ResolutionVariants, v => _config.Wallpaper.ResolutionVariants = v));
-        Row(table, "Hintergrundfarbe (Ränder, kein Bild)", ColorButton(() => _config.Wallpaper.BackgroundColor, v => _config.Wallpaper.BackgroundColor = v));
+        Row(table, "", Check(L.T("Eigenes Bild je Auflösung bevorzugen (z. B. bild_3440x1440.jpg)", "Prefer a separate image per resolution (e.g. image_3440x1440.jpg)"), () => _config.Wallpaper.ResolutionVariants, v => _config.Wallpaper.ResolutionVariants = v));
+        Row(table, L.T("Hintergrundfarbe (Ränder, kein Bild)", "Background color (borders, no image)"), ColorButton(() => _config.Wallpaper.BackgroundColor, v => _config.Wallpaper.BackgroundColor = v));
 
-        Heading(table, "Bilder je Auflösung");
-        _resolutions.Columns.Add("Auflösung", LogicalToDeviceUnits(100));
-        _resolutions.Columns.Add("Bild", LogicalToDeviceUnits(230));
-        _resolutions.Columns.Add("Herkunft", LogicalToDeviceUnits(140));
-        _resolutions.Columns.Add("Verwendung auf diesem Rechner", LogicalToDeviceUnits(420));
+        Heading(table, L.T("Bilder je Auflösung", "Images per resolution"));
+        _resolutions.Columns.Add(L.T("Auflösung", "Resolution"), LogicalToDeviceUnits(100));
+        _resolutions.Columns.Add(L.T("Bild", "Image"), LogicalToDeviceUnits(230));
+        _resolutions.Columns.Add(L.T("Herkunft", "Source"), LogicalToDeviceUnits(140));
+        _resolutions.Columns.Add(L.T("Verwendung auf diesem Rechner", "Use on this computer"), LogicalToDeviceUnits(420));
         _resolutions.Size = new Size(LogicalToDeviceUnits(820), LogicalToDeviceUnits(170));
         _resolutions.DoubleClick += (_, _) => EditResolutionEntry(false);
         var resolutionButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
@@ -1005,41 +1069,43 @@ public sealed partial class MainForm : Form
             _tips.SetToolTip(button, tip);
             resolutionButtons.Controls.Add(button);
         }
-        ResolutionButton("Zuordnung hinzufügen…", "Für eine Auflösung ein eigenes Bild hinterlegen", () => EditResolutionEntry(true));
-        ResolutionButton("Ändern…", "Die markierte Zuordnung ändern – bei einem gefundenen Bild: eine eigene Zuordnung für diese Auflösung anlegen (auch per Doppelklick)", () => EditResolutionEntry(false));
-        ResolutionButton("Entfernen", "Die markierte eigene Zuordnung entfernen (Dateien werden nicht gelöscht)", RemoveResolutionEntry);
-        ResolutionButton("Neu einlesen", "Den Ordner des Bildes erneut durchsuchen", RefreshResolutionList);
+        ResolutionButton(L.T("Zuordnung hinzufügen…", "Add assignment…"), L.T("Für eine Auflösung ein eigenes Bild hinterlegen", "Assign a separate image to a resolution"), () => EditResolutionEntry(true));
+        ResolutionButton(L.T("Ändern…", "Change…"), L.T("Die markierte Zuordnung ändern – bei einem gefundenen Bild: eine eigene Zuordnung für diese Auflösung anlegen (auch per Doppelklick)", "Change the selected assignment – for a found image: create a custom assignment for this resolution (also by double-click)"), () => EditResolutionEntry(false));
+        ResolutionButton(L.T("Entfernen", "Remove"), L.T("Die markierte eigene Zuordnung entfernen (Dateien werden nicht gelöscht)", "Remove the selected custom assignment (files are not deleted)"), RemoveResolutionEntry);
+        ResolutionButton(L.T("Neu einlesen", "Rescan"), L.T("Den Ordner des Bildes erneut durchsuchen", "Search the image's folder again"), RefreshResolutionList);
         Row(table, "", _resolutions);
         Row(table, "", resolutionButtons);
-        Row(table, "", Hint("Als Standardbild gilt die oben ausgewählte Datei – auch wenn sie eine Auflösung im Namen trägt. Gibt es sie nicht, gilt die Datei ohne Auflösung\r\nim Namen (bild.jpg), sonst die Fassung mit 1920x1080 im Namen. Gefunden werden Dateien neben dem Bild, die dessen Namen mit angehängter\r\nAuflösung tragen (bild_3440x1440.jpg) – gesucht wird unter dem Namen ohne Auflösung.\r\nEine eigene Zuordnung hat Vorrang und gilt auch für Auflösungen ohne passende Datei. Gespeichert werden nur die eigenen Zuordnungen;\r\ndie Dateien im Ordner sucht das Programm bei jedem Lauf frisch – auch nach einem Wechsel der Auflösung."));
+        Row(table, "", Hint(L.T("Als Standardbild gilt die oben ausgewählte Datei – auch wenn sie eine Auflösung im Namen trägt. Gibt es sie nicht, gilt die Datei ohne Auflösung\r\nim Namen (bild.jpg), sonst die Fassung mit 1920x1080 im Namen. Gefunden werden Dateien neben dem Bild, die dessen Namen mit angehängter\r\nAuflösung tragen (bild_3440x1440.jpg) – gesucht wird unter dem Namen ohne Auflösung.\r\nEine eigene Zuordnung hat Vorrang und gilt auch für Auflösungen ohne passende Datei. Gespeichert werden nur die eigenen Zuordnungen;\r\ndie Dateien im Ordner sucht das Programm bei jedem Lauf frisch – auch nach einem Wechsel der Auflösung.",
+            "The default image is the file chosen above – even if it carries a resolution in its name. If it does not exist, the file without a resolution\r\nin its name (image.jpg) applies, otherwise the version with 1920x1080 in its name. Found are files next to the image that carry its name with an appended\r\nresolution (image_3440x1440.jpg) – the search uses the name without resolution.\r\nA custom assignment takes precedence and also applies to resolutions without a matching file. Only the custom assignments are saved;\r\nthe program searches the files in the folder afresh on every run – also after a change of resolution.")));
         _loaders.Add(RefreshResolutionList);
         path.TextChanged += (_, _) => RefreshResolutionList();
 
-        Heading(table, "Bilder auf dem Hintergrund (Overlays)");
+        Heading(table, L.T("Bilder auf dem Hintergrund (Overlays)", "Images on the background (overlays)"));
         SetUpOverlayGrid();
         var overlayButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        var addOverlay = new Button { Text = "Bild hinzufügen…", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        var addOverlay = new Button { Text = L.T("Bild hinzufügen…", "Add image…"), AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
         addOverlay.Click += (_, _) => AddOverlay();
-        var removeOverlay = new Button { Text = "Entfernen", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        var removeOverlay = new Button { Text = L.T("Entfernen", "Remove"), AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
         removeOverlay.Click += (_, _) => RemoveOverlay();
         overlayButtons.Controls.Add(addOverlay);
         overlayButtons.Controls.Add(removeOverlay);
         Row(table, "", _overlays);
         Row(table, "", overlayButtons);
-        Row(table, "", Hint("Z. B. ein Firmenlogo in einer Ecke – liegt unter dem Info-Panel. Rand und Höhe in Pixeln bei 100 % Skalierung (Höhe leer = Originalgröße),\r\nDeckkraft 0–100. PNG mit Transparenz; relativ zum Ordner der Konfiguration, im Unterordner backgrounds\\ verteilt „update.backgrounds“ es mit."));
+        Row(table, "", Hint(L.T("Z. B. ein Firmenlogo in einer Ecke – liegt unter dem Info-Panel. Rand und Höhe in Pixeln bei 100 % Skalierung (Höhe leer = Originalgröße),\r\nDeckkraft 0–100. PNG mit Transparenz; relativ zum Ordner der Konfiguration, im Unterordner backgrounds\\ verteilt „update.backgrounds“ es mit.",
+            "E.g. a company logo in a corner – lies below the info panel. Margin and height in pixels at 100 % scaling (height empty = original size),\r\nopacity 0–100. PNG with transparency; relative to the configuration's folder, in the subfolder backgrounds\\ “update.backgrounds” distributes it as well.")));
 
-        Heading(table, "Beschriftete Bereiche (Zones)");
+        Heading(table, L.T("Beschriftete Bereiche (Zones)", "Labeled areas (zones)"));
         SetUpZoneGrid();
         var zoneButtons = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        var addZone = new Button { Text = "Bereich hinzufügen", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        var addZone = new Button { Text = L.T("Bereich hinzufügen", "Add area"), AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
         addZone.Click += (_, _) =>
         {
             _config.Zones ??= new List<ZoneConfig>();
-            _config.Zones.Add(new ZoneConfig { Title = "Neuer Bereich" });
+            _config.Zones.Add(new ZoneConfig { Title = L.T("Neuer Bereich", "New area") });
             FillZones();
             Changed();
         };
-        var removeZone = new Button { Text = "Entfernen", AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
+        var removeZone = new Button { Text = L.T("Entfernen", "Remove"), AutoSize = true, Margin = new Padding(0, 0, 6, 0) };
         removeZone.Click += (_, _) =>
         {
             if (_zones.CurrentRow is { } row)
@@ -1051,27 +1117,29 @@ public sealed partial class MainForm : Form
         zoneButtons.Controls.Add(removeZone);
         Row(table, "", _zones);
         Row(table, "", zoneButtons);
-        Row(table, "", Hint("Halbtransparente Flächen mit Titel, auf die Benutzer ihre Desktop-Symbole legen – rein optisch, unter Overlays und Panel.\r\nX/Y = Abstand von der gewählten Ecke, alle Maße in Pixeln bei 100 % Skalierung. Farbe als #RRGGBBAA. Ecken, Rahmen und Titelschrift\r\n(cornerRadius, borderColor, titleColor, titleSize) stehen in der Datei. Die Bereiche bleiben auch bei ausgeblendetem Panel."));
+        Row(table, "", Hint(L.T("Halbtransparente Flächen mit Titel, auf die Benutzer ihre Desktop-Symbole legen – rein optisch, unter Overlays und Panel.\r\nX/Y = Abstand von der gewählten Ecke, alle Maße in Pixeln bei 100 % Skalierung. Farbe als #RRGGBBAA. Ecken, Rahmen und Titelschrift\r\n(cornerRadius, borderColor, titleColor, titleSize) stehen in der Datei. Die Bereiche bleiben auch bei ausgeblendetem Panel.",
+            "Semi-transparent areas with a title on which users place their desktop icons – purely visual, below overlays and panel.\r\nX/Y = distance from the chosen corner, all sizes in pixels at 100 % scaling. Color as #RRGGBBAA. Corners, border and title font\r\n(cornerRadius, borderColor, titleColor, titleSize) are set in the file. The areas remain even when the panel is hidden.")));
 
-        Heading(table, "Mehrere Monitore");
-        Row(table, "Bilder", Combo(new[]
+        Heading(table, L.T("Mehrere Monitore", "Multiple monitors"));
+        Row(table, L.T("Bilder", "Images"), Combo(new[]
         {
-            (MonitorMode.PerMonitor, "Je Monitor ein eigenes Bild in dessen Auflösung"),
-            (MonitorMode.Single, "Ein Bild für alle Monitore")
+            (MonitorMode.PerMonitor, L.T("Je Monitor ein eigenes Bild in dessen Auflösung", "A separate image per monitor in its resolution")),
+            (MonitorMode.Single, L.T("Ein Bild für alle Monitore", "One image for all monitors"))
         }, () => _config.Monitors.Mode, v => _config.Monitors.Mode = v));
-        Row(table, "Info-Panel", Combo(new[]
+        Row(table, L.T("Info-Panel", "Info panel"), Combo(new[]
         {
-            (PanelMonitors.All, "Auf jedem Monitor"),
-            (PanelMonitors.Primary, "Nur einmal, auf dem primären Monitor"),
-            (PanelMonitors.Largest, "Nur auf dem größten Monitor"),
-            (PanelMonitors.External, "Nicht auf dem eingebauten Bildschirm (Notebook angedockt)")
+            (PanelMonitors.All, L.T("Auf jedem Monitor", "On every monitor")),
+            (PanelMonitors.Primary, L.T("Nur einmal, auf dem primären Monitor", "Only once, on the primary monitor")),
+            (PanelMonitors.Largest, L.T("Nur auf dem größten Monitor", "Only on the largest monitor")),
+            (PanelMonitors.External, L.T("Nicht auf dem eingebauten Bildschirm (Notebook angedockt)", "Not on the built-in screen (notebook docked)"))
         }, () => _config.Monitors.Panel, v => _config.Monitors.Panel = v));
-        Row(table, "", Hint("Die Vorschau zeigt den primären Monitor dieses Rechners."));
-        Row(table, "Profil je Anordnung", _layouts);
+        Row(table, "", Hint(L.T("Die Vorschau zeigt den primären Monitor dieses Rechners.", "The preview shows the primary monitor of this computer.")));
+        Row(table, L.T("Profil je Anordnung", "Profile per arrangement"), _layouts);
         SetUpLayoutGrid();
-        Row(table, "", Hint("Die erste Regel, deren Bedingung passt, wählt das Profil – z. B. {externalmonitors} > 0 → „Angedockt“, {monitorcount} >= 3 → „Arbeitsplatz“.\r\n„Standardprofil“ = ohne Profil. Mit Autostart „… reagieren (--watch)“ gilt das neue Profil gleich nach dem An- oder Abdocken."));
+        Row(table, "", Hint(L.T("Die erste Regel, deren Bedingung passt, wählt das Profil – z. B. {externalmonitors} > 0 → „Angedockt“, {monitorcount} >= 3 → „Arbeitsplatz“.\r\n„Standardprofil“ = ohne Profil. Mit Autostart „… reagieren (--watch)“ gilt das neue Profil gleich nach dem An- oder Abdocken.",
+            "The first rule whose condition matches chooses the profile – e.g. {externalmonitors} > 0 → “Docked”, {monitorcount} >= 3 → “Workstation”.\r\n“Default profile” = without profile. With autostart “… react (--watch)” the new profile applies right after docking or undocking.")));
 
-        return ScrollPage("Hintergrund", table);
+        return ScrollPage(L.T("Hintergrund", "Background"), table);
     }
 
     // Reiter "Rechner": die Gruppen in der Reihenfolge, in der sie geprueft werden.
@@ -1081,24 +1149,30 @@ public sealed partial class MainForm : Form
     private readonly ToolStripStatusLabel _hostLabel = new()
     {
         IsLink = true, LinkBehavior = LinkBehavior.HoverUnderline, BorderSides = ToolStripStatusLabelBorderSides.Left,
-        Padding = new Padding(6, 0, 6, 0), Text = $"Rechner: {Environment.MachineName}"
+        Padding = new Padding(6, 0, 6, 0), Text = L.T($"Rechner: {Environment.MachineName}", $"Computer: {Environment.MachineName}")
     };
 
     private TabPage BuildHostsTab()
     {
         var table = NewFormTable();
 
-        Heading(table, "Rechnergruppen – welche Rechner welches Profil bekommen");
-        Row(table, "", Hint("Die Gruppen werden von oben nach unten geprüft; die erste, auf die ein Rechner passt, entscheidet:\r\n" +
+        Heading(table, L.T("Rechnergruppen – welche Rechner welches Profil bekommen", "Host groups – which computers get which profile"));
+        Row(table, "", Hint(L.T("Die Gruppen werden von oben nach unten geprüft; die erste, auf die ein Rechner passt, entscheidet:\r\n" +
             "• Profil – ein Profil dieser Datei (oben in der Leiste „Profil“): nur seine Abweichungen, alles Übrige aus dem Standardprofil\r\n" +
             "• Standardprofil – diese Datei ohne Profil (wie früher die Whitelist)\r\n" +
             "• eigene Konfigurationsdatei – sie gilt für diese Rechner vollständig (Inhalt, Aussehen, Hintergrund)\r\n" +
             "• kein Panel – wie früher die Blacklist\r\n" +
-            "Rechner, die in keiner Gruppe stehen, bekommen das Standardprofil."));
+            "Rechner, die in keiner Gruppe stehen, bekommen das Standardprofil.",
+            "The groups are checked from top to bottom; the first one a computer matches decides:\r\n" +
+            "• Profile – a profile of this file (in the “Profile” bar at the top): only its differences, everything else from the default profile\r\n" +
+            "• Default profile – this file without profile (like the former whitelist)\r\n" +
+            "• own configuration file – it applies completely to these computers (content, appearance, background)\r\n" +
+            "• no panel – like the former blacklist\r\n" +
+            "Computers that are in no group get the default profile.")));
 
-        _groups.Columns.Add("Gruppe", LogicalToDeviceUnits(150));
-        _groups.Columns.Add("Rechner / IP-Bereiche", LogicalToDeviceUnits(330));
-        _groups.Columns.Add("Wirkung", LogicalToDeviceUnits(360));
+        _groups.Columns.Add(L.T("Gruppe", "Group"), LogicalToDeviceUnits(150));
+        _groups.Columns.Add(L.T("Rechner / IP-Bereiche", "Computers / IP ranges"), LogicalToDeviceUnits(330));
+        _groups.Columns.Add(L.T("Wirkung", "Effect"), LogicalToDeviceUnits(360));
         _groups.Size = new Size(LogicalToDeviceUnits(860), LogicalToDeviceUnits(210));
         _groups.DoubleClick += (_, _) => EditGroup(false);
         _loaders.Add(RefreshGroups);
@@ -1112,38 +1186,45 @@ public sealed partial class MainForm : Form
             _tips.SetToolTip(button, tip);
             buttons.Controls.Add(button);
         }
-        GroupButton("Gruppe hinzufügen…", "Eine neue Gruppe von Rechnern anlegen", () => EditGroup(true));
-        GroupButton("Ändern…", "Die markierte Gruppe ändern (auch per Doppelklick)", () => EditGroup(false));
-        GroupButton("Entfernen", "Die markierte Gruppe entfernen (Dateien werden nicht gelöscht)", RemoveGroup);
-        GroupButton("▲", "Nach oben – wird früher geprüft", () => MoveGroup(-1));
-        GroupButton("▼", "Nach unten – wird später geprüft", () => MoveGroup(1));
-        GroupButton("Profil / Datei der Gruppe öffnen", "Das Profil der markierten Gruppe zum Bearbeiten wählen – bzw. ihre Konfigurationsdatei im Editor öffnen; gibt es die Datei noch nicht, als Kopie dieser Konfiguration anlegen", OpenGroupConfig);
-        GroupButton("Datei als Profil übernehmen…", "Die Einstellungen aus der Konfigurationsdatei der markierten Gruppe als Profil in diese Datei holen\r\n(nur die Abweichungen vom Standardprofil) und die Gruppe von der Datei auf das Profil umstellen.\r\nDie Datei selbst bleibt unverändert.", ImportGroupFile);
+        GroupButton(L.T("Gruppe hinzufügen…", "Add group…"), L.T("Eine neue Gruppe von Rechnern anlegen", "Create a new group of computers"), () => EditGroup(true));
+        GroupButton(L.T("Ändern…", "Change…"), L.T("Die markierte Gruppe ändern (auch per Doppelklick)", "Change the selected group (also by double-click)"), () => EditGroup(false));
+        GroupButton(L.T("Entfernen", "Remove"), L.T("Die markierte Gruppe entfernen (Dateien werden nicht gelöscht)", "Remove the selected group (files are not deleted)"), RemoveGroup);
+        GroupButton("▲", L.T("Nach oben – wird früher geprüft", "Up – checked earlier"), () => MoveGroup(-1));
+        GroupButton("▼", L.T("Nach unten – wird später geprüft", "Down – checked later"), () => MoveGroup(1));
+        GroupButton(L.T("Profil / Datei der Gruppe öffnen", "Open the group's profile / file"), L.T("Das Profil der markierten Gruppe zum Bearbeiten wählen – bzw. ihre Konfigurationsdatei im Editor öffnen; gibt es die Datei noch nicht, als Kopie dieser Konfiguration anlegen",
+            "Select the profile of the selected group for editing – or open its configuration file in the editor; if the file does not exist yet, create it as a copy of this configuration"), OpenGroupConfig);
+        GroupButton(L.T("Datei als Profil übernehmen…", "Import file as profile…"), L.T("Die Einstellungen aus der Konfigurationsdatei der markierten Gruppe als Profil in diese Datei holen\r\n(nur die Abweichungen vom Standardprofil) und die Gruppe von der Datei auf das Profil umstellen.\r\nDie Datei selbst bleibt unverändert.",
+            "Import the settings from the selected group's configuration file into this file as a profile\r\n(only the differences from the default profile) and switch the group from the file to the profile.\r\nThe file itself stays unchanged."), ImportGroupFile);
         Row(table, "", _groups);
         Row(table, "", buttons);
-        Row(table, "", Hint("Einträge einer Gruppe: Rechnername mit Platzhaltern – * = beliebig viele Zeichen, ? = genau ein Zeichen, an jeder Stelle und auch mehrfach:\r\n" +
+        Row(table, "", Hint(L.T("Einträge einer Gruppe: Rechnername mit Platzhaltern – * = beliebig viele Zeichen, ? = genau ein Zeichen, an jeder Stelle und auch mehrfach:\r\n" +
             "SRV-*, PC-0??, *-ts-*, mh-??-xama, *xama*, *.dmz.firma.local\r\n" +
             "Groß- und Kleinschreibung spielt keine Rolle: *-TS-* passt auch auf mh-ts-01.\r\n" +
             "IP-Adresse (10.10.1.5), Netz (10.10.0.0/16) oder Bereich (10.10.1.10-10.10.1.50, kurz 10.10.1.10-50).\r\n" +
-            "Namen werden gegen Rechnername und voll qualifizierten Namen geprüft, IP-Angaben gegen alle IPv4-Adressen der aktiven Netzwerkadapter."));
+            "Namen werden gegen Rechnername und voll qualifizierten Namen geprüft, IP-Angaben gegen alle IPv4-Adressen der aktiven Netzwerkadapter.",
+            "Entries of a group: computer name with wildcards – * = any number of characters, ? = exactly one character, anywhere and also several times:\r\n" +
+            "SRV-*, PC-0??, *-ts-*, mh-??-xama, *xama*, *.dmz.firma.local\r\n" +
+            "Upper and lower case do not matter: *-TS-* also matches mh-ts-01.\r\n" +
+            "IP address (10.10.1.5), network (10.10.0.0/16) or range (10.10.1.10-10.10.1.50, short 10.10.1.10-50).\r\n" +
+            "Names are checked against the computer name and the fully qualified name, IP entries against all IPv4 addresses of the active network adapters.")));
 
         BuildProfileList(table);
 
-        Row(table, "Auf Rechnern ohne Panel", Combo(new[]
+        Row(table, L.T("Auf Rechnern ohne Panel", "On computers without panel"), Combo(new[]
         {
-            (ExcludedAction.BackgroundOnly, "Hintergrund ohne Panel setzen"),
-            (ExcludedAction.Skip, "Nichts tun – Wallpaper bleibt unverändert")
+            (ExcludedAction.BackgroundOnly, L.T("Hintergrund ohne Panel setzen", "Set the background without panel")),
+            (ExcludedAction.Skip, L.T("Nichts tun – Wallpaper bleibt unverändert", "Do nothing – wallpaper stays unchanged"))
         }, () => _config.Hosts.OnExcluded, v => _config.Hosts.OnExcluded = v));
         Row(table, "", _groupOfThisMachine);
 
-        return ScrollPage("Rechner", table);
+        return ScrollPage(L.T("Rechner", "Computers"), table);
     }
 
     private string DescribeGroupEffect(HostGroup group) =>
-        group.Excludes ? "kein Panel"
-        : group.UsesOwnConfig ? $"eigene Konfiguration: {group.Config}"
-        : group.UsesProfile ? $"Profil {group.Profile}" + (_root.FindProfile(group.Profile) == null ? " (gibt es nicht – Standardprofil)" : "")
-        : "Standardprofil";
+        group.Excludes ? L.T("kein Panel", "no panel")
+        : group.UsesOwnConfig ? L.T($"eigene Konfiguration: {group.Config}", $"own configuration: {group.Config}")
+        : group.UsesProfile ? L.T($"Profil {group.Profile}", $"Profile {group.Profile}") + (_root.FindProfile(group.Profile) == null ? L.T(" (gibt es nicht – Standardprofil)", " (does not exist – default profile)") : "")
+        : StandardProfileCaption;
 
     /// <summary>Fuellt die Gruppenliste und sagt, in welche Gruppe dieser Rechner faellt (ohne die Listendateien zu lesen).</summary>
     private void RefreshGroups()
@@ -1153,12 +1234,12 @@ public sealed partial class MainForm : Form
         _groups.Items.Clear();
         foreach (var group in _config.Hosts.Groups)
         {
-            var entries = group.Match.Count == 0 ? "" : string.Join(", ", group.Match.Take(6)) + (group.Match.Count > 6 ? $" … ({group.Match.Count} Einträge)" : "");
+            var entries = group.Match.Count == 0 ? "" : string.Join(", ", group.Match.Take(6)) + (group.Match.Count > 6 ? L.T($" … ({group.Match.Count} Einträge)", $" … ({group.Match.Count} entries)") : "");
             if (!string.IsNullOrWhiteSpace(group.MatchFile))
             {
-                entries += (entries.Length > 0 ? "  +  " : "") + $"Liste aus {group.MatchFile}";
+                entries += (entries.Length > 0 ? "  +  " : "") + L.T($"Liste aus {group.MatchFile}", $"list from {group.MatchFile}");
             }
-            var item = new ListViewItem(new[] { group.Name, entries.Length > 0 ? entries : "(keine Einträge – passt auf keinen Rechner)", DescribeGroupEffect(group) })
+            var item = new ListViewItem(new[] { group.Name, entries.Length > 0 ? entries : L.T("(keine Einträge – passt auf keinen Rechner)", "(no entries – matches no computer)"), DescribeGroupEffect(group) })
             {
                 ToolTipText = string.Join(Environment.NewLine, group.Match.Take(40)) + (group.Match.Count > 40 ? Environment.NewLine + "…" : "")
             };
@@ -1176,16 +1257,16 @@ public sealed partial class MainForm : Form
 
         var hostNames = new[] { Environment.MachineName, new ValueResolver().Expand("{fqdn}") };
         var mine = _config.Hosts.FindGroup(hostNames, out var matchedBy);
-        _groupOfThisMachine.Text = $"Dieser Rechner heißt {Environment.MachineName}. " + (mine == null
-            ? "Er steht in keiner Gruppe und bekommt das Standardprofil."
-            : $"Er fällt in die Gruppe „{mine.Name}“ (passt auf \"{matchedBy}\"): {DescribeGroupEffect(mine)}.")
-            + (_config.Hosts.Groups.Any(g => !string.IsNullOrWhiteSpace(g.MatchFile)) ? "\r\nEinträge aus Listendateien sind hier nicht berücksichtigt – die orange Zeile unten im Fenster prüft sie mit." : "");
+        _groupOfThisMachine.Text = L.T($"Dieser Rechner heißt {Environment.MachineName}. ", $"This computer is named {Environment.MachineName}. ") + (mine == null
+            ? L.T("Er steht in keiner Gruppe und bekommt das Standardprofil.", "It is in no group and gets the default profile.")
+            : L.T($"Er fällt in die Gruppe „{mine.Name}“ (passt auf \"{matchedBy}\"): {DescribeGroupEffect(mine)}.", $"It falls into the group “{mine.Name}” (matches \"{matchedBy}\"): {DescribeGroupEffect(mine)}."))
+            + (_config.Hosts.Groups.Any(g => !string.IsNullOrWhiteSpace(g.MatchFile)) ? L.T("\r\nEinträge aus Listendateien sind hier nicht berücksichtigt – die orange Zeile unten im Fenster prüft sie mit.", "\r\nEntries from list files are not considered here – the orange line at the bottom of the window checks them as well.") : "");
         RefreshProfileList(); // "Bekommen" haengt an den Gruppen
-        _hostLabel.Text = $"Rechner: {Environment.MachineName}  →  " + (mine == null ? "Standardprofil" : DescribeGroupEffect(mine));
+        _hostLabel.Text = L.T($"Rechner: {Environment.MachineName}  →  ", $"Computer: {Environment.MachineName}  →  ") + (mine == null ? StandardProfileCaption : DescribeGroupEffect(mine));
         _hostLabel.LinkColor = _hostLabel.ActiveLinkColor = _hostLabel.VisitedLinkColor = mine is { Excludes: true } ? Color.Firebrick : SystemColors.ControlText;
-        _hostLabel.ToolTipText = $"Dieser Rechner: {Environment.MachineName} ({hostNames[1]})\r\n"
-            + (mine == null ? "Er steht in keiner Rechnergruppe und bekommt das Standardprofil." : $"Gruppe „{mine.Name}“ (passt auf \"{matchedBy}\"): {DescribeGroupEffect(mine)}")
-            + "\r\nGroß- und Kleinschreibung spielt beim Vergleich der Namen keine Rolle. Klick öffnet den Reiter „Rechner“.";
+        _hostLabel.ToolTipText = L.T($"Dieser Rechner: {Environment.MachineName} ({hostNames[1]})\r\n", $"This computer: {Environment.MachineName} ({hostNames[1]})\r\n")
+            + (mine == null ? L.T("Er steht in keiner Rechnergruppe und bekommt das Standardprofil.", "It is in no host group and gets the default profile.") : L.T($"Gruppe „{mine.Name}“ (passt auf \"{matchedBy}\"): {DescribeGroupEffect(mine)}", $"Group “{mine.Name}” (matches \"{matchedBy}\"): {DescribeGroupEffect(mine)}"))
+            + L.T("\r\nGroß- und Kleinschreibung spielt beim Vergleich der Namen keine Rolle. Klick öffnet den Reiter „Rechner“.", "\r\nUpper and lower case do not matter when comparing names. Click opens the “Computers” tab.");
     }
 
     private HostGroup? SelectedGroup =>
@@ -1195,7 +1276,7 @@ public sealed partial class MainForm : Form
     {
         if (SelectedGroup is not { } group)
         {
-            _status.Text = "Zum Entfernen zuerst eine Gruppe markieren.";
+            _status.Text = L.T("Zum Entfernen zuerst eine Gruppe markieren.", "Select a group first to remove it.");
             return;
         }
         _config.Hosts.Groups.Remove(group);
@@ -1225,7 +1306,7 @@ public sealed partial class MainForm : Form
         {
             if (_root.FindProfile(profiled.Profile) == null)
             {
-                _status.Text = $"Das Profil „{profiled.Profile}“ gibt es nicht – über „Profile“ → „Neues Profil…“ anlegen.";
+                _status.Text = L.T($"Das Profil „{profiled.Profile}“ gibt es nicht – über „Profile“ → „Neues Profil…“ anlegen.", $"The profile “{profiled.Profile}” does not exist – create it via “Profiles” → “New profile…”.");
                 return;
             }
             SwitchProfile(profiled.Profile);
@@ -1233,13 +1314,13 @@ public sealed partial class MainForm : Form
         }
         if (SelectedGroup is not { UsesOwnConfig: true } group)
         {
-            _status.Text = "Die markierte Gruppe hat weder ein Profil noch eine eigene Konfigurationsdatei.";
+            _status.Text = L.T("Die markierte Gruppe hat weder ein Profil noch eine eigene Konfigurationsdatei.", "The selected group has neither a profile nor its own configuration file.");
             return;
         }
         var source = Environment.ExpandEnvironmentVariables(group.Config!.Trim());
         if (AppConfig.IsUrl(source))
         {
-            MessageBox.Show(this, $"Die Konfiguration dieser Gruppe ist eine URL und lässt sich hier nicht öffnen:\r\n{source}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T($"Die Konfiguration dieser Gruppe ist eine URL und lässt sich hier nicht öffnen:\r\n{source}", $"The configuration of this group is a URL and cannot be opened here:\r\n{source}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         var file = Path.IsPathRooted(source) ? source : Path.GetFullPath(Path.Combine(ConfigDirectory, source));
@@ -1252,7 +1333,7 @@ public sealed partial class MainForm : Form
             if (!File.Exists(file))
             {
                 var answer = MessageBox.Show(this,
-                    $"Die Datei gibt es noch nicht:\r\n{file}\r\n\r\nAls Kopie dieser Konfiguration anlegen (ohne die Gruppen)?",
+                    L.T($"Die Datei gibt es noch nicht:\r\n{file}\r\n\r\nAls Kopie dieser Konfiguration anlegen (ohne die Gruppen)?", $"The file does not exist yet:\r\n{file}\r\n\r\nCreate it as a copy of this configuration (without the groups)?"),
                     AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes)
                 {
@@ -1260,16 +1341,16 @@ public sealed partial class MainForm : Form
                 }
                 var copy = AppConfig.FromJson(_config.ToJson(), file);
                 copy.Hosts = new HostsConfig { OnExcluded = _config.Hosts.OnExcluded };
-                copy.Description = $"Konfiguration der Gruppe {group.Name}";
+                copy.Description = L.T($"Konfiguration der Gruppe {group.Name}", $"Configuration of the group {group.Name}");
                 Directory.CreateDirectory(Path.GetDirectoryName(file)!);
                 File.WriteAllText(file, copy.ToJson());
             }
             OpenFile(file);
-            _status.Text = $"Konfiguration der Gruppe „{group.Name}“ geöffnet: {file}";
+            _status.Text = L.T($"Konfiguration der Gruppe „{group.Name}“ geöffnet: {file}", $"Configuration of the group “{group.Name}” opened: {file}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"Die Datei konnte nicht geöffnet bzw. angelegt werden:\r\n{ex.Message}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, L.T($"Die Datei konnte nicht geöffnet bzw. angelegt werden:\r\n{ex.Message}", $"The file could not be opened or created:\r\n{ex.Message}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 
@@ -1279,13 +1360,13 @@ public sealed partial class MainForm : Form
         var existing = add ? null : SelectedGroup;
         if (!add && existing == null)
         {
-            _status.Text = "Zum Ändern zuerst eine Gruppe markieren.";
+            _status.Text = L.T("Zum Ändern zuerst eine Gruppe markieren.", "Select a group first to change it.");
             return;
         }
 
         using var dialog = new Form
         {
-            Text = existing == null ? "Gruppe hinzufügen" : "Gruppe ändern",
+            Text = existing == null ? L.T("Gruppe hinzufügen", "Add group") : L.T("Gruppe ändern", "Change group"),
             FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false,
             StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12), Font = Font
         };
@@ -1293,10 +1374,10 @@ public sealed partial class MainForm : Form
         var effect = new ComboBox { Width = LogicalToDeviceUnits(420), DropDownStyle = ComboBoxStyle.DropDownList };
         effect.Items.AddRange(new object[]
         {
-            "Profil aus dieser Datei",
-            "Standardprofil (wie früher die Whitelist)",
-            "Eigene Konfigurationsdatei für diese Rechner",
-            "Kein Panel (wie früher die Blacklist)"
+            L.T("Profil aus dieser Datei", "Profile from this file"),
+            L.T("Standardprofil (wie früher die Whitelist)", "Default profile (like the former whitelist)"),
+            L.T("Eigene Konfigurationsdatei für diese Rechner", "Own configuration file for these computers"),
+            L.T("Kein Panel (wie früher die Blacklist)", "No panel (like the former blacklist)")
         });
         effect.SelectedIndex = existing == null ? (_root.Profiles is { Count: > 0 } ? 0 : 1)
             : existing.Excludes ? 3 : existing.UsesOwnConfig ? 2 : existing.UsesProfile ? 0 : 1;
@@ -1304,11 +1385,11 @@ public sealed partial class MainForm : Form
         var profile = new ComboBox { Width = LogicalToDeviceUnits(260), DropDownStyle = ComboBoxStyle.DropDown };
         profile.Items.AddRange((_root.Profiles?.Keys ?? Enumerable.Empty<string>()).Cast<object>().ToArray());
         profile.Text = existing?.Profile ?? (profile.Items.Count > 0 ? (string)profile.Items[0]! : "");
-        var config = new TextBox { Width = LogicalToDeviceUnits(420), Text = existing?.Config ?? "", PlaceholderText = @"z. B. .\BGInfo-Server.json oder \\fileserver.example.com\share\bginfo\server.json" };
+        var config = new TextBox { Width = LogicalToDeviceUnits(420), Text = existing?.Config ?? "", PlaceholderText = L.T(@"z. B. .\BGInfo-Server.json oder \\fileserver.example.com\share\bginfo\server.json", @"e.g. .\BGInfo-Server.json or \\fileserver.example.com\share\bginfo\server.json") };
         var browseConfig = new Button { Text = "…", AutoSize = true };
         browseConfig.Click += (_, _) =>
         {
-            using var open = new OpenFileDialog { Filter = "BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*", CheckFileExists = false, Title = "Konfigurationsdatei der Gruppe (darf noch fehlen)" };
+            using var open = new OpenFileDialog { Filter = L.T("BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*", "BgInfo configuration (*.json)|*.json|All files|*.*"), CheckFileExists = false, Title = L.T("Konfigurationsdatei der Gruppe (darf noch fehlen)", "Configuration file of the group (may not exist yet)") };
             if (open.ShowDialog(dialog) == DialogResult.OK)
             {
                 config.Text = ShortenPath(open.FileName, ConfigDirectory);
@@ -1329,10 +1410,10 @@ public sealed partial class MainForm : Form
             Text = string.Join(Environment.NewLine, existing?.Match ?? new List<string>())
         };
         List<string> TypedEntries() => HostsConfig.Normalize(entries.Lines);
-        var import = new Button { Text = "Importieren…", AutoSize = true };
+        var import = new Button { Text = L.T("Importieren…", "Import…"), AutoSize = true };
         import.Click += (_, _) =>
         {
-            using var open = new OpenFileDialog { Title = "Einträge importieren", Filter = "Textdateien (*.txt;*.csv;*.lst)|*.txt;*.csv;*.lst|Alle Dateien|*.*" };
+            using var open = new OpenFileDialog { Title = L.T("Einträge importieren", "Import entries"), Filter = L.T("Textdateien (*.txt;*.csv;*.lst)|*.txt;*.csv;*.lst|Alle Dateien|*.*", "Text files (*.txt;*.csv;*.lst)|*.txt;*.csv;*.lst|All files|*.*") };
             if (open.ShowDialog(dialog) != DialogResult.OK)
             {
                 return;
@@ -1345,8 +1426,10 @@ public sealed partial class MainForm : Form
                 if (current.Count > 0)
                 {
                     var answer = MessageBox.Show(dialog,
-                        $"Die Datei enthält {imported.Count} Einträge, die Gruppe hat bereits {current.Count}.\r\n\r\n" +
+                        L.T($"Die Datei enthält {imported.Count} Einträge, die Gruppe hat bereits {current.Count}.\r\n\r\n" +
                         "Ja\t\t= anhängen (ohne Doppelte)\r\nNein\t\t= vorhandene Einträge ersetzen\r\nAbbrechen\t= nichts ändern",
+                        $"The file contains {imported.Count} entries, the group already has {current.Count}.\r\n\r\n" +
+                        "Yes\t\t= append (without duplicates)\r\nNo\t\t= replace existing entries\r\nCancel\t\t= change nothing"),
                         AppTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                     if (answer == DialogResult.Cancel)
                     {
@@ -1361,13 +1444,13 @@ public sealed partial class MainForm : Form
             }
             catch (Exception ex)
             {
-                MessageBox.Show(dialog, $"Import fehlgeschlagen: {ex.Message}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(dialog, L.T($"Import fehlgeschlagen: {ex.Message}", $"Import failed: {ex.Message}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         };
-        var export = new Button { Text = "Exportieren…", AutoSize = true };
+        var export = new Button { Text = L.T("Exportieren…", "Export…"), AutoSize = true };
         export.Click += (_, _) =>
         {
-            using var save = new SaveFileDialog { Title = "Einträge exportieren", Filter = "Textdatei (*.txt)|*.txt|Alle Dateien|*.*", FileName = "hosts.txt" };
+            using var save = new SaveFileDialog { Title = L.T("Einträge exportieren", "Export entries"), Filter = L.T("Textdatei (*.txt)|*.txt|Alle Dateien|*.*", "Text file (*.txt)|*.txt|All files|*.*"), FileName = "hosts.txt" };
             if (save.ShowDialog(dialog) != DialogResult.OK)
             {
                 return;
@@ -1378,18 +1461,18 @@ public sealed partial class MainForm : Form
             }
             catch (Exception ex)
             {
-                MessageBox.Show(dialog, $"Export fehlgeschlagen: {ex.Message}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(dialog, L.T($"Export fehlgeschlagen: {ex.Message}", $"Export failed: {ex.Message}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         };
         var entryButtons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.TopDown, WrapContents = false, Margin = Padding.Empty };
         entryButtons.Controls.Add(import);
         entryButtons.Controls.Add(export);
 
-        var listFile = new TextBox { Width = LogicalToDeviceUnits(420), Text = existing?.MatchFile ?? "", PlaceholderText = @"z. B. \\fileserver.example.com\share\bginfo\hosts.txt   (leer = keine Datei)" };
+        var listFile = new TextBox { Width = LogicalToDeviceUnits(420), Text = existing?.MatchFile ?? "", PlaceholderText = L.T(@"z. B. \\fileserver.example.com\share\bginfo\hosts.txt   (leer = keine Datei)", @"e.g. \\fileserver.example.com\share\bginfo\hosts.txt   (empty = no file)") };
         var browseList = new Button { Text = "…", AutoSize = true };
         browseList.Click += (_, _) =>
         {
-            using var open = new OpenFileDialog { Title = "Listendatei wählen", Filter = "Textdateien (*.txt;*.csv;*.lst)|*.txt;*.csv;*.lst|Alle Dateien|*.*" };
+            using var open = new OpenFileDialog { Title = L.T("Listendatei wählen", "Choose list file"), Filter = L.T("Textdateien (*.txt;*.csv;*.lst)|*.txt;*.csv;*.lst|Alle Dateien|*.*", "Text files (*.txt;*.csv;*.lst)|*.txt;*.csv;*.lst|All files|*.*") };
             if (open.ShowDialog(dialog) == DialogResult.OK)
             {
                 listFile.Text = ShortenPath(open.FileName, ConfigDirectory);
@@ -1397,7 +1480,7 @@ public sealed partial class MainForm : Form
         };
 
         var accept = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var cancel = new Button { Text = L.T("Abbrechen", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Dock = DockStyle.Fill };
         void Line(string caption, Control control, Control? extra = null)
         {
@@ -1405,19 +1488,23 @@ public sealed partial class MainForm : Form
             layout.Controls.Add(control);
             layout.Controls.Add(extra ?? new Label());
         }
-        Line("Name der Gruppe", name);
-        Line("Wirkung", effect);
-        Line("Profil", profile);
-        Line("Konfigurationsdatei", config, browseConfig);
-        Line("Rechner / IP-Bereiche\r\n(ein Eintrag je Zeile)", entries, entryButtons);
-        Line("… zusätzlich aus Datei", listFile, browseList);
+        Line(L.T("Name der Gruppe", "Group name"), name);
+        Line(L.T("Wirkung", "Effect"), effect);
+        Line(L.T("Profil", "Profile"), profile);
+        Line(L.T("Konfigurationsdatei", "Configuration file"), config, browseConfig);
+        Line(L.T("Rechner / IP-Bereiche\r\n(ein Eintrag je Zeile)", "Computers / IP ranges\r\n(one entry per line)"), entries, entryButtons);
+        Line(L.T("… zusätzlich aus Datei", "… additionally from file"), listFile, browseList);
         var hint = new Label
         {
             AutoSize = true, ForeColor = SystemColors.GrayText, Margin = new Padding(3, 4, 3, 4),
-            Text = "Platzhalter an jeder Stelle: * = beliebig viele Zeichen, ? = genau ein Zeichen – z. B. *-ts-*, mh-??-xama, *xama*.\r\n" +
+            Text = L.T("Platzhalter an jeder Stelle: * = beliebig viele Zeichen, ? = genau ein Zeichen – z. B. *-ts-*, mh-??-xama, *xama*.\r\n" +
                 "Groß- und Kleinschreibung spielt keine Rolle.\r\n" +
                 "Die Listendatei wird bei jedem Lauf frisch gelesen (Pfad, UNC oder URL; relativ zur Konfigurationsdatei).\r\n" +
-                "Ein * als einziger Eintrag passt auf alle Rechner – als letzte Gruppe für „alle anderen“."
+                "Ein * als einziger Eintrag passt auf alle Rechner – als letzte Gruppe für „alle anderen“.",
+                "Wildcards anywhere: * = any number of characters, ? = exactly one character – e.g. *-ts-*, mh-??-xama, *xama*.\r\n" +
+                "Upper and lower case do not matter.\r\n" +
+                "The list file is read afresh on every run (path, UNC or URL; relative to the configuration file).\r\n" +
+                "A * as the only entry matches all computers – as the last group for “all others”.")
         };
         layout.Controls.Add(hint);
         layout.SetColumnSpan(hint, 3);
@@ -1433,23 +1520,23 @@ public sealed partial class MainForm : Form
         {
             if (string.IsNullOrWhiteSpace(name.Text))
             {
-                MessageBox.Show(dialog, "Bitte einen Namen für die Gruppe angeben.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(dialog, L.T("Bitte einen Namen für die Gruppe angeben.", "Please enter a name for the group."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 continue;
             }
             if (effect.SelectedIndex == 2 && string.IsNullOrWhiteSpace(config.Text))
             {
-                MessageBox.Show(dialog, "Für „Eigene Konfigurationsdatei“ bitte eine Datei angeben – oder eine andere Wirkung wählen.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(dialog, L.T("Für „Eigene Konfigurationsdatei“ bitte eine Datei angeben – oder eine andere Wirkung wählen.", "For “Own configuration file” please enter a file – or choose a different effect."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 continue;
             }
             var profileName = profile.Text.Trim();
-            if (effect.SelectedIndex == 0 && (profileName.Length == 0 || string.Equals(profileName, StandardProfileName, StringComparison.OrdinalIgnoreCase)))
+            if (effect.SelectedIndex == 0 && (profileName.Length == 0 || ValueResolver.IsStandardProfile(profileName)))
             {
-                MessageBox.Show(dialog, "Bitte ein Profil wählen oder einen neuen Namen eintippen – oder „Standardprofil“ als Wirkung wählen.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(dialog, L.T("Bitte ein Profil wählen oder einen neuen Namen eintippen – oder „Standardprofil“ als Wirkung wählen.", "Please choose a profile or type a new name – or choose “Default profile” as the effect."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 continue;
             }
             if (effect.SelectedIndex == 0 && _root.FindProfile(profileName) == null)
             {
-                if (MessageBox.Show(dialog, $"Das Profil „{profileName}“ gibt es noch nicht. Anlegen (zunächst wie das Standardprofil)?",
+                if (MessageBox.Show(dialog, L.T($"Das Profil „{profileName}“ gibt es noch nicht. Anlegen (zunächst wie das Standardprofil)?", $"The profile “{profileName}” does not exist yet. Create it (initially like the default profile)?"),
                         AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
                 {
                     continue;
@@ -1502,17 +1589,17 @@ public sealed partial class MainForm : Form
             if (inStandard && standardValue == (row.Cells[1].Value as string ?? "") && sameLabel)
             {
                 inherited = true;
-                origin = "Standardprofil";
-                tip = "Kommt aus dem Standardprofil und gilt in allen Profilen. Ändern legt eine Abweichung in diesem Profil an.";
+                origin = StandardProfileCaption;
+                tip = L.T("Kommt aus dem Standardprofil und gilt in allen Profilen. Ändern legt eine Abweichung in diesem Profil an.", "Comes from the default profile and applies in all profiles. Changing it creates a difference in this profile.");
             }
             else if (inStandard)
             {
-                origin = "Profil (ändert Standard)";
-                tip = $"Im Standardprofil: {standardValue}";
+                origin = L.T("Profil (ändert Standard)", "Profile (changes default)");
+                tip = L.T($"Im Standardprofil: {standardValue}", $"In the default profile: {standardValue}");
             }
             else
             {
-                origin = "nur dieses Profil";
+                origin = L.T("nur dieses Profil", "this profile only");
             }
         }
         row.Cells[4].Value = origin;
@@ -1534,7 +1621,7 @@ public sealed partial class MainForm : Form
         var browse = new Button { Text = "…", AutoSize = true };
         browse.Click += (_, _) =>
         {
-            using var dialog = new OpenFileDialog { Filter = "JSON-Dateien (*.json)|*.json|Alle Dateien|*.*" };
+            using var dialog = new OpenFileDialog { Filter = L.T("JSON-Dateien (*.json)|*.json|Alle Dateien|*.*", "JSON files (*.json)|*.json|All files|*.*") };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 var sameFolder = _path != null && string.Equals(Path.GetDirectoryName(dialog.FileName), Path.GetDirectoryName(_path), StringComparison.OrdinalIgnoreCase);
@@ -1542,21 +1629,21 @@ public sealed partial class MainForm : Form
             }
         };
 
-        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Name (ohne Klammern)", FillWeight = 20 });
-        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Value – Platzhalter und freier Text", FillWeight = 45 });
+        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = L.T("Name (ohne Klammern)", "Name (without braces)"), FillWeight = 20 });
+        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = L.T("Value – Platzhalter und freier Text", "Value – placeholders and free text"), FillWeight = 45 });
         // Nur Anzeige: was die Definition auf diesem Rechner gerade ergibt (fuellt UpdateCurrentValues).
         _fields.Columns.Add(new DataGridViewTextBoxColumn
         {
-            HeaderText = "Aktueller Wert",
+            HeaderText = L.T("Aktueller Wert", "Current value"),
             FillWeight = 35,
             ReadOnly = true,
             DefaultCellStyle = new DataGridViewCellStyle { BackColor = SystemColors.Control, ForeColor = SystemColors.GrayText }
         });
         // Bezeichnung: erscheint als "Bedeutung" in der Platzhalterliste und als Bezeichnung einer Zeile,
         // die per Doppelklick oder Ziehen entsteht. Spalte 3, angezeigt gleich nach dem Namen.
-        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Bezeichnung (für Zeilen)", FillWeight = 22, DisplayIndex = 1 });
+        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = L.T("Bezeichnung (für Zeilen)", "Label (for lines)"), FillWeight = 22, DisplayIndex = 1 });
         // Nur in einem Profil sichtbar: woher das Feld kommt (Spalte 4).
-        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Herkunft", FillWeight = 16, ReadOnly = true, Visible = false });
+        _fields.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = L.T("Herkunft", "Source"), FillWeight = 16, ReadOnly = true, Visible = false });
         _fields.Columns[0].FillWeight = 20;
         _fields.Columns[1].FillWeight = 36;
         _fields.Columns[2].FillWeight = 22;
@@ -1612,7 +1699,8 @@ public sealed partial class MainForm : Form
             if (_profile != null && name.Length > 0 && _root.Fields.ContainsKey(name))
             {
                 e.Cancel = true;
-                _status.Text = $"Das Feld {{{name}}} kommt aus dem Standardprofil und gilt in allen Profilen – löschen lässt es sich nur im Standardprofil. Hier kann nur der Wert geändert werden.";
+                _status.Text = L.T($"Das Feld {{{name}}} kommt aus dem Standardprofil und gilt in allen Profilen – löschen lässt es sich nur im Standardprofil. Hier kann nur der Wert geändert werden.",
+                    $"The field {{{name}}} comes from the default profile and applies in all profiles – it can only be deleted in the default profile. Here only the value can be changed.");
             }
         };
 
@@ -1629,7 +1717,7 @@ public sealed partial class MainForm : Form
             var text = string.Join(Environment.NewLine, rows.Select(row =>
                 string.Join('\t', (row.Cells[0].Value as string ?? "").Trim(), row.Cells[1].Value as string ?? "", (row.Cells[3].Value as string ?? "").Trim())));
             Clipboard.SetText(text);
-            _status.Text = $"{rows.Count} Feld(er) kopiert – mit Strg+V in der Feldtabelle eines anderen Editorfensters einfügen.";
+            _status.Text = L.T($"{rows.Count} Feld(er) kopiert – mit Strg+V in der Feldtabelle eines anderen Editorfensters einfügen.", $"{rows.Count} field(s) copied – paste with Ctrl+V into the field table of another editor window.");
         }
         void PasteFields()
         {
@@ -1641,7 +1729,7 @@ public sealed partial class MainForm : Form
                 .Select(line => line.Split('\t')).Where(parts => parts[0].Trim().Trim('{', '}').Length > 0).ToList();
             if (incoming.Count == 0)
             {
-                _status.Text = "In der Zwischenablage stehen keine Felder (je Zeile Name, Tabulator, Value).";
+                _status.Text = L.T("In der Zwischenablage stehen keine Felder (je Zeile Name, Tabulator, Value).", "The clipboard contains no fields (per line name, tab, value).");
                 return;
             }
             var existing = _fields.Rows.Cast<DataGridViewRow>().Where(row => !row.IsNewRow)
@@ -1651,7 +1739,8 @@ public sealed partial class MainForm : Form
             if (clashes.Count > 0)
             {
                 var answer = MessageBox.Show(this,
-                    $"Diese Felder gibt es schon: {string.Join(", ", clashes)}\r\n\r\nJa\t\t= ersetzen\r\nNein\t\t= überspringen\r\nAbbrechen\t= nichts einfügen",
+                    L.T($"Diese Felder gibt es schon: {string.Join(", ", clashes)}\r\n\r\nJa\t\t= ersetzen\r\nNein\t\t= überspringen\r\nAbbrechen\t= nichts einfügen",
+                        $"These fields already exist: {string.Join(", ", clashes)}\r\n\r\nYes\t\t= replace\r\nNo\t\t= skip\r\nCancel\t\t= paste nothing"),
                     AppTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
                 if (answer == DialogResult.Cancel)
                 {
@@ -1684,7 +1773,7 @@ public sealed partial class MainForm : Form
             _loading = false;
             StoreFields();
             ScheduleCurrentValues();
-            _status.Text = $"{added} Feld(er) eingefügt.";
+            _status.Text = L.T($"{added} Feld(er) eingefügt.", $"{added} field(s) pasted.");
         }
         _fields.KeyDown += (_, e) =>
         {
@@ -1704,14 +1793,14 @@ public sealed partial class MainForm : Form
             }
         };
         var fieldMenu = new ContextMenuStrip();
-        fieldMenu.Items.Add("Felder kopieren (Strg+C)", null, (_, _) => CopyFields());
-        fieldMenu.Items.Add("Felder einfügen (Strg+V)", null, (_, _) => PasteFields());
-        fieldMenu.Items.Add("Felder in Profile kopieren…", null, (_, _) => CopyFieldsToProfiles(
+        fieldMenu.Items.Add(L.T("Felder kopieren (Strg+C)", "Copy fields (Ctrl+C)"), null, (_, _) => CopyFields());
+        fieldMenu.Items.Add(L.T("Felder einfügen (Strg+V)", "Paste fields (Ctrl+V)"), null, (_, _) => PasteFields());
+        fieldMenu.Items.Add(L.T("Felder in Profile kopieren…", "Copy fields to profiles…"), null, (_, _) => CopyFieldsToProfiles(
             _fields.SelectedCells.Cast<DataGridViewCell>().Select(cell => cell.OwningRow).OfType<DataGridViewRow>().Distinct().Where(row => !row.IsNewRow)
                 .Select(row => (row.Cells[0].Value as string ?? "").Trim().Trim('{', '}')).Where(_config.Fields.ContainsKey).ToList()));
         _fields.ContextMenuStrip = fieldMenu;
 
-        var wmi = new Button { Text = "WMI-Abfrage in die Definition einfügen…", AutoSize = true };
+        var wmi = new Button { Text = L.T("WMI-Abfrage in die Definition einfügen…", "Insert WMI query into the definition…"), AutoSize = true };
         wmi.Click += (_, _) =>
         {
             using var dialog = new WmiDialog();
@@ -1729,9 +1818,9 @@ public sealed partial class MainForm : Form
         table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         table.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        for (var i = 0; i < 9; i++)
+        for (var i = 0; i < 10; i++)
         {
-            table.RowStyles.Add(new RowStyle(i == 7 ? SizeType.Percent : SizeType.AutoSize, 100));
+            table.RowStyles.Add(new RowStyle(i == 8 ? SizeType.Percent : SizeType.AutoSize, 100));
         }
 
         void Span(Control control, int row)
@@ -1746,28 +1835,42 @@ public sealed partial class MainForm : Form
             _config.Version = string.IsNullOrWhiteSpace(v) ? null : v.Trim();
             _tagsStale = true;
         });
-        version.PlaceholderText = "z. B. 1.0 – als {configversion} im Panel nutzbar";
+        version.PlaceholderText = L.T("z. B. 1.0 – als {configversion} im Panel nutzbar", "e.g. 1.0 – usable as {configversion} in the panel");
         version.Width = 320;
         var description = TextField(() => _config.Description ?? "", v => _config.Description = string.IsNullOrWhiteSpace(v) ? null : v);
         description.Dock = DockStyle.Fill;
-        description.PlaceholderText = "eigene Anmerkungen – bleiben beim Speichern erhalten (eigene //-Kommentare nicht)";
+        description.PlaceholderText = L.T("eigene Anmerkungen – bleiben beim Speichern erhalten (eigene //-Kommentare nicht)", "your own notes – kept when saving (your own // comments are not)");
+        // "language": Sprache der Meldungen, des Logs und der eingebauten Werte von BGInfo-Reloaded.exe (auto/null, de, en).
+        var language = Combo(new[]
+        {
+            (0, L.T("Automatisch (Windows)", "Automatic (Windows)")),
+            (1, "Deutsch"),
+            (2, "English")
+        }, () => L.Parse(_config.Language) switch { UiLanguage.German => 1, UiLanguage.English => 2, _ => 0 },
+            v => _config.Language = v switch { 1 => "de", 2 => "en", _ => null });
+        language.Width = 320;
+        _tips.SetToolTip(language, L.T("Sprache der Meldungen, des Logs und der eingebauten Werte von BGInfo-Reloaded.exe für diese Konfiguration.\r\nAutomatisch = Anzeigesprache von Windows (Deutsch, sonst Englisch); --language auf der Kommandozeile hat Vorrang.\r\nDie Sprache des Editors stellt die Auswahl rechts oben in der Leiste ein.",
+            "Language of the messages, the log and the built-in values of BGInfo-Reloaded.exe for this configuration.\r\nAutomatic = Windows display language (German, otherwise English); --language on the command line takes precedence.\r\nThe editor's own language is set with the choice at the top right of the toolbar."));
 
-        Span(new Label { Text = "Diese Datei", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 3, 3, 6) }, 0);
+        Span(new Label { Text = L.T("Diese Datei", "This file"), AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 3, 3, 6) }, 0);
         table.Controls.Add(Caption("Version"), 0, 1);
         table.Controls.Add(version, 1, 1);
-        table.Controls.Add(Caption("Beschreibung"), 0, 2);
+        table.Controls.Add(Caption(L.T("Beschreibung", "Description")), 0, 2);
         table.Controls.Add(description, 1, 2);
         table.SetColumnSpan(description, 2);
-        Span(new Label { Text = "Zentrale Datei", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 14, 3, 6) }, 3);
-        table.Controls.Add(Caption("Pfad, UNC oder URL"), 0, 4);
-        table.Controls.Add(include, 1, 4);
-        table.Controls.Add(browse, 2, 4);
-        Span(Hint("Ihre „fields“ gelten zusätzlich zu den eigenen (bei gleichem Namen gewinnt die eigene Definition). Ihre „items“ erscheinen dort,\r\nwo im Reiter Inhalt ein Eintrag „Zentrale Zeilen“ steht. Die Datei wird bei jedem Lauf gelesen und lokal zwischengespeichert."), 5);
-        Span(new Label { Text = "Eigene Felder dieser Datei", AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 14, 3, 6) }, 6);
-        Span(_fields, 7);
-        Span(wmi, 8);
+        table.Controls.Add(Caption(L.T("Sprache (language)", "Language (language)")), 0, 3);
+        table.Controls.Add(language, 1, 3);
+        Span(new Label { Text = L.T("Zentrale Datei", "Central file"), AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 14, 3, 6) }, 4);
+        table.Controls.Add(Caption(L.T("Pfad, UNC oder URL", "Path, UNC or URL")), 0, 5);
+        table.Controls.Add(include, 1, 5);
+        table.Controls.Add(browse, 2, 5);
+        Span(Hint(L.T("Ihre „fields“ gelten zusätzlich zu den eigenen (bei gleichem Namen gewinnt die eigene Definition). Ihre „items“ erscheinen dort,\r\nwo im Reiter Inhalt ein Eintrag „Zentrale Zeilen“ steht. Die Datei wird bei jedem Lauf gelesen und lokal zwischengespeichert.",
+            "Its “fields” apply in addition to your own (with the same name your own definition wins). Its “items” appear where\r\nthe Content tab has an entry “Central lines”. The file is read on every run and cached locally.")), 6);
+        Span(new Label { Text = L.T("Eigene Felder dieser Datei", "Custom fields of this file"), AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 14, 3, 6) }, 7);
+        Span(_fields, 8);
+        Span(wmi, 9);
 
-        var page = new TabPage("Datei und Felder");
+        var page = new TabPage(L.T("Datei und Felder", "File and fields"));
         page.Controls.Add(table);
         return page;
     }
@@ -1786,13 +1889,13 @@ public sealed partial class MainForm : Form
             return button;
         }
 
-        Heading(table, "Autostart für den angemeldeten Benutzer");
-        Row(table, "Zustand", BuildAutostartStatus());
-        Row(table, "Aktualisieren alle … Minuten (0 = nur bei Anmeldung)", _taskInterval);
+        Heading(table, L.T("Autostart für den angemeldeten Benutzer", "Autostart for the signed-in user"));
+        Row(table, L.T("Zustand", "Status"), BuildAutostartStatus());
+        Row(table, L.T("Aktualisieren alle … Minuten (0 = nur bei Anmeldung)", "Refresh every … minutes (0 = only at sign-in)"), _taskInterval);
         Row(table, "", _taskWatch);
         Row(table, "", _taskUseConfig);
         var tasks = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
-        tasks.Controls.Add(Action("Autostart einrichten", () =>
+        tasks.Controls.Add(Action(L.T("Autostart einrichten", "Set up autostart"), () =>
         {
             var arguments = $"--register-task --interval-minutes {(int)_taskInterval.Value}" + (_taskWatch.Checked ? " --watch" : "");
             if (_taskUseConfig.Checked)
@@ -1803,22 +1906,23 @@ public sealed partial class MainForm : Form
                 }
                 arguments += $" --config \"{_path}\"";
             }
-            RunTool(arguments, "Autostart eingerichtet.", RefreshAutostartStatus);
+            RunTool(arguments, L.T("Autostart eingerichtet.", "Autostart set up."), RefreshAutostartStatus);
         }));
-        tasks.Controls.Add(Action("Autostart entfernen", () => RunTool("--unregister-task", "Autostart entfernt.", RefreshAutostartStatus)));
+        tasks.Controls.Add(Action(L.T("Autostart entfernen", "Remove autostart"), () => RunTool("--unregister-task", L.T("Autostart entfernt.", "Autostart removed."), RefreshAutostartStatus)));
         Row(table, "", tasks);
-        Row(table, "", Hint("Die Tasks gelten für den Benutzer, der sie einrichtet, und laufen in dessen Sitzung – auf den Zielrechnern\r\nmuss das je Benutzer geschehen (z. B. per Anmeldeskript: BGInfo-Reloaded.exe --register-task)."));
+        Row(table, "", Hint(L.T("Die Tasks gelten für den Benutzer, der sie einrichtet, und laufen in dessen Sitzung – auf den Zielrechnern\r\nmuss das je Benutzer geschehen (z. B. per Anmeldeskript: BGInfo-Reloaded.exe --register-task).",
+            "The tasks apply to the user who sets them up and run in that user's session – on the target computers\r\nthis must be done per user (e.g. via a logon script: BGInfo-Reloaded.exe --register-task).")));
 
-        Heading(table, "Selbst-Update aus einem Ordner");
+        Heading(table, L.T("Selbst-Update aus einem Ordner", "Self-update from a folder"));
         // Was die Gruppenrichtlinie vorgibt, zeigt das Feld gesperrt mit ihrem Wert; der Wert der Datei bleibt
         // unberuehrt (gesperrte Felder rufen ihren Setter nie auf).
         var updatePath = TextField(() => _policy.UpdatePath?.Value ?? _config.Update.Path ?? "", v => _config.Update.Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
         updatePath.Width = 420;
-        updatePath.PlaceholderText = @"z. B. \\fileserver.example.com\share\BGInfo-Reloaded   (leer = kein Update aus einem Ordner)";
+        updatePath.PlaceholderText = L.T(@"z. B. \\fileserver.example.com\share\BGInfo-Reloaded   (leer = kein Update aus einem Ordner)", @"e.g. \\fileserver.example.com\share\BGInfo-Reloaded   (empty = no update from a folder)");
         var browseUpdate = new Button { Text = "…", AutoSize = true };
         browseUpdate.Click += (_, _) =>
         {
-            using var dialog = new FolderBrowserDialog { Description = "Ordner mit der aktuellen BGInfo-Reloaded.exe", UseDescriptionForTitle = true };
+            using var dialog = new FolderBrowserDialog { Description = L.T("Ordner mit der aktuellen BGInfo-Reloaded.exe", "Folder with the current BGInfo-Reloaded.exe"), UseDescriptionForTitle = true };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 updatePath.Text = dialog.SelectedPath;
@@ -1827,12 +1931,12 @@ public sealed partial class MainForm : Form
         var updateRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         updateRow.Controls.Add(updatePath);
         updateRow.Controls.Add(browseUpdate);
-        Row(table, "Ordner mit den aktuellen Programmdateien", updateRow);
+        Row(table, L.T("Ordner mit den aktuellen Programmdateien", "Folder with the current program files"), updateRow);
         if (_policy.UpdatePath != null)
         {
             updatePath.ReadOnly = true;
             browseUpdate.Enabled = false;
-            _tips.SetToolTip(updatePath, $"Vorgegeben per Gruppenrichtlinie ({_policy.UpdatePath.Scope}) – der Ordner aus der Datei gilt nicht.");
+            _tips.SetToolTip(updatePath, L.T($"Vorgegeben per Gruppenrichtlinie ({_policy.UpdatePath.Scope}) – der Ordner aus der Datei gilt nicht.", $"Set by group policy ({_policy.UpdatePath.Scope}) – the folder from the file does not apply."));
         }
         CheckBox PolicyCheck(string text, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set)
         {
@@ -1840,11 +1944,11 @@ public sealed partial class MainForm : Form
             if (policy != null)
             {
                 box.Enabled = false;
-                box.Text += $"  – Gruppenrichtlinie ({policy.Scope})";
+                box.Text += L.T($"  – Gruppenrichtlinie ({policy.Scope})", $"  – group policy ({policy.Scope})");
             }
             return box;
         }
-        Row(table, "", PolicyCheck("Bei jedem Lauf prüfen und Neueres von selbst holen", _policy.UpdateAuto, () => _config.Update.Auto, v => _config.Update.Auto = v));
+        Row(table, "", PolicyCheck(L.T("Bei jedem Lauf prüfen und Neueres von selbst holen", "Check on every run and fetch anything newer automatically"), _policy.UpdateAuto, () => _config.Update.Auto, v => _config.Update.Auto = v));
 
         // Was geholt wird - die genauen Dateien stehen im Tooltip jedes Kaestchens.
         CheckBox UpdateOption(string text, string files, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set)
@@ -1853,50 +1957,59 @@ public sealed partial class MainForm : Form
             _tips.SetToolTip(box, files);
             return box;
         }
-        Row(table, "Aus dem Ordner holen", UpdateOption("Programm  (Standard: an)",
-            $"{FolderUpdater.MainExe}\r\nWird ersetzt, wenn im Ordner eine höhere Version liegt. Aktiv ab dem nächsten Lauf;\r\ndie vorherige Fassung bleibt bis dahin als {FolderUpdater.MainExe}.old liegen.",
+        Row(table, L.T("Aus dem Ordner holen", "Fetch from the folder"), UpdateOption(L.T("Programm  (Standard: an)", "Program  (default: on)"),
+            L.T($"{FolderUpdater.MainExe}\r\nWird ersetzt, wenn im Ordner eine höhere Version liegt. Aktiv ab dem nächsten Lauf;\r\ndie vorherige Fassung bleibt bis dahin als {FolderUpdater.MainExe}.old liegen.",
+                $"{FolderUpdater.MainExe}\r\nIs replaced if the folder holds a higher version. Active from the next run;\r\nuntil then the previous version remains as {FolderUpdater.MainExe}.old."),
             _policy.UpdateProgram, () => _config.Update.Program, v => _config.Update.Program = v));
-        Row(table, "", UpdateOption("Editor  (Standard: an)",
-            $"{FolderUpdater.EditorExe}\r\nWird ersetzt, wenn im Ordner eine höhere Version liegt – aber nur auf Rechnern,\r\nauf denen der Editor schon neben der exe liegt. Er wird nirgends neu hingelegt.",
+        Row(table, "", UpdateOption(L.T("Editor  (Standard: an)", "Editor  (default: on)"),
+            L.T($"{FolderUpdater.EditorExe}\r\nWird ersetzt, wenn im Ordner eine höhere Version liegt – aber nur auf Rechnern,\r\nauf denen der Editor schon neben der exe liegt. Er wird nirgends neu hingelegt.",
+                $"{FolderUpdater.EditorExe}\r\nIs replaced if the folder holds a higher version – but only on computers\r\nwhere the editor already sits next to the exe. It is never placed anywhere new."),
             _policy.UpdateEditor, () => _config.Update.Editor, v => _config.Update.Editor = v));
-        Row(table, "", UpdateOption("Konfiguration  (Standard: aus)",
-            $"{AppConfig.FileName}\r\nWird neben die exe geholt, wenn die Datei im Ordner neuer ist (Änderungsdatum).\r\nDie vorherige bleibt als {AppConfig.FileName}.bak. Gilt ab dem nächsten Lauf.\r\nDie Datei im Ordner sollte denselben Update-Abschnitt enthalten – sonst endet der Abgleich mit ihr.",
+        Row(table, "", UpdateOption(L.T("Konfiguration  (Standard: aus)", "Configuration  (default: off)"),
+            L.T($"{AppConfig.FileName}\r\nWird neben die exe geholt, wenn die Datei im Ordner neuer ist (Änderungsdatum).\r\nDie vorherige bleibt als {AppConfig.FileName}.bak. Gilt ab dem nächsten Lauf.\r\nDie Datei im Ordner sollte denselben Update-Abschnitt enthalten – sonst endet der Abgleich mit ihr.",
+                $"{AppConfig.FileName}\r\nIs fetched next to the exe if the file in the folder is newer (modification date).\r\nThe previous one remains as {AppConfig.FileName}.bak. Applies from the next run.\r\nThe file in the folder should contain the same update section – otherwise syncing ends with it."),
             _policy.UpdateConfig, () => _config.Update.Config, v => _config.Update.Config = v));
-        Row(table, "", UpdateOption("Hintergrundbilder  (Standard: aus)",
-            $"{FolderUpdater.BackgroundPattern}  (z. B. background.jpg, background_3440x1440.jpg)\r\nund alle Dateien im Unterordner {FolderUpdater.BackgroundFolder}\\\r\nGeholt wird, was neuer ist oder noch fehlt. Nichts wird gelöscht.",
+        Row(table, "", UpdateOption(L.T("Hintergrundbilder  (Standard: aus)", "Background images  (default: off)"),
+            L.T($"{FolderUpdater.BackgroundPattern}  (z. B. background.jpg, background_3440x1440.jpg)\r\nund alle Dateien im Unterordner {FolderUpdater.BackgroundFolder}\\\r\nGeholt wird, was neuer ist oder noch fehlt. Nichts wird gelöscht.",
+                $"{FolderUpdater.BackgroundPattern}  (e.g. background.jpg, background_3440x1440.jpg)\r\nand all files in the subfolder {FolderUpdater.BackgroundFolder}\\\r\nWhat is newer or still missing is fetched. Nothing is deleted."),
             _policy.UpdateBackgrounds, () => _config.Update.Backgrounds, v => _config.Update.Backgrounds = v));
-        Row(table, "", Hint("Standard: nur BGInfo-Reloaded.exe und – wo vorhanden – BGInfo-Reloaded-Editor.exe.\r\nDie genauen Dateien zeigt jedes Kästchen, wenn die Maus darauf zeigt.\r\nOhne „Bei jedem Lauf prüfen“ geschieht alles nur mit BGInfo-Reloaded.exe --update.\r\nWer in den Ordner schreiben darf, bestimmt Programm und Konfiguration auf den Rechnern –\r\nSchreibrechte dort entsprechend einschränken."));
+        Row(table, "", Hint(L.T("Standard: nur BGInfo-Reloaded.exe und – wo vorhanden – BGInfo-Reloaded-Editor.exe.\r\nDie genauen Dateien zeigt jedes Kästchen, wenn die Maus darauf zeigt.\r\nOhne „Bei jedem Lauf prüfen“ geschieht alles nur mit BGInfo-Reloaded.exe --update.\r\nWer in den Ordner schreiben darf, bestimmt Programm und Konfiguration auf den Rechnern –\r\nSchreibrechte dort entsprechend einschränken.",
+            "Default: only BGInfo-Reloaded.exe and – where present – BGInfo-Reloaded-Editor.exe.\r\nEach checkbox shows the exact files when the mouse points at it.\r\nWithout “Check on every run” everything happens only with BGInfo-Reloaded.exe --update.\r\nWhoever may write to the folder controls program and configuration on the computers –\r\nrestrict write permissions there accordingly.")));
 
-        Heading(table, "Selbst-Update aus GitHub-Releases");
+        Heading(table, L.T("Selbst-Update aus GitHub-Releases", "Self-update from GitHub releases"));
         // Leer wird als "" gespeichert, nicht weggelassen - sonst kaeme beim Laden die Vorgabe zurueck.
         var updateRepo = TextField(() => _config.Update.Repo ?? "", v => _config.Update.Repo = v.Trim());
         updateRepo.Width = 420;
-        updateRepo.PlaceholderText = $"{UpdateConfig.DefaultRepo}   (leer = kein Update aus GitHub)";
-        _tips.SetToolTip(updateRepo, $"Adresse des Repositorys (https://github.com/owner/name) oder kurz owner/name.\r\nAus dem neuesten Release werden {FolderUpdater.MainExe} und – wo er schon neben der exe liegt – {FolderUpdater.EditorExe} geholt.\r\nEntspricht --update --repo …, nur zentral über die Konfiguration verteilbar.");
+        updateRepo.PlaceholderText = L.T($"{UpdateConfig.DefaultRepo}   (leer = kein Update aus GitHub)", $"{UpdateConfig.DefaultRepo}   (empty = no update from GitHub)");
+        _tips.SetToolTip(updateRepo, L.T($"Adresse des Repositorys (https://github.com/owner/name) oder kurz owner/name.\r\nAus dem neuesten Release werden {FolderUpdater.MainExe} und – wo er schon neben der exe liegt – {FolderUpdater.EditorExe} geholt.\r\nEntspricht --update --repo …, nur zentral über die Konfiguration verteilbar.",
+            $"Address of the repository (https://github.com/owner/name) or short owner/name.\r\nFrom the latest release {FolderUpdater.MainExe} and – where it already sits next to the exe – {FolderUpdater.EditorExe} are fetched.\r\nCorresponds to --update --repo …, just distributable centrally via the configuration."));
         var syncRepo = new Button { Text = "\uE895", Font = SyncIconFont(), AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
-        _tips.SetToolTip(syncRepo, "Jetzt aus GitHub aktualisieren: das neueste Release dieses Repositorys prüfen und,\r\nwenn es neuer ist, das Programm (und den Editor) holen. Danach bietet die Meldung den Neustart an.");
+        _tips.SetToolTip(syncRepo, L.T("Jetzt aus GitHub aktualisieren: das neueste Release dieses Repositorys prüfen und,\r\nwenn es neuer ist, das Programm (und den Editor) holen. Danach bietet die Meldung den Neustart an.",
+            "Update from GitHub now: check the latest release of this repository and,\r\nif it is newer, fetch the program (and the editor). Afterwards the message offers a restart."));
         syncRepo.Click += (_, _) => UpdateFromGitHub(updateRepo.Text);
-        var defaultRepo = new Button { Text = "Vorgabe", AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
-        _tips.SetToolTip(defaultRepo, $"Das Repository dieses Programms eintragen:\r\n{UpdateConfig.DefaultRepo}");
+        var defaultRepo = new Button { Text = L.T("Vorgabe", "Default"), AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
+        _tips.SetToolTip(defaultRepo, L.T($"Das Repository dieses Programms eintragen:\r\n{UpdateConfig.DefaultRepo}", $"Enter the repository of this program:\r\n{UpdateConfig.DefaultRepo}"));
         defaultRepo.Click += (_, _) => updateRepo.Text = UpdateConfig.DefaultRepo;
         var repoRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         repoRow.Controls.Add(updateRepo);
         repoRow.Controls.Add(syncRepo);
         repoRow.Controls.Add(defaultRepo);
-        Row(table, "GitHub-Repository", repoRow);
-        Row(table, "", Hint("Wird nur auf Aufruf benutzt – mit dem Knopf daneben, mit „Aktualisieren“ in der Leiste (wenn oben kein Ordner\r\neingetragen ist) oder mit BGInfo-Reloaded.exe --update – nie automatisch. Ein privates Repository ist ohne Anmeldung nicht erreichbar."));
+        Row(table, L.T("GitHub-Repository", "GitHub repository"), repoRow);
+        Row(table, "", Hint(L.T("Wird nur auf Aufruf benutzt – mit dem Knopf daneben, mit „Aktualisieren“ in der Leiste (wenn oben kein Ordner\r\neingetragen ist) oder mit BGInfo-Reloaded.exe --update – nie automatisch. Ein privates Repository ist ohne Anmeldung nicht erreichbar.",
+            "Used only on request – with the button next to it, with “Update” in the toolbar (if no folder is entered\r\nabove) or with BGInfo-Reloaded.exe --update – never automatically. A private repository cannot be reached without sign-in.")));
 
-        Heading(table, "Inventar-Bericht");
-        var reportLocal = Check("Bei jedem Lauf lokal ablegen (für einen Inventar-Agent)", () => _config.Report.Local, v => _config.Report.Local = v);
-        _tips.SetToolTip(reportLocal, $"{InventoryReport.LocalDirectory}\\<SID des Benutzers>.json\r\nJeder Benutzer schreibt seine eigene Datei; wer die Daten übernimmt, nimmt die jüngste.\r\nInhalt: alle Platzhalter, eigene Felder, Laufwerke und – wenn unten an – die Panel-Zeilen.");
+        Heading(table, L.T("Inventar-Bericht", "Inventory report"));
+        var reportLocal = Check(L.T("Bei jedem Lauf lokal ablegen (für einen Inventar-Agent)", "Store locally on every run (for an inventory agent)"), () => _config.Report.Local, v => _config.Report.Local = v);
+        _tips.SetToolTip(reportLocal, L.T($"{InventoryReport.LocalDirectory}\\<SID des Benutzers>.json\r\nJeder Benutzer schreibt seine eigene Datei; wer die Daten übernimmt, nimmt die jüngste.\r\nInhalt: alle Platzhalter, eigene Felder, Laufwerke und – wenn unten an – die Panel-Zeilen.",
+            $"{InventoryReport.LocalDirectory}\\<SID of the user>.json\r\nEach user writes their own file; whoever collects the data takes the newest.\r\nContent: all placeholders, custom fields, drives and – if switched on below – the panel lines."));
         Row(table, "", reportLocal);
         var reportPath = TextField(() => _config.Report.Path ?? "", v => _config.Report.Path = string.IsNullOrWhiteSpace(v) ? null : v.Trim());
         reportPath.Width = 420;
-        reportPath.PlaceholderText = @"z. B. \\fileserver.example.com\share\inventar   (leer = nicht)";
+        reportPath.PlaceholderText = L.T(@"z. B. \\fileserver.example.com\share\inventar   (leer = nicht)", @"e.g. \\fileserver.example.com\share\inventory   (empty = no)");
         var browseReport = new Button { Text = "…", AutoSize = true };
         browseReport.Click += (_, _) =>
         {
-            using var dialog = new FolderBrowserDialog { Description = "Ordner für die Inventar-Berichte (je Rechner eine Datei)", UseDescriptionForTitle = true };
+            using var dialog = new FolderBrowserDialog { Description = L.T("Ordner für die Inventar-Berichte (je Rechner eine Datei)", "Folder for the inventory reports (one file per computer)"), UseDescriptionForTitle = true };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 reportPath.Text = dialog.SelectedPath;
@@ -1905,54 +2018,56 @@ public sealed partial class MainForm : Form
         var reportRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         reportRow.Controls.Add(reportPath);
         reportRow.Controls.Add(browseReport);
-        Row(table, "Zusätzlich in diesen Ordner", reportRow);
-        Row(table, "Format im Ordner", Combo(new[]
+        Row(table, L.T("Zusätzlich in diesen Ordner", "Additionally to this folder"), reportRow);
+        Row(table, L.T("Format im Ordner", "Format in the folder"), Combo(new[]
         {
-            (ReportFormat.Json, "JSON – <Rechner>.json"),
-            (ReportFormat.Csv, "CSV – <Rechner>.csv (Name;Wert, für Excel)")
+            (ReportFormat.Json, L.T("JSON – <Rechner>.json", "JSON – <computer>.json")),
+            (ReportFormat.Csv, L.T("CSV – <Rechner>.csv (Name;Wert, für Excel)", "CSV – <computer>.csv (name;value, for Excel)"))
         }, () => _config.Report.Format, v => _config.Report.Format = v));
-        Row(table, "", Check("Panel-Zeilen mitgeben (so, wie sie angezeigt werden)", () => _config.Report.Panel, v => _config.Report.Panel = v));
-        Row(table, "", Action("Bericht dieses Rechners speichern…", () =>
+        Row(table, "", Check(L.T("Panel-Zeilen mitgeben (so, wie sie angezeigt werden)", "Include the panel lines (as they are displayed)"), () => _config.Report.Panel, v => _config.Report.Panel = v));
+        Row(table, "", Action(L.T("Bericht dieses Rechners speichern…", "Save this computer's report…"), () =>
         {
             using var dialog = new SaveFileDialog { Filter = "JSON (*.json)|*.json|CSV (*.csv)|*.csv", FileName = "inventory.json" };
             if (dialog.ShowDialog(this) == DialogResult.OK && ((!_dirty && _path != null) || Save(false)))
             {
-                RunTool($"--export-inventory \"{dialog.FileName}\" --config \"{_path}\"", $"Inventar-Bericht gespeichert: {dialog.FileName}");
+                RunTool($"--export-inventory \"{dialog.FileName}\" --config \"{_path}\"", L.T($"Inventar-Bericht gespeichert: {dialog.FileName}", $"Inventory report saved: {dialog.FileName}"));
             }
         }));
-        Row(table, "", Hint("Die Werte stammen aus dem Benutzerkontext – sie sind selbst gemeldet, nicht manipulationssicher.\r\nIn den Ordner müssen alle Benutzer schreiben dürfen; je Rechner wird die Datei bei jedem Lauf ersetzt."));
+        Row(table, "", Hint(L.T("Die Werte stammen aus dem Benutzerkontext – sie sind selbst gemeldet, nicht manipulationssicher.\r\nIn den Ordner müssen alle Benutzer schreiben dürfen; je Rechner wird die Datei bei jedem Lauf ersetzt.",
+            "The values come from the user context – they are self-reported, not tamper-proof.\r\nAll users must be allowed to write to the folder; per computer the file is replaced on every run.")));
 
-        Heading(table, "Sperrbildschirm");
+        Heading(table, L.T("Sperrbildschirm", "Lock screen"));
         var lockProfile = TextField(() => _config.LockScreen?.Profile ?? "", v =>
         {
             _config.LockScreen ??= new LockScreenConfig();
             _config.LockScreen.Profile = string.IsNullOrWhiteSpace(v) ? null : v.Trim();
         });
-        lockProfile.PlaceholderText = "leer = Profil des Rechners";
-        Row(table, "Profil", lockProfile);
+        lockProfile.PlaceholderText = L.T("leer = Profil des Rechners", "empty = the computer's profile");
+        Row(table, L.T("Profil", "Profile"), lockProfile);
         var lockResolution = TextField(() => _config.LockScreen?.Resolution ?? "1920x1080", v =>
         {
             _config.LockScreen ??= new LockScreenConfig();
             _config.LockScreen.Resolution = string.IsNullOrWhiteSpace(v) ? "1920x1080" : v.Trim();
         });
         lockResolution.Width = 110;
-        Row(table, "Auflösung", lockResolution);
-        Row(table, "Skalierung in %", Number(50, 500, () => _config.LockScreen?.Scaling ?? 100, v =>
+        Row(table, L.T("Auflösung", "Resolution"), lockResolution);
+        Row(table, L.T("Skalierung in %", "Scaling in %"), Number(50, 500, () => _config.LockScreen?.Scaling ?? 100, v =>
         {
             _config.LockScreen ??= new LockScreenConfig();
             _config.LockScreen.Scaling = (int)v;
         }));
-        Row(table, "", Action("Vorschau des Sperrbildschirms speichern…", () =>
+        Row(table, "", Action(L.T("Vorschau des Sperrbildschirms speichern…", "Save lock screen preview…"), () =>
         {
-            using var dialog = new SaveFileDialog { Filter = "PNG-Bild (*.png)|*.png|JPEG-Bild (*.jpg)|*.jpg", FileName = "sperrbildschirm.png" };
+            using var dialog = new SaveFileDialog { Filter = L.T("PNG-Bild (*.png)|*.png|JPEG-Bild (*.jpg)|*.jpg", "PNG image (*.png)|*.png|JPEG image (*.jpg)|*.jpg"), FileName = L.T("sperrbildschirm.png", "lockscreen.png") };
             if (dialog.ShowDialog(this) == DialogResult.OK && ((!_dirty && _path != null) || Save(false)))
             {
-                RunTool($"--lockscreen --preview \"{dialog.FileName}\" --config \"{_path}\"", $"Vorschau gespeichert: {dialog.FileName}");
+                RunTool($"--lockscreen --preview \"{dialog.FileName}\" --config \"{_path}\"", L.T($"Vorschau gespeichert: {dialog.FileName}", $"Preview saved: {dialog.FileName}"));
             }
         }));
-        Row(table, "", Hint("Eingerichtet wird je Rechner in einer Konsole „Als Administrator“: BGInfo-Reloaded.exe --register-lockscreen-task --config <Datei>\r\n(Task als SYSTEM, beim Systemstart und alle 60 Minuten; die Konfiguration muss für das Computerkonto lesbar sein).\r\nWindows wertet das Sperrbild nur in Enterprise/Education (bzw. neueren Pro-Fassungen) aus; eine Gruppenrichtlinie für das Sperrbild hat Vorrang.\r\nPlatzhalter wie {username} zeigen dort SYSTEM."));
+        Row(table, "", Hint(L.T("Eingerichtet wird je Rechner in einer Konsole „Als Administrator“: BGInfo-Reloaded.exe --register-lockscreen-task --config <Datei>\r\n(Task als SYSTEM, beim Systemstart und alle 60 Minuten; die Konfiguration muss für das Computerkonto lesbar sein).\r\nWindows wertet das Sperrbild nur in Enterprise/Education (bzw. neueren Pro-Fassungen) aus; eine Gruppenrichtlinie für das Sperrbild hat Vorrang.\r\nPlatzhalter wie {username} zeigen dort SYSTEM.",
+            "Set up per computer in a console “As administrator”: BGInfo-Reloaded.exe --register-lockscreen-task --config <file>\r\n(task as SYSTEM, at system start and every 60 minutes; the configuration must be readable for the computer account).\r\nWindows only evaluates the lock screen image in Enterprise/Education (or newer Pro editions); a group policy for the lock screen image takes precedence.\r\nPlaceholders like {username} show SYSTEM there.")));
 
-        Heading(table, "Abrufe per HTTP ({http:…})");
+        Heading(table, L.T("Abrufe per HTTP ({http:…})", "Requests via HTTP ({http:…})"));
         var windowsAuth = TextField(() => string.Join(", ", _config.Http?.WindowsAuth ?? new List<string>()), v =>
         {
             var hosts = v.Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
@@ -1960,53 +2075,59 @@ public sealed partial class MainForm : Form
             _config.Http.WindowsAuth = hosts.Count > 0 ? hosts : null;
         });
         windowsAuth.Width = 420;
-        windowsAuth.PlaceholderText = "z. B. cmdb.firma.local, *.firma.local   (leer = nie)";
-        Row(table, "Windows-Anmeldung an", windowsAuth);
-        Row(table, "Zeitlimit in Sekunden", Number(1, 120, () => _config.Http?.TimeoutSeconds ?? 10, v =>
+        windowsAuth.PlaceholderText = L.T("z. B. cmdb.firma.local, *.firma.local   (leer = nie)", "e.g. cmdb.firma.local, *.firma.local   (empty = never)");
+        Row(table, L.T("Windows-Anmeldung an", "Windows sign-in to"), windowsAuth);
+        Row(table, L.T("Zeitlimit in Sekunden", "Timeout in seconds"), Number(1, 120, () => _config.Http?.TimeoutSeconds ?? 10, v =>
         {
             _config.Http ??= new HttpConfig();
             _config.Http.TimeoutSeconds = (int)v;
         }));
-        Row(table, "", Hint("Nur an diese Hosts geht die Anmeldung des Benutzers (Kerberos/NTLM), an alle anderen nie. Ist eine Quelle nicht erreichbar,\r\ngilt der zuletzt gelesene Wert. Beispiel: {http:https://cmdb.firma.local/api/pc/{hostname}|$.owner}"));
+        Row(table, "", Hint(L.T("Nur an diese Hosts geht die Anmeldung des Benutzers (Kerberos/NTLM), an alle anderen nie. Ist eine Quelle nicht erreichbar,\r\ngilt der zuletzt gelesene Wert. Beispiel: {http:https://cmdb.firma.local/api/pc/{hostname}|$.owner}",
+            "The user's sign-in (Kerberos/NTLM) goes only to these hosts, never to any other. If a source cannot be reached,\r\nthe last value read applies. Example: {http:https://cmdb.firma.local/api/pc/{hostname}|$.owner}")));
 
-        Heading(table, "Terminalserver-Modus (Dienst)");
+        Heading(table, L.T("Terminalserver-Modus (Dienst)", "Terminal server mode (service)"));
         TerminalServerConfig Ts() => _config.TerminalServer ??= new TerminalServerConfig();
-        Row(table, "Alle Sitzungen neu rendern alle (Minuten)", Number(0, 1440, () => _config.TerminalServer?.RefreshMinutes ?? 30, v => Ts().RefreshMinutes = (int)v));
-        Row(table, "Höchstens gleichzeitig", Number(1, 32, () => _config.TerminalServer?.MaxParallel ?? 4, v => Ts().MaxParallel = (int)v));
-        Row(table, "Trotzdem erlauben", Check("Sperrbildschirm (--lockscreen)", () => _config.TerminalServer?.LockScreen ?? false, v => Ts().LockScreen = v));
-        Row(table, "", Check("Startmenü-Verknüpfungen je Benutzer (--register-shortcut)", () => _config.TerminalServer?.Shortcuts ?? false, v => Ts().Shortcuts = v));
-        Row(table, "", Check("Autostart je Benutzer (--register-task, --watch)", () => _config.TerminalServer?.UserAutostart ?? false, v => Ts().UserAutostart = v));
-        Row(table, "", Check("Selbst-Update in jeder Sitzung (sonst nur der Dienst)", () => _config.TerminalServer?.SessionUpdate ?? false, v => Ts().SessionUpdate = v));
-        Row(table, "", Check("Inventar-Bericht in jeder Sitzung (sonst nur der Dienst)", () => _config.TerminalServer?.SessionInventory ?? false, v => Ts().SessionInventory = v));
+        Row(table, L.T("Alle Sitzungen neu rendern alle (Minuten)", "Re-render all sessions every (minutes)"), Number(0, 1440, () => _config.TerminalServer?.RefreshMinutes ?? 30, v => Ts().RefreshMinutes = (int)v));
+        Row(table, L.T("Höchstens gleichzeitig", "At most simultaneously"), Number(1, 32, () => _config.TerminalServer?.MaxParallel ?? 4, v => Ts().MaxParallel = (int)v));
+        Row(table, L.T("Trotzdem erlauben", "Allow anyway"), Check(L.T("Sperrbildschirm (--lockscreen)", "Lock screen (--lockscreen)"), () => _config.TerminalServer?.LockScreen ?? false, v => Ts().LockScreen = v));
+        Row(table, "", Check(L.T("Startmenü-Verknüpfungen je Benutzer (--register-shortcut)", "Start menu shortcuts per user (--register-shortcut)"), () => _config.TerminalServer?.Shortcuts ?? false, v => Ts().Shortcuts = v));
+        Row(table, "", Check(L.T("Autostart je Benutzer (--register-task, --watch)", "Autostart per user (--register-task, --watch)"), () => _config.TerminalServer?.UserAutostart ?? false, v => Ts().UserAutostart = v));
+        Row(table, "", Check(L.T("Selbst-Update in jeder Sitzung (sonst nur der Dienst)", "Self-update in every session (otherwise only the service)"), () => _config.TerminalServer?.SessionUpdate ?? false, v => Ts().SessionUpdate = v));
+        Row(table, "", Check(L.T("Inventar-Bericht in jeder Sitzung (sonst nur der Dienst)", "Inventory report in every session (otherwise only the service)"), () => _config.TerminalServer?.SessionInventory ?? false, v => Ts().SessionInventory = v));
         var serviceState = new Label { AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
         void RefreshServiceState() => serviceState.Text = TerminalServer.IsServiceInstalled()
-            ? $"Dienst eingerichtet: {TerminalServer.InstalledCommand()}"
-            : "Dienst auf diesem Rechner nicht eingerichtet – die Einstellungen wirken erst mit ihm.";
+            ? L.T($"Dienst eingerichtet: {TerminalServer.InstalledCommand()}", $"Service set up: {TerminalServer.InstalledCommand()}")
+            : L.T("Dienst auf diesem Rechner nicht eingerichtet – die Einstellungen wirken erst mit ihm.", "Service not set up on this computer – the settings only take effect with it.");
         RefreshServiceState();
-        Row(table, "Zustand", serviceState);
-        Row(table, "", Hint("Für Terminalserver (RDS, Citrix): ein Dienst (SYSTEM) bedient alle Sitzungen – bei Anmelden, Wiederverbinden und im Intervall.\r\n" +
+        Row(table, L.T("Zustand", "Status"), serviceState);
+        Row(table, "", Hint(L.T("Für Terminalserver (RDS, Citrix): ein Dienst (SYSTEM) bedient alle Sitzungen – bei Anmelden, Wiederverbinden und im Intervall.\r\n" +
             "Er startet je Sitzung kurz BGInfo-Reloaded.exe, ermittelt die Werte des Rechners nur einmal und braucht keinen Task je Benutzer.\r\n" +
             "Einrichten als Administrator: BGInfo-Reloaded.exe --register-service --config <Datei>   ·   entfernen: --unregister-service\r\n" +
-            "Solange der Dienst eingerichtet ist, gelten die Kästchen oben; ohne Haken ist das jeweils abgeschaltet."));
+            "Solange der Dienst eingerichtet ist, gelten die Kästchen oben; ohne Haken ist das jeweils abgeschaltet.",
+            "For terminal servers (RDS, Citrix): a service (SYSTEM) serves all sessions – at sign-in, reconnect and at the interval.\r\n" +
+            "It briefly starts BGInfo-Reloaded.exe per session, determines the computer's values only once and needs no task per user.\r\n" +
+            "Set up as administrator: BGInfo-Reloaded.exe --register-service --config <file>   ·   remove: --unregister-service\r\n" +
+            "As long as the service is set up, the checkboxes above apply; unchecked, the respective feature is switched off.")));
 
-        Heading(table, "Werkzeuge");
-        Row(table, "", Action("Vorschau als Bilddatei speichern…", () =>
+        Heading(table, L.T("Werkzeuge", "Tools"));
+        Row(table, "", Action(L.T("Vorschau als Bilddatei speichern…", "Save preview as image file…"), () =>
         {
-            using var dialog = new SaveFileDialog { Filter = "PNG-Bild (*.png)|*.png|JPEG-Bild (*.jpg)|*.jpg", FileName = "vorschau.png" };
+            using var dialog = new SaveFileDialog { Filter = L.T("PNG-Bild (*.png)|*.png|JPEG-Bild (*.jpg)|*.jpg", "PNG image (*.png)|*.png|JPEG image (*.jpg)|*.jpg"), FileName = L.T("vorschau.png", "preview.png") };
             if (dialog.ShowDialog(this) == DialogResult.OK && ((!_dirty && _path != null) || Save(false)))
             {
-                RunTool($"--preview \"{dialog.FileName}\" --config \"{_path}\"", $"Vorschau gespeichert: {dialog.FileName}");
+                RunTool($"--preview \"{dialog.FileName}\" --config \"{_path}\"", L.T($"Vorschau gespeichert: {dialog.FileName}", $"Preview saved: {dialog.FileName}"));
             }
         }));
-        Row(table, "", Action("Panel auf diesem Rechner ausblenden (bis „Einblenden“ oder zur nächsten Anmeldung)", () =>
-            RunTool("--hide" + (_path != null ? $" --config \"{_path}\"" : ""), "Panel ausgeblendet.")));
-        Row(table, "", Action("Panel wieder einblenden", () =>
-            RunTool("--show" + (_path != null ? $" --config \"{_path}\"" : ""), "Panel eingeblendet.")));
-        Row(table, "", Action("Logdatei öffnen", () => OpenWithShell(RunLog.LogFile)));
-        Row(table, "", Action("Ordner mit Log, Cache und erzeugten Bildern öffnen", () => OpenWithShell(WallpaperState.StateDirectory)));
-        Row(table, "", Hint("„Jetzt anwenden“ in der Symbolleiste setzt das Wallpaper sofort. Das Update selbst (--update, --update-source) und\r\n--list-tags gibt es nur auf der Kommandozeile; die Platzhalter zeigt der Reiter Inhalt."));
+        Row(table, "", Action(L.T("Panel auf diesem Rechner ausblenden (bis „Einblenden“ oder zur nächsten Anmeldung)", "Hide the panel on this computer (until “Show” or the next sign-in)"), () =>
+            RunTool("--hide" + (_path != null ? $" --config \"{_path}\"" : ""), L.T("Panel ausgeblendet.", "Panel hidden."))));
+        Row(table, "", Action(L.T("Panel wieder einblenden", "Show the panel again"), () =>
+            RunTool("--show" + (_path != null ? $" --config \"{_path}\"" : ""), L.T("Panel eingeblendet.", "Panel shown."))));
+        Row(table, "", Action(L.T("Logdatei öffnen", "Open log file"), () => OpenWithShell(RunLog.LogFile)));
+        Row(table, "", Action(L.T("Ordner mit Log, Cache und erzeugten Bildern öffnen", "Open folder with log, cache and generated images"), () => OpenWithShell(WallpaperState.StateDirectory)));
+        Row(table, "", Hint(L.T("„Jetzt anwenden“ in der Symbolleiste setzt das Wallpaper sofort. Das Update selbst (--update, --update-source) und\r\n--list-tags gibt es nur auf der Kommandozeile; die Platzhalter zeigt der Reiter Inhalt.",
+            "“Apply now” in the toolbar sets the wallpaper immediately. The update itself (--update, --update-source) and\r\n--list-tags are only available on the command line; the Content tab shows the placeholders.")));
 
-        return ScrollPage("Autostart und Werkzeuge", table);
+        return ScrollPage(L.T("Autostart und Werkzeuge", "Autostart and tools"), table);
     }
 
     /// <summary>Fuehrt BGInfo-Reloaded.exe neben dem Editor mit den Argumenten aus und meldet das Ergebnis in der Fusszeile.</summary>
@@ -2015,24 +2136,24 @@ public sealed partial class MainForm : Form
         var exe = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? "", "BGInfo-Reloaded.exe");
         if (!File.Exists(exe))
         {
-            MessageBox.Show(this, $"BGInfo-Reloaded.exe wurde nicht neben dem Editor gefunden:\r\n{exe}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, L.T($"BGInfo-Reloaded.exe wurde nicht neben dem Editor gefunden:\r\n{exe}", $"BGInfo-Reloaded.exe was not found next to the editor:\r\n{exe}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
         try
         {
-            _status.Text = "BGInfo-Reloaded.exe läuft…";
+            _status.Text = L.T("BGInfo-Reloaded.exe läuft…", "BGInfo-Reloaded.exe is running…");
             using var process = Process.Start(new ProcessStartInfo(exe, arguments) { UseShellExecute = false })
-                ?? throw new InvalidOperationException("Prozess konnte nicht gestartet werden.");
+                ?? throw new InvalidOperationException(L.T("Prozess konnte nicht gestartet werden.", "Process could not be started."));
             await process.WaitForExitAsync();
             _status.Text = process.ExitCode == 0
                 ? successText
-                : $"BGInfo-Reloaded.exe meldet einen Fehler (Exit-Code {process.ExitCode}). Details: {RunLog.LogFile}";
+                : L.T($"BGInfo-Reloaded.exe meldet einen Fehler (Exit-Code {process.ExitCode}). Details: {RunLog.LogFile}", $"BGInfo-Reloaded.exe reports an error (exit code {process.ExitCode}). Details: {RunLog.LogFile}");
             done?.Invoke();
         }
         catch (Exception ex)
         {
-            _status.Text = $"Aufruf fehlgeschlagen: {ex.Message}";
+            _status.Text = L.T($"Aufruf fehlgeschlagen: {ex.Message}", $"Call failed: {ex.Message}");
         }
     }
 
@@ -2044,7 +2165,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            _status.Text = $"Öffnen fehlgeschlagen: {ex.Message}";
+            _status.Text = L.T($"Öffnen fehlgeschlagen: {ex.Message}", $"Opening failed: {ex.Message}");
         }
     }
 
@@ -2251,14 +2372,14 @@ public sealed partial class MainForm : Form
         if (item.HasFilter)
         {
             var filters = new List<string>();
-            if (item.OnlyOn is { Count: > 0 }) filters.Add("nur auf " + string.Join(", ", item.OnlyOn));
-            if (item.NotOn is { Count: > 0 }) filters.Add("nicht auf " + string.Join(", ", item.NotOn));
-            if (!string.IsNullOrWhiteSpace(item.When)) filters.Add("wenn " + item.When);
+            if (item.OnlyOn is { Count: > 0 }) filters.Add(L.T("nur auf ", "only on ") + string.Join(", ", item.OnlyOn));
+            if (item.NotOn is { Count: > 0 }) filters.Add(L.T("nicht auf ", "not on ") + string.Join(", ", item.NotOn));
+            if (!string.IsNullOrWhiteSpace(item.When)) filters.Add(L.T("wenn ", "if ") + item.When);
             text += $"   [{string.Join("; ", filters)}]";
         }
         if (item.ColorWhen is { Count: > 0 } rules)
         {
-            text += rules.Count == 1 ? "   [1 Farbregel]" : $"   [{rules.Count} Farbregeln]";
+            text += rules.Count == 1 ? L.T("   [1 Farbregel]", "   [1 color rule]") : L.T($"   [{rules.Count} Farbregeln]", $"   [{rules.Count} color rules]");
         }
         return text;
     }
@@ -2273,9 +2394,9 @@ public sealed partial class MainForm : Form
         static string Rule(ColorRule rule)
         {
             var targets = new List<string>();
-            if (!string.IsNullOrWhiteSpace(rule.Color)) targets.Add("Wert " + rule.Color);
-            if (!string.IsNullOrWhiteSpace(rule.BarColor)) targets.Add("Balken " + rule.BarColor);
-            if (!string.IsNullOrWhiteSpace(rule.LabelColor)) targets.Add("Bezeichnung " + rule.LabelColor);
+            if (!string.IsNullOrWhiteSpace(rule.Color)) targets.Add(L.T("Wert ", "value ") + rule.Color);
+            if (!string.IsNullOrWhiteSpace(rule.BarColor)) targets.Add(L.T("Balken ", "bar ") + rule.BarColor);
+            if (!string.IsNullOrWhiteSpace(rule.LabelColor)) targets.Add(L.T("Bezeichnung ", "label ") + rule.LabelColor);
             return $"{rule.When} → {string.Join(", ", targets)}";
         }
         return string.Join(";   ", rules.Select(Rule));
@@ -2308,8 +2429,8 @@ public sealed partial class MainForm : Form
     /// <summary>Welche Farbregel auf diesem Rechner greift - fuer "Aktueller Wert".</summary>
     private static string ShowColorRule(ItemConfig item, ColorRule? match) =>
         item.ColorWhen is not { Count: > 0 } ? ""
-        : match == null ? "   [Farbe: keine Regel trifft zu]"
-        : $"   [Farbe: Regel {item.ColorWhen.IndexOf(match) + 1} – {match.When}]";
+        : match == null ? L.T("   [Farbe: keine Regel trifft zu]", "   [color: no rule matches]")
+        : L.T($"   [Farbe: Regel {item.ColorWhen.IndexOf(match) + 1} – {match.When}]", $"   [color: rule {item.ColorWhen.IndexOf(match) + 1} – {match.When}]");
 
     /// <summary>Wie tief der Eintrag in Bloecken steckt - nur fuer die Einrueckung in der Liste.</summary>
     private int BlockDepth(int index)
@@ -2332,23 +2453,23 @@ public sealed partial class MainForm : Form
     {
         if (item.EndBlock)
         {
-            return "└ Blockende";
+            return L.T("└ Blockende", "└ End of block");
         }
         if (item.Block != null)
         {
-            return $"┌ Block {item.Block}".TrimEnd() + (item.HasFilter ? "" : "   (ohne Bedingung – immer sichtbar)");
+            return $"┌ Block {item.Block}".TrimEnd() + (item.HasFilter ? "" : L.T("   (ohne Bedingung – immer sichtbar)", "   (no condition – always visible)"));
         }
         if (item.IncludeItems)
         {
-            return "      (Zeilen der zentralen Datei)";
+            return L.T("      (Zeilen der zentralen Datei)", "      (lines of the central file)");
         }
         if (item.Separator)
         {
-            return "      ──────── (Trennstrich)";
+            return L.T("      ──────── (Trennstrich)", "      ──────── (separator)");
         }
         if (item.Spacer)
         {
-            return "      (Leerraum)";
+            return L.T("      (Leerraum)", "      (space)");
         }
         if (item.Section != null)
         {
@@ -2356,21 +2477,21 @@ public sealed partial class MainForm : Form
         }
         if (item.Image != null)
         {
-            return $"      ▨ Bild:  {item.Image}   ({item.Height ?? ItemConfig.DefaultImageHeight} px, "
+            return L.T($"      ▨ Bild:  {item.Image}   ({item.Height ?? ItemConfig.DefaultImageHeight} px, ", $"      ▨ Image:  {item.Image}   ({item.Height ?? ItemConfig.DefaultImageHeight} px, ")
                 + (ImageAlignChoices.First(choice => choice.Value == (item.Align ?? ImageAlign.Center)).Text.ToLowerInvariant()) + ")";
         }
         if (item.Qr != null)
         {
-            return $"      ▣ QR-Code{(string.IsNullOrWhiteSpace(item.Label) ? "" : $" „{item.Label}“")}:  {item.Qr}"
-                + (item.UrlEncode ? "   (URL-kodiert)" : "") + (item.HideIfEmpty ? "   (nur wenn vorhanden)" : "");
+            return L.T("      ▣ QR-Code", "      ▣ QR code") + $"{(string.IsNullOrWhiteSpace(item.Label) ? "" : L.T($" „{item.Label}“", $" “{item.Label}”"))}:  {item.Qr}"
+                + (item.UrlEncode ? L.T("   (URL-kodiert)", "   (URL-encoded)") : "") + (item.HideIfEmpty ? L.T("   (nur wenn vorhanden)", "   (only if present)") : "");
         }
         if (item.Drives)
         {
-            return "      Laufwerke – eine Zeile je Festplatte"
+            return L.T("      Laufwerke – eine Zeile je Festplatte", "      Drives – one line per disk")
                 + (item.Label != null || item.Value != null ? $":  {item.Label}  →  {item.Value}" : "")
-                + (string.IsNullOrWhiteSpace(item.Bar) ? "" : "   (Balken)");
+                + (string.IsNullOrWhiteSpace(item.Bar) ? "" : L.T("   (Balken)", "   (bar)"));
         }
-        return $"      {item.Label}:  {item.Value}" + (item.HideIfEmpty ? "   (nur wenn vorhanden)" : "") + (string.IsNullOrEmpty(item.Split) ? "" : "   (geteilt)") + (string.IsNullOrWhiteSpace(item.Bar) ? "" : "   (Balken)");
+        return $"      {item.Label}:  {item.Value}" + (item.HideIfEmpty ? L.T("   (nur wenn vorhanden)", "   (only if present)") : "") + (string.IsNullOrEmpty(item.Split) ? "" : L.T("   (geteilt)", "   (split)")) + (string.IsNullOrWhiteSpace(item.Bar) ? "" : L.T("   (Balken)", "   (bar)"));
     }
 
     private void RefreshItems(int select)
@@ -2406,8 +2527,8 @@ public sealed partial class MainForm : Form
         var isImage = !isMarker && !isQr && item is { Image: not null, IsGap: false, Section: null, Drives: false, IncludeItems: false };
         var isValue = item != null && !isMarker && !item.IsGap && !item.IncludeItems && !isSection && !isDrives && !isQr && !isImage;
 
-        _labelCaption.Text = isBlock ? "Blockname" : isSection ? "Überschrift" : isQr ? "Beschriftung" : "Bezeichnung";
-        _valueCaption.Text = isQr ? "QR-Text" : isImage ? "Bilddatei" : "Value";
+        _labelCaption.Text = isBlock ? L.T("Blockname", "Block name") : isSection ? L.T("Überschrift", "Heading") : isQr ? L.T("Beschriftung", "Caption") : L.T("Bezeichnung", "Label");
+        _valueCaption.Text = isQr ? L.T("QR-Text", "QR text") : isImage ? L.T("Bilddatei", "Image file") : "Value";
         _itemLabel.Enabled = isBlock || isSection || isDrives || isValue || isQr;
         _itemValue.Enabled = isDrives || isValue || isQr || isImage;
         _itemImageHeight.Enabled = _itemImageAlign.Enabled = _itemImageBrowse.Enabled = isImage;
@@ -2436,15 +2557,15 @@ public sealed partial class MainForm : Form
         _itemWhen.Text = item?.When ?? "";
         _itemColorWhenEdit.Enabled = isDrives || isValue;
         _itemColorWhen.Text = isDrives || isValue ? DescribeColorRules(item!.ColorWhen) : "";
-        _itemLabel.PlaceholderText = isDrives ? "Standard: Laufwerk {drive}" : "";
-        _itemValue.PlaceholderText = isDrives ? "Standard: {used} GB / {total} GB belegt ({free} GB frei)"
-            : isQr ? "z. B. https://helpdesk.example.com/new?host={hostname}   oder   {hostname} {serial}"
-            : isImage ? @"z. B. backgrounds\logo.png – relativ zum Ordner der Konfiguration" : "";
+        _itemLabel.PlaceholderText = isDrives ? L.T("Standard: ", "Default: ") + SystemInfoCollector.DefaultDriveLabel : "";
+        _itemValue.PlaceholderText = isDrives ? L.T("Standard: ", "Default: ") + SystemInfoCollector.DefaultDriveValue
+            : isQr ? L.T("z. B. https://helpdesk.example.com/new?host={hostname}   oder   {hostname} {serial}", "e.g. https://helpdesk.example.com/new?host={hostname}   or   {hostname} {serial}")
+            : isImage ? L.T(@"z. B. backgrounds\logo.png – relativ zum Ordner der Konfiguration", @"e.g. backgrounds\logo.png – relative to the configuration's folder") : "";
         ShowSharedState(item);
 
         _loading = wasLoading;
         // Nicht den Wert der vorher gewaehlten Zeile stehen lassen, waehrend der neue ermittelt wird.
-        _itemCurrent.Text = item == null || item.IsGap || item.EndBlock ? "" : "wird ermittelt…";
+        _itemCurrent.Text = item == null || item.IsGap || item.EndBlock ? "" : L.T("wird ermittelt…", "determining…");
         ScheduleCurrentValues();
     }
 
@@ -2512,7 +2633,7 @@ public sealed partial class MainForm : Form
         {
             if (generation == _currentGeneration)
             {
-                _itemCurrent.Text = $"nicht ermittelbar: {ex.Message}";
+                _itemCurrent.Text = L.T($"nicht ermittelbar: {ex.Message}", $"cannot be determined: {ex.Message}");
             }
         }
         finally
@@ -2548,16 +2669,16 @@ public sealed partial class MainForm : Form
         }
         var inHiddenBlock = blocks.Count > 0 && !blocks.Peek();
 
-        var hidden = inHiddenBlock ? "   – liegt in einem Block, der auf diesem Rechner ausgeblendet ist"
-            : SystemInfoCollector.Applies(item, resolver, hostNames) ? "" : "   – auf diesem Rechner ausgeblendet (Filter trifft nicht zu)";
+        var hidden = inHiddenBlock ? L.T("   – liegt in einem Block, der auf diesem Rechner ausgeblendet ist", "   – lies in a block that is hidden on this computer")
+            : SystemInfoCollector.Applies(item, resolver, hostNames) ? "" : L.T("   – auf diesem Rechner ausgeblendet (Filter trifft nicht zu)", "   – hidden on this computer (filter does not match)");
 
         if (item.Block != null)
         {
-            return hidden.Length == 0 ? "Block wird auf diesem Rechner angezeigt" : "Block ist auf diesem Rechner ausgeblendet (Filter trifft nicht zu)";
+            return hidden.Length == 0 ? L.T("Block wird auf diesem Rechner angezeigt", "Block is shown on this computer") : L.T("Block ist auf diesem Rechner ausgeblendet (Filter trifft nicht zu)", "Block is hidden on this computer (filter does not match)");
         }
         if (item.IncludeItems)
         {
-            return $"{config.IncludedItems.Count} Zeilen aus der zentralen Datei{hidden}";
+            return L.T($"{config.IncludedItems.Count} Zeilen aus der zentralen Datei{hidden}", $"{config.IncludedItems.Count} lines from the central file{hidden}");
         }
         if (item.Section != null)
         {
@@ -2572,43 +2693,43 @@ public sealed partial class MainForm : Form
             }
             catch (Exception ex)
             {
-                return $"ungültiger Pfad: {ex.Message}" + hidden;
+                return L.T($"ungültiger Pfad: {ex.Message}", $"invalid path: {ex.Message}") + hidden;
             }
             if (file == null || !File.Exists(file))
             {
-                return $"Bild nicht gefunden: {file} – die Zeile entfällt" + hidden;
+                return L.T($"Bild nicht gefunden: {file} – die Zeile entfällt", $"Image not found: {file} – the line is omitted") + hidden;
             }
             return WallpaperRenderer.TryGetImageSize(file) is { } size
-                ? $"{file}   [{size.Width} × {size.Height} Pixel]{hidden}"
-                : $"{file}   [kein lesbares Bild – die Zeile entfällt]{hidden}";
+                ? L.T($"{file}   [{size.Width} × {size.Height} Pixel]{hidden}", $"{file}   [{size.Width} × {size.Height} pixels]{hidden}")
+                : L.T($"{file}   [kein lesbares Bild – die Zeile entfällt]{hidden}", $"{file}   [no readable image – the line is omitted]{hidden}");
         }
         if (item.Qr != null)
         {
             var text = SystemInfoCollector.QrText(item, resolver);
             if (text == null)
             {
-                return "QR-Code entfällt auf diesem Rechner (Text leer" + (item.HideIfEmpty ? " oder ein Wert n/a)" : ")") + hidden;
+                return L.T("QR-Code entfällt auf diesem Rechner (Text leer", "QR code is omitted on this computer (text empty") + (item.HideIfEmpty ? L.T(" oder ein Wert n/a)", " or a value n/a)") : ")") + hidden;
             }
             var modules = QrMatrix.TryCreate(text)?.GetLength(0);
-            return text + (modules is { } count ? $"   [{count - 8} × {count - 8} Module]" : "   [zu lang für einen QR-Code – entfällt]") + hidden;
+            return text + (modules is { } count ? L.T($"   [{count - 8} × {count - 8} Module]", $"   [{count - 8} × {count - 8} modules]") : L.T("   [zu lang für einen QR-Code – entfällt]", "   [too long for a QR code – omitted]")) + hidden;
         }
         if (item.Drives)
         {
             var drives = DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).ToList();
             if (drives.Count == 0)
             {
-                return "kein Laufwerk gefunden" + hidden;
+                return L.T("kein Laufwerk gefunden", "no drive found") + hidden;
             }
             var label = resolver.Expand(SystemInfoCollector.FormatDrive(drives[0], item.Label ?? SystemInfoCollector.DefaultDriveLabel));
             var value = resolver.Expand(SystemInfoCollector.FormatDrive(drives[0], item.Value ?? SystemInfoCollector.DefaultDriveValue));
             var driveBar = string.IsNullOrWhiteSpace(item.Bar) ? null : SystemInfoCollector.ParseBar(resolver.Expand(SystemInfoCollector.FormatDrive(drives[0], item.Bar)));
             var driveColor = SystemInfoCollector.MatchColor(item, resolver, text => SystemInfoCollector.FormatDrive(drives[0], text));
-            return $"{label}   {ShowParts(value, item.Split)}" + ShowBar(item.Bar, driveBar) + ShowColorRule(item, driveColor) + (drives.Count > 1 ? $"   (+ {drives.Count - 1} weitere)" : "") + hidden;
+            return $"{label}   {ShowParts(value, item.Split)}" + ShowBar(item.Bar, driveBar) + ShowColorRule(item, driveColor) + (drives.Count > 1 ? L.T($"   (+ {drives.Count - 1} weitere)", $"   (+ {drives.Count - 1} more)") : "") + hidden;
         }
 
         var current = resolver.Expand(item.Value);
         var dropped = item.HideIfEmpty && (string.IsNullOrWhiteSpace(current) || current == ValueResolver.NotAvailable)
-            ? "   – Zeile entfällt auf diesem Rechner (Wert leer oder n/a)"
+            ? L.T("   – Zeile entfällt auf diesem Rechner (Wert leer oder n/a)", "   – line is omitted on this computer (value empty or n/a)")
             : "";
         // Enthaelt auch die Bezeichnung Platzhalter, sie mit anzeigen.
         var labelText = item.Label != null && item.Label.Contains('{') ? resolver.Expand(item.Label) + ":  " : "";
@@ -2619,14 +2740,14 @@ public sealed partial class MainForm : Form
     /// <summary>Was der Balken dieser Zeile zeigt - oder dass aus der Angabe kein Prozentwert zu lesen ist.</summary>
     private static string ShowBar(string? configured, double? fraction) =>
         string.IsNullOrWhiteSpace(configured) ? ""
-        : fraction is { } value ? $"   [Balken {value * 100:0} %]"
-        : "   [Balken: kein Prozentwert – ohne Balken]";
+        : fraction is { } value ? L.T($"   [Balken {value * 100:0} %]", $"   [bar {value * 100:0} %]")
+        : L.T("   [Balken: kein Prozentwert – ohne Balken]", "   [bar: no percentage – no bar]");
 
     /// <summary>Den Wert so zeigen, wie "Trennen bei" ihn auf Zeilen verteilt: die Teile mit ⏎ dazwischen.</summary>
     private static string ShowParts(string value, string? split)
     {
         var parts = SystemInfoCollector.SplitValue(value, split);
-        return parts.Count > 1 ? string.Join("  ⏎  ", parts) + $"   ({parts.Count} Zeilen)" : value;
+        return parts.Count > 1 ? string.Join("  ⏎  ", parts) + L.T($"   ({parts.Count} Zeilen)", $"   ({parts.Count} lines)") : value;
     }
 
     private void EditSelectedItem()
@@ -2736,18 +2857,18 @@ public sealed partial class MainForm : Form
             {
                 _itemBar.Text = "{percent}";
             }
-            _status.Text = "Balken für die Laufwerke: {percent} = belegter Anteil. Farben und Höhe im Reiter „Aussehen“, Abschnitt „Balken“.";
+            _status.Text = L.T("Balken für die Laufwerke: {percent} = belegter Anteil. Farben und Höhe im Reiter „Aussehen“, Abschnitt „Balken“.", "Bar for the drives: {percent} = used share. Colors and height in the “Appearance” tab, section “Bars”.");
             _itemBar.Focus();
             return;
         }
         if (item != null && !isMarker)
         {
-            _status.Text = "Im Feld „Balken“ einen Prozentwert eintragen, z. B. {rampercent} oder {battery} – Doppelklick auf einen Platzhalter fügt ihn dort ein.";
+            _status.Text = L.T("Im Feld „Balken“ einen Prozentwert eintragen, z. B. {rampercent} oder {battery} – Doppelklick auf einen Platzhalter fügt ihn dort ein.", "Enter a percentage in the field “Bar”, e.g. {rampercent} or {battery} – double-clicking a placeholder inserts it there.");
             _itemBar.Focus();
             return;
         }
         InsertItem(new ItemConfig { Drives = true, Bar = "{percent}" });
-        _status.Text = "Laufwerke-Zeile mit Balken eingefügt. Für andere Werte: Zeile markieren und das Feld „Balken“ füllen.";
+        _status.Text = L.T("Laufwerke-Zeile mit Balken eingefügt. Für andere Werte: Zeile markieren und das Feld „Balken“ füllen.", "Drives line with bar inserted. For other values: select a line and fill the field “Bar”.");
     }
 
     private void RemoveItem()
@@ -2756,7 +2877,7 @@ public sealed partial class MainForm : Form
         var removable = indices.Where(i => !IsLockedItem(i)).ToList();
         if (removable.Count < indices.Count)
         {
-            _status.Text = "Zeilen aus dem Standardprofil „für alle Profile“ lassen sich nur dort entfernen.";
+            _status.Text = L.T("Zeilen aus dem Standardprofil „für alle Profile“ lassen sich nur dort entfernen.", "Lines from the default profile “for all profiles” can only be removed there.");
         }
         if (removable.Count == 0)
         {
@@ -2835,7 +2956,7 @@ public sealed partial class MainForm : Form
             _config.Items.Insert(index, new ItemConfig { Label = dragged.Meaning, Value = dragged.Tag });
             RefreshItems(index);
             Changed();
-            _status.Text = $"Zeile „{dragged.Meaning}“ mit {dragged.Tag} eingefügt – Bezeichnung unten anpassen.";
+            _status.Text = L.T($"Zeile „{dragged.Meaning}“ mit {dragged.Tag} eingefügt – Bezeichnung unten anpassen.", $"Line “{dragged.Meaning}” with {dragged.Tag} inserted – adjust the label below.");
             _itemLabel.Focus();
             _itemLabel.SelectAll();
         };
@@ -2903,7 +3024,7 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>Bezeichnung einer frisch mit "+ Zeile" angelegten Zeile - gilt beim Einfuegen wie ein leeres Feld.</summary>
-    private const string NewLineLabel = "Bezeichnung";
+    private static string NewLineLabel => L.T("Bezeichnung", "Label");
 
     /// <summary>
     /// Doppelklick auf einen Platzhalter. Bei einer normalen Zeile (Bezeichnung + Value) richtet sich
@@ -2955,15 +3076,18 @@ public sealed partial class MainForm : Form
             // Bei Leerraum, Blockende und zentralen Zeilen gibt es kein Textfeld; bei einer Ueberschrift
             // ist "Value" gesperrt. Deutlich sagen, statt scheinbar nichts zu tun.
             var item = SelectedItem;
-            var reason = item == null ? "Es ist keine Zeile markiert."
-                : item.IsGap ? (item.Separator ? "Markiert ist ein Trennstrich – der hat keinen Text." : "Markiert ist ein Leerraum – der hat keinen Text.")
-                : item.EndBlock ? "Markiert ist ein Blockende – das hat keinen Text."
-                : item.IncludeItems ? "Markiert sind die zentralen Zeilen – ihr Inhalt kommt aus der zentralen Datei."
-                : $"Das Feld „{(ReferenceEquals(_lastItemTextBox, _itemValue) ? "Value" : ReferenceEquals(_lastItemTextBox, _itemWhen) ? "Nur wenn" : _labelCaption.Text)}“ ist bei dieser Zeile gesperrt.";
-            _status.Text = "Zum Einfügen zuerst eine Zeile auswählen und in das Zielfeld klicken.";
+            var field = ReferenceEquals(_lastItemTextBox, _itemValue) ? "Value" : ReferenceEquals(_lastItemTextBox, _itemWhen) ? L.T("Nur wenn", "Only if") : _labelCaption.Text;
+            var reason = item == null ? L.T("Es ist keine Zeile markiert.", "No line is selected.")
+                : item.IsGap ? (item.Separator ? L.T("Markiert ist ein Trennstrich – der hat keinen Text.", "A separator is selected – it has no text.") : L.T("Markiert ist ein Leerraum – der hat keinen Text.", "A space is selected – it has no text."))
+                : item.EndBlock ? L.T("Markiert ist ein Blockende – das hat keinen Text.", "An end of block is selected – it has no text.")
+                : item.IncludeItems ? L.T("Markiert sind die zentralen Zeilen – ihr Inhalt kommt aus der zentralen Datei.", "The central lines are selected – their content comes from the central file.")
+                : L.T($"Das Feld „{field}“ ist bei dieser Zeile gesperrt.", $"The field “{field}” is locked for this line.");
+            _status.Text = L.T("Zum Einfügen zuerst eine Zeile auswählen und in das Zielfeld klicken.", "To insert, first select a line and click into the target field.");
             MessageBox.Show(this,
-                $"{text} kann hier nicht eingefügt werden.\r\n\r\n{reason}\r\n\r\n" +
+                L.T($"{text} kann hier nicht eingefügt werden.\r\n\r\n{reason}\r\n\r\n" +
                 "Eine Textzeile markieren und in das Zielfeld klicken – oder den Platzhalter auf die Liste ziehen: dort entsteht eine neue Zeile.",
+                $"{text} cannot be inserted here.\r\n\r\n{reason}\r\n\r\n" +
+                "Select a text line and click into the target field – or drag the placeholder onto the list: a new line is created there."),
                 AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
@@ -2989,7 +3113,7 @@ public sealed partial class MainForm : Form
         {
             Title = title,
             InitialDirectory = ConfigDirectory,
-            Filter = "Bilder (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Alle Dateien|*.*"
+            Filter = L.T("Bilder (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|Alle Dateien|*.*", "Images (*.png;*.jpg;*.jpeg;*.bmp;*.gif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif|All files|*.*")
         };
         if (dialog.ShowDialog(this) != DialogResult.OK)
         {
@@ -3009,33 +3133,33 @@ public sealed partial class MainForm : Form
 
     // ------------------------------------------------------------------ Overlays
 
-    private static readonly (PanelPosition Value, string Text)[] OverlayPositions =
+    private static (PanelPosition Value, string Text)[] OverlayPositions => new[]
     {
-        (PanelPosition.TopLeft, "Oben links"), (PanelPosition.TopCenter, "Oben Mitte"), (PanelPosition.TopRight, "Oben rechts"),
-        (PanelPosition.MiddleLeft, "Mitte links"), (PanelPosition.Center, "Mitte"), (PanelPosition.MiddleRight, "Mitte rechts"),
-        (PanelPosition.BottomLeft, "Unten links"), (PanelPosition.BottomCenter, "Unten Mitte"), (PanelPosition.BottomRight, "Unten rechts")
+        (PanelPosition.TopLeft, L.T("Oben links", "Top left")), (PanelPosition.TopCenter, L.T("Oben Mitte", "Top center")), (PanelPosition.TopRight, L.T("Oben rechts", "Top right")),
+        (PanelPosition.MiddleLeft, L.T("Mitte links", "Middle left")), (PanelPosition.Center, L.T("Mitte", "Center")), (PanelPosition.MiddleRight, L.T("Mitte rechts", "Middle right")),
+        (PanelPosition.BottomLeft, L.T("Unten links", "Bottom left")), (PanelPosition.BottomCenter, L.T("Unten Mitte", "Bottom center")), (PanelPosition.BottomRight, L.T("Unten rechts", "Bottom right"))
     };
 
-    private static readonly (PanelMonitors? Value, string Text)[] OverlayMonitorChoices =
+    private static (PanelMonitors? Value, string Text)[] OverlayMonitorChoices => new (PanelMonitors?, string)[]
     {
-        (null, "wie das Panel"), (PanelMonitors.All, "jeder Monitor"), (PanelMonitors.Primary, "nur primärer"),
-        (PanelMonitors.Largest, "nur größter"), (PanelMonitors.External, "nicht eingebauter")
+        (null, L.T("wie das Panel", "like the panel")), (PanelMonitors.All, L.T("jeder Monitor", "every monitor")), (PanelMonitors.Primary, L.T("nur primärer", "primary only")),
+        (PanelMonitors.Largest, L.T("nur größter", "largest only")), (PanelMonitors.External, L.T("nicht eingebauter", "not built-in"))
     };
 
     // ------------------------------------------------------------------ Bereiche (zones)
 
     private void SetUpZoneGrid()
     {
-        _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = "title", HeaderText = "Titel", Width = LogicalToDeviceUnits(170) });
-        var position = new DataGridViewComboBoxColumn { Name = "position", HeaderText = "Ecke", Width = LogicalToDeviceUnits(110), FlatStyle = FlatStyle.Flat };
+        _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = "title", HeaderText = L.T("Titel", "Title"), Width = LogicalToDeviceUnits(170) });
+        var position = new DataGridViewComboBoxColumn { Name = "position", HeaderText = L.T("Ecke", "Corner"), Width = LogicalToDeviceUnits(110), FlatStyle = FlatStyle.Flat };
         position.Items.AddRange(OverlayPositions.Select(p => (object)p.Text).ToArray());
         _zones.Columns.Add(position);
-        foreach (var (name, header) in new[] { ("x", "X"), ("y", "Y"), ("width", "Breite"), ("height", "Höhe") })
+        foreach (var (name, header) in new[] { ("x", "X"), ("y", "Y"), ("width", L.T("Breite", "Width")), ("height", L.T("Höhe", "Height")) })
         {
             _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = header, Width = LogicalToDeviceUnits(55) });
         }
-        _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = "background", HeaderText = "Farbe", Width = LogicalToDeviceUnits(90), ToolTipText = "#RRGGBBAA, z. B. #FFFFFF20" });
-        var monitors = new DataGridViewComboBoxColumn { Name = "monitors", HeaderText = "Monitore", Width = LogicalToDeviceUnits(120), FlatStyle = FlatStyle.Flat };
+        _zones.Columns.Add(new DataGridViewTextBoxColumn { Name = "background", HeaderText = L.T("Farbe", "Color"), Width = LogicalToDeviceUnits(90), ToolTipText = L.T("#RRGGBBAA, z. B. #FFFFFF20", "#RRGGBBAA, e.g. #FFFFFF20") });
+        var monitors = new DataGridViewComboBoxColumn { Name = "monitors", HeaderText = L.T("Monitore", "Monitors"), Width = LogicalToDeviceUnits(120), FlatStyle = FlatStyle.Flat };
         monitors.Items.AddRange(OverlayMonitorChoices.Select(m => (object)m.Text).ToArray());
         _zones.Columns.Add(monitors);
         _zones.Size = new Size(LogicalToDeviceUnits(820), LogicalToDeviceUnits(130));
@@ -3111,8 +3235,8 @@ public sealed partial class MainForm : Form
 
     private void SetUpLayoutGrid()
     {
-        _layouts.Columns.Add(new DataGridViewTextBoxColumn { Name = "when", HeaderText = "Bedingung", Width = LogicalToDeviceUnits(300) });
-        _layouts.Columns.Add(new DataGridViewTextBoxColumn { Name = "profile", HeaderText = "Profil", Width = LogicalToDeviceUnits(180) });
+        _layouts.Columns.Add(new DataGridViewTextBoxColumn { Name = "when", HeaderText = L.T("Bedingung", "Condition"), Width = LogicalToDeviceUnits(300) });
+        _layouts.Columns.Add(new DataGridViewTextBoxColumn { Name = "profile", HeaderText = L.T("Profil", "Profile"), Width = LogicalToDeviceUnits(180) });
         _layouts.Size = new Size(LogicalToDeviceUnits(540), LogicalToDeviceUnits(100));
         _layouts.CellValueChanged += (_, _) => StoreLayouts();
         _layouts.RowsRemoved += (_, _) => StoreLayouts();
@@ -3164,14 +3288,14 @@ public sealed partial class MainForm : Form
     /// <summary>Spalten der Overlay-Tabelle anlegen und die Ereignisse verbinden (einmal beim Aufbau).</summary>
     private void SetUpOverlayGrid()
     {
-        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "path", HeaderText = "Bilddatei", Width = LogicalToDeviceUnits(260) });
-        var position = new DataGridViewComboBoxColumn { Name = "position", HeaderText = "Lage", Width = LogicalToDeviceUnits(110), FlatStyle = FlatStyle.Flat };
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "path", HeaderText = L.T("Bilddatei", "Image file"), Width = LogicalToDeviceUnits(260) });
+        var position = new DataGridViewComboBoxColumn { Name = "position", HeaderText = L.T("Lage", "Position"), Width = LogicalToDeviceUnits(110), FlatStyle = FlatStyle.Flat };
         position.Items.AddRange(OverlayPositions.Select(p => (object)p.Text).ToArray());
         _overlays.Columns.Add(position);
-        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "margin", HeaderText = "Rand", Width = LogicalToDeviceUnits(55) });
-        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "height", HeaderText = "Höhe", Width = LogicalToDeviceUnits(55), ToolTipText = "leer = Originalgröße" });
-        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "opacity", HeaderText = "Deckkraft %", Width = LogicalToDeviceUnits(80) });
-        var monitors = new DataGridViewComboBoxColumn { Name = "monitors", HeaderText = "Monitore", Width = LogicalToDeviceUnits(120), FlatStyle = FlatStyle.Flat };
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "margin", HeaderText = L.T("Rand", "Margin"), Width = LogicalToDeviceUnits(55) });
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "height", HeaderText = L.T("Höhe", "Height"), Width = LogicalToDeviceUnits(55), ToolTipText = L.T("leer = Originalgröße", "empty = original size") });
+        _overlays.Columns.Add(new DataGridViewTextBoxColumn { Name = "opacity", HeaderText = L.T("Deckkraft %", "Opacity %"), Width = LogicalToDeviceUnits(80) });
+        var monitors = new DataGridViewComboBoxColumn { Name = "monitors", HeaderText = L.T("Monitore", "Monitors"), Width = LogicalToDeviceUnits(120), FlatStyle = FlatStyle.Flat };
         monitors.Items.AddRange(OverlayMonitorChoices.Select(m => (object)m.Text).ToArray());
         _overlays.Columns.Add(monitors);
         _overlays.Size = new Size(LogicalToDeviceUnits(820), LogicalToDeviceUnits(130));
@@ -3243,7 +3367,7 @@ public sealed partial class MainForm : Form
 
     private void AddOverlay()
     {
-        if (ChooseImageFile("Bild für den Hintergrund wählen") is not { } file)
+        if (ChooseImageFile(L.T("Bild für den Hintergrund wählen", "Choose an image for the background")) is not { } file)
         {
             return;
         }
@@ -3279,7 +3403,8 @@ public sealed partial class MainForm : Form
             {
                 var config = AppConfig.FromJson(json, "Editor");
                 config.BaseDirectory = baseDirectory;
-                var result = new List<(string Resolution, string Image, string Origin, string Use, string Tag)>();
+                // Missing: Datei fehlt - die Zeile wird rot (frueher am Text "fehlt" erkannt, der jetzt zweisprachig ist).
+                var result = new List<(string Resolution, string Image, string Origin, string Use, string Tag, bool Missing)>();
 
                 // Zuerst das Standardbild selbst - mit der Aufloesung, die es wirklich hat.
                 var configured = config.ResolveWallpaperPath();
@@ -3289,21 +3414,22 @@ public sealed partial class MainForm : Form
                 if (standard != null)
                 {
                     var size = WallpaperRenderer.TryGetImageSize(standard);
-                    var origin = configured == null ? "Standardbild – Wallpaper des Benutzers"
-                        : string.Equals(standard, baseImage, StringComparison.OrdinalIgnoreCase) ? "Standardbild (die ausgewählte Datei)"
-                        : string.Equals(standard, WallpaperState.StripResolutionSuffix(configured), StringComparison.OrdinalIgnoreCase) ? $"Standardbild (ohne Auflösung im Namen, kein {Path.GetFileName(configured)})"
-                        : $"Standardbild (1920 × 1080 im Namen, kein {Path.GetFileName(configured)})";
-                    result.Add((size is { } s ? $"{s.Width}x{s.Height}" : "?", standard, origin, "", "base"));
+                    var origin = configured == null ? L.T("Standardbild – Wallpaper des Benutzers", "Default image – the user's wallpaper")
+                        : string.Equals(standard, baseImage, StringComparison.OrdinalIgnoreCase) ? L.T("Standardbild (die ausgewählte Datei)", "Default image (the chosen file)")
+                        : string.Equals(standard, WallpaperState.StripResolutionSuffix(configured), StringComparison.OrdinalIgnoreCase) ? L.T($"Standardbild (ohne Auflösung im Namen, kein {Path.GetFileName(configured)})", $"Default image (without resolution in the name, no {Path.GetFileName(configured)})")
+                        : L.T($"Standardbild (1920 × 1080 im Namen, kein {Path.GetFileName(configured)})", $"Default image (1920 × 1080 in the name, no {Path.GetFileName(configured)})");
+                    result.Add((size is { } s ? $"{s.Width}x{s.Height}" : "?", standard, origin, "", "base", false));
                 }
                 else if (configured != null)
                 {
-                    result.Add(("–", configured, "Standardbild fehlt – nur Fassungen je Auflösung", "", "base"));
+                    result.Add(("–", configured, L.T("Standardbild fehlt – nur Fassungen je Auflösung", "Default image missing – only versions per resolution"), "", "base", true));
                 }
 
                 var overrides = config.WallpaperOverrides();
                 foreach (var (resolution, file) in overrides)
                 {
-                    result.Add((resolution, file, File.Exists(file) ? "eigene Zuordnung" : "eigene Zuordnung – Datei fehlt!", "", "override"));
+                    var exists = File.Exists(file);
+                    result.Add((resolution, file, exists ? L.T("eigene Zuordnung", "custom assignment") : L.T("eigene Zuordnung – Datei fehlt!", "custom assignment – file missing!"), "", "override", !exists));
                 }
                 if (configured != null)
                 {
@@ -3315,7 +3441,7 @@ public sealed partial class MainForm : Form
                         }
                         var key = $"{width}x{height}";
                         var covered = overrides.Any(o => o.Resolution == key && File.Exists(o.Path));
-                        result.Add((key, file, covered ? "im Ordner gefunden (überdeckt)" : "im Ordner gefunden", "", "found"));
+                        result.Add((key, file, covered ? L.T("im Ordner gefunden (überdeckt)", "found in the folder (overridden)") : L.T("im Ordner gefunden", "found in the folder"), "", "found", false));
                     }
                 }
 
@@ -3337,11 +3463,11 @@ public sealed partial class MainForm : Form
                     var shownKey = key.Replace("x", " × ");
                     var use = $"Monitor {monitor.Number}: " + choice switch
                     {
-                        WallpaperChoice.Override => "eigene Zuordnung",
-                        WallpaperChoice.ExactVariant => "passt genau",
-                        WallpaperChoice.Base or WallpaperChoice.DefaultVariant => $"für {shownKey} gibt es kein eigenes Bild – Standardbild",
-                        WallpaperChoice.BestFit => $"für {shownKey} gibt es kein eigenes Bild – dieses passt am besten",
-                        _ => "kein Hintergrundbild – einfarbiger Hintergrund"
+                        WallpaperChoice.Override => L.T("eigene Zuordnung", "custom assignment"),
+                        WallpaperChoice.ExactVariant => L.T("passt genau", "exact match"),
+                        WallpaperChoice.Base or WallpaperChoice.DefaultVariant => L.T($"für {shownKey} gibt es kein eigenes Bild – Standardbild", $"no separate image for {shownKey} – default image"),
+                        WallpaperChoice.BestFit => L.T($"für {shownKey} gibt es kein eigenes Bild – dieses passt am besten", $"no separate image for {shownKey} – this one fits best"),
+                        _ => L.T("kein Hintergrundbild – einfarbiger Hintergrund", "no background image – solid color background")
                     };
                     // Eigene Zuordnung zuerst suchen (Tag), sonst die Zeile mit diesem Bild.
                     var index = choice == WallpaperChoice.Override
@@ -3350,11 +3476,11 @@ public sealed partial class MainForm : Form
                     if (image != null && index >= 0)
                     {
                         var row = result[index];
-                        result[index] = (row.Resolution, row.Image, row.Origin, row.Use.Length > 0 ? $"{row.Use};  {use}" : use, row.Tag);
+                        result[index] = (row.Resolution, row.Image, row.Origin, row.Use.Length > 0 ? $"{row.Use};  {use}" : use, row.Tag, row.Missing);
                     }
                     else
                     {
-                        result.Add((key, "", "–", use, "monitor"));
+                        result.Add((key, "", "–", use, "monitor", false));
                     }
                 }
                 return result;
@@ -3369,13 +3495,13 @@ public sealed partial class MainForm : Form
             _resolutions.Items.Clear();
             foreach (var row in rows)
             {
-                var shown = row.Image.Length == 0 ? "(kein eigenes Bild)" : ShortenPath(row.Image, baseDirectory);
+                var shown = row.Image.Length == 0 ? L.T("(kein eigenes Bild)", "(no separate image)") : ShortenPath(row.Image, baseDirectory);
                 var item = new ListViewItem(new[] { row.Resolution.Replace("x", " × "), shown, row.Origin, row.Use }) { Tag = row.Tag, ToolTipText = row.Image };
                 if (row.Tag is "found" or "monitor")
                 {
                     item.ForeColor = SystemColors.GrayText;
                 }
-                if (row.Origin.Contains("fehlt"))
+                if (row.Missing)
                 {
                     item.ForeColor = Color.Firebrick;
                 }
@@ -3387,7 +3513,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            _status.Text = $"Bilder je Auflösung konnten nicht ermittelt werden: {ex.Message}";
+            _status.Text = L.T($"Bilder je Auflösung konnten nicht ermittelt werden: {ex.Message}", $"Images per resolution could not be determined: {ex.Message}");
         }
     }
 
@@ -3407,7 +3533,7 @@ public sealed partial class MainForm : Form
         var selected = !add && _resolutions.SelectedItems.Count > 0 ? _resolutions.SelectedItems[0] : null;
         if (!add && selected == null)
         {
-            _status.Text = "Zum Ändern zuerst eine Zeile in „Bilder je Auflösung“ markieren.";
+            _status.Text = L.T("Zum Ändern zuerst eine Zeile in „Bilder je Auflösung“ markieren.", "Select a row in “Images per resolution” first to change it.");
             return;
         }
         var oldKey = selected != null ? AppConfig.NormalizeResolution(selected.Text) : null;
@@ -3418,7 +3544,7 @@ public sealed partial class MainForm : Form
 
         using var dialog = new Form
         {
-            Text = isOverride ? "Zuordnung ändern" : "Zuordnung hinzufügen",
+            Text = isOverride ? L.T("Zuordnung ändern", "Change assignment") : L.T("Zuordnung hinzufügen", "Add assignment"),
             FormBorderStyle = FormBorderStyle.FixedDialog, MinimizeBox = false, MaximizeBox = false, ShowInTaskbar = false,
             StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12), Font = Font
         };
@@ -3430,7 +3556,7 @@ public sealed partial class MainForm : Form
         var browse = new Button { Text = "…", AutoSize = true };
         browse.Click += (_, _) =>
         {
-            using var open = new OpenFileDialog { Filter = "Bilder (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|Alle Dateien|*.*" };
+            using var open = new OpenFileDialog { Filter = L.T("Bilder (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|Alle Dateien|*.*", "Images (*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif)|*.jpg;*.jpeg;*.png;*.bmp;*.gif;*.tif;*.tiff|All files|*.*") };
             if (open.ShowDialog(dialog) == DialogResult.OK)
             {
                 // Im Ordner der Konfiguration (oder darunter) relativ eintragen - dann wandert die Zuordnung mit.
@@ -3438,12 +3564,12 @@ public sealed partial class MainForm : Form
             }
         };
         var accept = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var cancel = new Button { Text = L.T("Abbrechen", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 3, Dock = DockStyle.Fill };
-        layout.Controls.Add(new Label { Text = "Auflösung (Breite x Höhe)", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 7) });
+        layout.Controls.Add(new Label { Text = L.T("Auflösung (Breite x Höhe)", "Resolution (width x height)"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 7) });
         layout.Controls.Add(resolution);
         layout.Controls.Add(new Label());
-        layout.Controls.Add(new Label { Text = "Bilddatei", AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 7) });
+        layout.Controls.Add(new Label { Text = L.T("Bilddatei", "Image file"), AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 7, 12, 7) });
         layout.Controls.Add(image);
         layout.Controls.Add(browse);
         var buttons = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
@@ -3460,12 +3586,12 @@ public sealed partial class MainForm : Form
             var key = AppConfig.NormalizeResolution(resolution.Text);
             if (key == null)
             {
-                MessageBox.Show(dialog, "Die Auflösung bitte als Breite x Höhe angeben, z. B. 3440x1440.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(dialog, L.T("Die Auflösung bitte als Breite x Höhe angeben, z. B. 3440x1440.", "Please enter the resolution as width x height, e.g. 3440x1440."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 continue;
             }
             if (string.IsNullOrWhiteSpace(image.Text))
             {
-                MessageBox.Show(dialog, "Bitte eine Bilddatei angeben.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(dialog, L.T("Bitte eine Bilddatei angeben.", "Please enter an image file."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 continue;
             }
             if (isOverride && existingKey != null)
@@ -3488,7 +3614,7 @@ public sealed partial class MainForm : Form
     {
         if (_resolutions.SelectedItems.Count == 0 || _resolutions.SelectedItems[0].Tag as string != "override")
         {
-            _status.Text = "Entfernen lassen sich nur eigene Zuordnungen – gefundene Dateien bleiben, wo sie sind.";
+            _status.Text = L.T("Entfernen lassen sich nur eigene Zuordnungen – gefundene Dateien bleiben, wo sie sind.", "Only custom assignments can be removed – found files stay where they are.");
             return;
         }
         var key = AppConfig.NormalizeResolution(_resolutions.SelectedItems[0].Text);
@@ -3518,7 +3644,7 @@ public sealed partial class MainForm : Form
         _tags.EndUpdate();
         if (words.Length > 0)
         {
-            _status.Text = shown.Length == 0 ? $"Kein Platzhalter passt zu „{_tagSearch.Text.Trim()}“." : $"{shown.Length} von {_allTags.Count} Platzhaltern passen zur Suche.";
+            _status.Text = shown.Length == 0 ? L.T($"Kein Platzhalter passt zu „{_tagSearch.Text.Trim()}“.", $"No placeholder matches “{_tagSearch.Text.Trim()}”.") : L.T($"{shown.Length} von {_allTags.Count} Platzhaltern passen zur Suche.", $"{shown.Length} of {_allTags.Count} placeholders match the search.");
         }
     }
 
@@ -3549,28 +3675,28 @@ public sealed partial class MainForm : Form
                 var resolver = new ValueResolver(config);
                 var list = config.Fields.Keys
                     .Where(name => name.Trim().Length > 0)
-                    .Select(name => (Tag: $"{{{name.Trim()}}}", Description: config.Fields.LabelOf(name) ?? (local.Contains(name) ? "Eigenes Feld" : "Feld der zentralen Datei"), Value: resolver.Expand($"{{{name.Trim()}}}")))
+                    .Select(name => (Tag: $"{{{name.Trim()}}}", Description: config.Fields.LabelOf(name) ?? (local.Contains(name) ? L.T("Eigenes Feld", "Custom field") : L.T("Feld der zentralen Datei", "Field of the central file")), Value: resolver.Expand($"{{{name.Trim()}}}")))
                     .ToList();
                 list.AddRange(ValueResolver.BuiltIns
                     .Select(b => (Tag: $"{{{b.Name}}}", b.Description, Value: resolver.Expand($"{{{b.Name}}}"))));
-                list.Add(("{env:NAME}", "Umgebungsvariable", "z. B. {env:LOGONSERVER}"));
-                list.Add((@"{reg:HKLM\Pfad\Wertname}", "Registry-Wert", ""));
-                list.Add(("{wmi:Klasse.Eigenschaft}", "WMI-Eigenschaft", "z. B. {wmi:Win32_TimeZone.Caption}"));
-                list.Add(("{wmi:SELECT Eigenschaft FROM Klasse}", "WQL-Abfrage wie in BGInfo", "Schaltfläche „WMI-Abfrage…“"));
-                list.Add(("{file:Pfad}", "Erste Zeile einer Datei", ""));
-                list.Add(("{filever:Pfad}", "Dateiversion", @"z. B. {filever:%WINDIR%\explorer.exe}"));
-                list.Add(("{filetime:Pfad}", "Änderungsdatum einer Datei", ""));
-                list.Add(("{cpu,20}", "Kürzen auf 20 Zeichen – geht mit jedem Platzhalter", resolver.Expand("{cpu,20}")));
-                list.Add(("{cpu,20...}", "Kürzen mit Auslassungszeichen", resolver.Expand("{cpu,20...}")));
-                list.Add(("{serial,-8}", "Nur die letzten 8 Zeichen", resolver.Expand("{serial,-8}")));
-                list.Add(("{now:dd.MM.yyyy HH:mm}", "Datum/Uhrzeit mit eigenem Format", resolver.Expand("{now:dd.MM.yyyy HH:mm}")));
+                list.Add(("{env:NAME}", L.T("Umgebungsvariable", "Environment variable"), L.T("z. B. {env:LOGONSERVER}", "e.g. {env:LOGONSERVER}")));
+                list.Add((L.T(@"{reg:HKLM\Pfad\Wertname}", @"{reg:HKLM\Path\ValueName}"), L.T("Registry-Wert", "Registry value"), ""));
+                list.Add((L.T("{wmi:Klasse.Eigenschaft}", "{wmi:Class.Property}"), L.T("WMI-Eigenschaft", "WMI property"), L.T("z. B. {wmi:Win32_TimeZone.Caption}", "e.g. {wmi:Win32_TimeZone.Caption}")));
+                list.Add((L.T("{wmi:SELECT Eigenschaft FROM Klasse}", "{wmi:SELECT Property FROM Class}"), L.T("WQL-Abfrage wie in BGInfo", "WQL query as in BGInfo"), L.T("Schaltfläche „WMI-Abfrage…“", "Button “WMI query…”")));
+                list.Add((L.T("{file:Pfad}", "{file:Path}"), L.T("Erste Zeile einer Datei", "First line of a file"), ""));
+                list.Add((L.T("{filever:Pfad}", "{filever:Path}"), L.T("Dateiversion", "File version"), L.T(@"z. B. {filever:%WINDIR%\explorer.exe}", @"e.g. {filever:%WINDIR%\explorer.exe}")));
+                list.Add((L.T("{filetime:Pfad}", "{filetime:Path}"), L.T("Änderungsdatum einer Datei", "Modification date of a file"), ""));
+                list.Add(("{cpu,20}", L.T("Kürzen auf 20 Zeichen – geht mit jedem Platzhalter", "Shorten to 20 characters – works with every placeholder"), resolver.Expand("{cpu,20}")));
+                list.Add(("{cpu,20...}", L.T("Kürzen mit Auslassungszeichen", "Shorten with ellipsis"), resolver.Expand("{cpu,20...}")));
+                list.Add(("{serial,-8}", L.T("Nur die letzten 8 Zeichen", "Only the last 8 characters"), resolver.Expand("{serial,-8}")));
+                list.Add(("{now:dd.MM.yyyy HH:mm}", L.T("Datum/Uhrzeit mit eigenem Format", "Date/time with custom format"), resolver.Expand("{now:dd.MM.yyyy HH:mm}")));
                 foreach (var (tag, description) in new[]
                          {
-                             ("{drive}", "Laufwerksbuchstabe"), ("{volume}", "Datenträgername"), ("{used}", "Belegt in GB"),
-                             ("{total}", "Größe in GB"), ("{free}", "Frei in GB"), ("{percent}", "Belegt in Prozent")
+                             ("{drive}", L.T("Laufwerksbuchstabe", "Drive letter")), ("{volume}", L.T("Datenträgername", "Volume name")), ("{used}", L.T("Belegt in GB", "Used in GB")),
+                             ("{total}", L.T("Größe in GB", "Size in GB")), ("{free}", L.T("Frei in GB", "Free in GB")), ("{percent}", L.T("Belegt in Prozent", "Used in percent"))
                          })
                 {
-                    list.Add((tag, description, "nur in Laufwerke-Zeilen"));
+                    list.Add((tag, description, L.T("nur in Laufwerke-Zeilen", "only in drives lines")));
                 }
                 return list;
             });
@@ -3581,7 +3707,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            _status.Text = $"Platzhalter konnten nicht ermittelt werden: {ex.Message}";
+            _status.Text = L.T($"Platzhalter konnten nicht ermittelt werden: {ex.Message}", $"Placeholders could not be determined: {ex.Message}");
         }
     }
 
@@ -3629,7 +3755,7 @@ public sealed partial class MainForm : Form
             _scaledSettings = (_config.Panel.ScaleWithDpi, _config.Panel.ScreenFraction);
             _config.Panel.ScaleWithDpi = false;
             _config.Panel.ScreenFraction = 0;
-            _status.Text = "100 %: Windows-Skalierung und relative Breite gelten für das Panel nicht mehr.";
+            _status.Text = L.T("100 %: Windows-Skalierung und relative Breite gelten für das Panel nicht mehr.", "100 %: Windows scaling and relative width no longer apply to the panel.");
         }
         else
         {
@@ -3637,7 +3763,7 @@ public sealed partial class MainForm : Form
             var previous = _scaledSettings is { ScaleWithDpi: false, ScreenFraction: <= 0 } ? (true, 0) : _scaledSettings;
             _config.Panel.ScaleWithDpi = previous.Item1;
             _config.Panel.ScreenFraction = previous.Item2;
-            _status.Text = "100 % aus: das Panel folgt wieder der Windows-Skalierung bzw. der relativen Breite.";
+            _status.Text = L.T("100 % aus: das Panel folgt wieder der Windows-Skalierung bzw. der relativen Breite.", "100 % off: the panel follows Windows scaling or the relative width again.");
         }
         ReloadControls();
         Changed();
@@ -3670,25 +3796,25 @@ public sealed partial class MainForm : Form
         {
             var monitors = WallpaperInterop.GetMonitors();
             var primary = monitors.First(m => m.IsPrimary);
-            _displayInfo = $"{primary.Width} × {primary.Height}, Skalierung {primary.Dpi * 100 / 96} %"
-                + (monitors.Count > 1 ? $" (primär, {monitors.Count} Monitore)" : "");
-            _previewCaption.Text = "Vorschau – ganzer Bildschirm:  " + string.Join("   |   ", monitors.Select(m =>
-                $"Monitor {m.Number}{(m.IsPrimary && monitors.Count > 1 ? " (primär)" : "")}: {m.Width} × {m.Height}, Skalierung {m.Dpi * 100 / 96} %"));
+            _displayInfo = L.T($"{primary.Width} × {primary.Height}, Skalierung {primary.Dpi * 100 / 96} %", $"{primary.Width} × {primary.Height}, scaling {primary.Dpi * 100 / 96} %")
+                + (monitors.Count > 1 ? L.T($" (primär, {monitors.Count} Monitore)", $" (primary, {monitors.Count} monitors)") : "");
+            _previewCaption.Text = L.T("Vorschau – ganzer Bildschirm:  ", "Preview – whole screen:  ") + string.Join("   |   ", monitors.Select(m =>
+                $"Monitor {m.Number}{(m.IsPrimary && monitors.Count > 1 ? L.T(" (primär)", " (primary)") : "")}: {m.Width} × {m.Height}, " + L.T("Skalierung", "scaling") + $" {m.Dpi * 100 / 96} %"));
         }
         catch
         {
             _displayInfo = "";
-            _previewCaption.Text = "Vorschau – ganzer Bildschirm";
+            _previewCaption.Text = L.T("Vorschau – ganzer Bildschirm", "Preview – whole screen");
         }
     }
 
     private void UpdateTitle()
     {
-        Text = $"{(_path != null ? Path.GetFileName(_path) : "Neue Konfiguration")}{(_dirty ? "*" : "")}{(_profile != null ? $" – Profil {_profile}" : "")} – {AppTitle}"
-            + (_displayInfo.Length > 0 ? $"   –   Bildschirm: {_displayInfo}" : "");
+        Text = $"{(_path != null ? Path.GetFileName(_path) : L.T("Neue Konfiguration", "New configuration"))}{(_dirty ? "*" : "")}{(_profile != null ? L.T($" – Profil {_profile}", $" – profile {_profile}") : "")} – {AppTitle}"
+            + (_displayInfo.Length > 0 ? L.T($"   –   Bildschirm: {_displayInfo}", $"   –   screen: {_displayInfo}") : "");
         // In der Fusszeile nur der Dateiname - der volle Pfad erscheint, wenn die Maus darauf zeigt.
-        _fileLabel.Text = (_path != null ? Path.GetFileName(_path) : "Neue Konfiguration (noch nicht gespeichert)") + (_dirty ? "  •  geändert" : "");
-        _fileLabel.ToolTipText = _path != null ? $"Geladene Konfigurationsdatei:\r\n{Path.GetFullPath(_path)}" : "";
+        _fileLabel.Text = (_path != null ? Path.GetFileName(_path) : L.T("Neue Konfiguration (noch nicht gespeichert)", "New configuration (not saved yet)")) + (_dirty ? L.T("  •  geändert", "  •  changed") : "");
+        _fileLabel.ToolTipText = _path != null ? L.T($"Geladene Konfigurationsdatei:\r\n{Path.GetFullPath(_path)}", $"Loaded configuration file:\r\n{Path.GetFullPath(_path)}") : "";
     }
 
     private bool ConfirmDiscard()
@@ -3697,7 +3823,7 @@ public sealed partial class MainForm : Form
         {
             return true;
         }
-        var answer = MessageBox.Show(this, "Die Konfiguration wurde geändert. Jetzt speichern?", AppTitle,
+        var answer = MessageBox.Show(this, L.T("Die Konfiguration wurde geändert. Jetzt speichern?", "The configuration was changed. Save now?"), AppTitle,
             MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
         return answer switch
         {
@@ -3727,18 +3853,20 @@ public sealed partial class MainForm : Form
             target = Path.Combine(programDirectory, AppConfig.FileName);
         }
 
-        var create = new TaskDialogCommandLinkButton("Standard-Konfiguration erstellen",
-            $"Legt {target} an – mit allen Einstellungen in ihren Standardwerten und ohne Rechnergruppen. " +
-            $"Das gesetzte Wallpaper wird nach {WallpaperState.AdoptedFolder}\\ daneben kopiert und als Hintergrundbild eingetragen.");
-        var load = new TaskDialogCommandLinkButton("Vorhandene Konfiguration laden…", "Eine bestehende BGInfo-Reloaded.json auswählen und öffnen.");
-        var none = new TaskDialogCommandLinkButton("Ohne Datei beginnen", "Mit den Standardwerten arbeiten und erst beim Speichern einen Ort wählen.");
+        var create = new TaskDialogCommandLinkButton(L.T("Standard-Konfiguration erstellen", "Create default configuration"),
+            L.T($"Legt {target} an – mit allen Einstellungen in ihren Standardwerten und ohne Rechnergruppen. " +
+            $"Das gesetzte Wallpaper wird nach {WallpaperState.AdoptedFolder}\\ daneben kopiert und als Hintergrundbild eingetragen.",
+            $"Creates {target} – with all settings at their defaults and without host groups. " +
+            $"The current wallpaper is copied next to it into {WallpaperState.AdoptedFolder}\\ and entered as the background image."));
+        var load = new TaskDialogCommandLinkButton(L.T("Vorhandene Konfiguration laden…", "Load existing configuration…"), L.T("Eine bestehende BGInfo-Reloaded.json auswählen und öffnen.", "Choose and open an existing BGInfo-Reloaded.json."));
+        var none = new TaskDialogCommandLinkButton(L.T("Ohne Datei beginnen", "Start without a file"), L.T("Mit den Standardwerten arbeiten und erst beim Speichern einen Ort wählen.", "Work with the defaults and choose a location only when saving."));
         var page = new TaskDialogPage
         {
             Caption = AppTitle,
-            Heading = "Keine Konfiguration gefunden",
+            Heading = L.T("Keine Konfiguration gefunden", "No configuration found"),
             Text = requestedFile != null
-                ? $"Die Datei {target} gibt es nicht."
-                : $"Weder im Startverzeichnis noch im Programmordner liegt eine {AppConfig.FileName}.\r\nProgrammordner: {programDirectory}",
+                ? L.T($"Die Datei {target} gibt es nicht.", $"The file {target} does not exist.")
+                : L.T($"Weder im Startverzeichnis noch im Programmordner liegt eine {AppConfig.FileName}.\r\nProgrammordner: {programDirectory}", $"There is no {AppConfig.FileName} in the start directory or in the program folder.\r\nProgram folder: {programDirectory}"),
             Icon = TaskDialogIcon.Information,
             Buttons = { create, load, none },
             DefaultButton = create,
@@ -3756,19 +3884,19 @@ public sealed partial class MainForm : Form
                 File.WriteAllText(target, config.ToJson());
                 OpenFile(target);
                 _status.Text = adoptedFrom != null
-                    ? $"Standard-Konfiguration angelegt: {target} – Wallpaper übernommen von {adoptedFrom} als {config.Wallpaper.Path}"
-                    : $"Standard-Konfiguration angelegt: {target}";
+                    ? L.T($"Standard-Konfiguration angelegt: {target} – Wallpaper übernommen von {adoptedFrom} als {config.Wallpaper.Path}", $"Default configuration created: {target} – wallpaper taken over from {adoptedFrom} as {config.Wallpaper.Path}")
+                    : L.T($"Standard-Konfiguration angelegt: {target}", $"Default configuration created: {target}");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // Ordner nicht beschreibbar (z.B. unter Programme) - dann den Ort waehlen lassen.
-                MessageBox.Show(this, $"Die Datei konnte dort nicht angelegt werden:\r\n{ex.Message}\r\n\r\nBitte einen anderen Ort wählen.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, L.T($"Die Datei konnte dort nicht angelegt werden:\r\n{ex.Message}\r\n\r\nBitte einen anderen Ort wählen.", $"The file could not be created there:\r\n{ex.Message}\r\n\r\nPlease choose a different location."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 Save(true);
             }
         }
         else if (choice == load)
         {
-            using var dialog = new OpenFileDialog { Filter = "BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*", InitialDirectory = Path.GetDirectoryName(target) };
+            using var dialog = new OpenFileDialog { Filter = L.T("BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*", "BgInfo configuration (*.json)|*.json|All files|*.*"), InitialDirectory = Path.GetDirectoryName(target) };
             if (dialog.ShowDialog(this) == DialogResult.OK)
             {
                 OpenFile(dialog.FileName);
@@ -3803,17 +3931,17 @@ public sealed partial class MainForm : Form
         repo = (repo ?? "").Trim();
         if (repo.Length == 0)
         {
-            MessageBox.Show(this, $"Es ist kein GitHub-Repository eingetragen.\r\n\r\nVorgabe: {UpdateConfig.DefaultRepo}", AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T($"Es ist kein GitHub-Repository eingetragen.\r\n\r\nVorgabe: {UpdateConfig.DefaultRepo}", $"No GitHub repository is entered.\r\n\r\nDefault: {UpdateConfig.DefaultRepo}"), AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         var exe = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? "", FolderUpdater.MainExe);
         if (!File.Exists(exe))
         {
-            MessageBox.Show(this, $"{FolderUpdater.MainExe} wurde nicht neben dem Editor gefunden:\r\n{exe}\r\n\r\nDas Update aus GitHub führt dieses Programm aus.", AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, L.T($"{FolderUpdater.MainExe} wurde nicht neben dem Editor gefunden:\r\n{exe}\r\n\r\nDas Update aus GitHub führt dieses Programm aus.", $"{FolderUpdater.MainExe} was not found next to the editor:\r\n{exe}\r\n\r\nThe update from GitHub is carried out by this program."), AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        _status.Text = $"Prüfe {GitHubUpdater.NormalizeRepo(repo)} auf ein neueres Release…";
+        _status.Text = L.T($"Prüfe {GitHubUpdater.NormalizeRepo(repo)} auf ein neueres Release…", $"Checking {GitHubUpdater.NormalizeRepo(repo)} for a newer release…");
         Cursor = Cursors.WaitCursor;
         string output;
         int exitCode;
@@ -3829,7 +3957,7 @@ public sealed partial class MainForm : Form
             start.ArgumentList.Add("--repo");
             // Kurzform uebergeben: die versteht auch eine aeltere exe, die volle Adresse erst ab 2.17.0.
             start.ArgumentList.Add(GitHubUpdater.NormalizeRepo(repo));
-            using var process = Process.Start(start) ?? throw new InvalidOperationException("Prozess konnte nicht gestartet werden.");
+            using var process = Process.Start(start) ?? throw new InvalidOperationException(L.T("Prozess konnte nicht gestartet werden.", "Process could not be started."));
             var standard = process.StandardOutput.ReadToEndAsync();
             var errors = process.StandardError.ReadToEndAsync();
             await process.WaitForExitAsync();
@@ -3839,7 +3967,7 @@ public sealed partial class MainForm : Form
         catch (Exception ex)
         {
             Cursor = Cursors.Default;
-            _status.Text = $"Update aus GitHub fehlgeschlagen: {ex.Message}";
+            _status.Text = L.T($"Update aus GitHub fehlgeschlagen: {ex.Message}", $"Update from GitHub failed: {ex.Message}");
             MessageBox.Show(this, _status.Text, AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
@@ -3848,21 +3976,21 @@ public sealed partial class MainForm : Form
         // Kopfzeilen der exe (Name, Version, Log) weglassen - es zaehlt, was das Update gemeldet hat.
         var lines = output.Split('\n').Select(line => line.TrimEnd()).Where(line => line.Length > 0
             && !line.StartsWith("BGInfo-Reloaded ", StringComparison.Ordinal) && !line.StartsWith("Version ", StringComparison.Ordinal)).ToList();
-        var text = $"Repository: {GitHubUpdater.NormalizeRepo(repo)}\r\n\r\n" + (lines.Count > 0 ? string.Join("\r\n", lines) : "(keine Ausgabe)");
-        _status.Text = lines.Count > 0 ? lines[^1] : $"Update aus GitHub beendet (Exit-Code {exitCode}).";
+        var text = $"Repository: {GitHubUpdater.NormalizeRepo(repo)}\r\n\r\n" + (lines.Count > 0 ? string.Join("\r\n", lines) : L.T("(keine Ausgabe)", "(no output)"));
+        _status.Text = lines.Count > 0 ? lines[^1] : L.T($"Update aus GitHub beendet (Exit-Code {exitCode}).", $"Update from GitHub finished (exit code {exitCode}).");
         RefreshUpdateState();
 
         // Liegt die bisherige Fassung des Editors als .old daneben, wurde er gerade ersetzt.
         var editorSwapped = File.Exists(Environment.ProcessPath + ".old");
         if (exitCode == 0 && editorSwapped)
         {
-            var restart = new TaskDialogButton("Jetzt neu starten");
-            var later = new TaskDialogButton("Später");
+            var restart = new TaskDialogButton(L.T("Jetzt neu starten", "Restart now"));
+            var later = new TaskDialogButton(L.T("Später", "Later"));
             var page = new TaskDialogPage
             {
                 Caption = AppTitle + " – Update",
-                Heading = "Der Editor wurde aktualisiert",
-                Text = text + "\r\n\r\nDie neue Version des Editors ist ab dem nächsten Start aktiv.",
+                Heading = L.T("Der Editor wurde aktualisiert", "The editor was updated"),
+                Text = text + L.T("\r\n\r\nDie neue Version des Editors ist ab dem nächsten Start aktiv.", "\r\n\r\nThe new version of the editor is active from the next start."),
                 Icon = TaskDialogIcon.Information,
                 Buttons = { restart, later },
                 DefaultButton = restart,
@@ -3923,11 +4051,11 @@ public sealed partial class MainForm : Form
             var repo = _config.Update.Repo;
             if (!string.IsNullOrWhiteSpace(repo))
             {
-                Show(true, false, $"Programm jetzt über das GitHub-Repository {repo} aktualisieren (BGInfo-Reloaded.exe --update).\r\nOb dort etwas Neueres liegt, wird nicht vorab geprüft.");
+                Show(true, false, L.T($"Programm jetzt über das GitHub-Repository {repo} aktualisieren (BGInfo-Reloaded.exe --update).\r\nOb dort etwas Neueres liegt, wird nicht vorab geprüft.", $"Update the program now via the GitHub repository {repo} (BGInfo-Reloaded.exe --update).\r\nWhether anything newer is available there is not checked in advance."));
             }
             else
             {
-                Show(false, false, "Kein Update-Ordner eingetragen (Reiter „Autostart und Werkzeuge“, „Selbst-Update“).");
+                Show(false, false, L.T("Kein Update-Ordner eingetragen (Reiter „Autostart und Werkzeuge“, „Selbst-Update“).", "No update folder entered (tab “Autostart and tools”, “Self-update”)."));
             }
             return;
         }
@@ -3947,28 +4075,28 @@ public sealed partial class MainForm : Form
             });
             if (result == null)
             {
-                Show(false, false, "Kein Update-Ordner eingetragen.");
+                Show(false, false, L.T("Kein Update-Ordner eingetragen.", "No update folder entered."));
             }
             else if (!result.Reachable)
             {
-                Show(false, false, $"Update-Ordner nicht erreichbar:\r\n{folder}");
+                Show(false, false, L.T($"Update-Ordner nicht erreichbar:\r\n{folder}", $"Update folder not reachable:\r\n{folder}"));
             }
             else if (result.RestartPending)
             {
-                Show(true, true, "Die neue Version ist schon geholt – sie wird mit dem nächsten Start aktiv. Klick: Neustart anbieten.");
+                Show(true, true, L.T("Die neue Version ist schon geholt – sie wird mit dem nächsten Start aktiv. Klick: Neustart anbieten.", "The new version has already been fetched – it becomes active at the next start. Click: offer a restart."));
             }
             else if (result.Changes > 0)
             {
-                Show(true, true, $"Im Update-Ordner liegt etwas Neueres – Klick holt es:\r\n{string.Join("\r\n", messages)}\r\n\r\nOrdner: {folder}");
+                Show(true, true, L.T($"Im Update-Ordner liegt etwas Neueres – Klick holt es:\r\n{string.Join("\r\n", messages)}\r\n\r\nOrdner: {folder}", $"The update folder holds something newer – click fetches it:\r\n{string.Join("\r\n", messages)}\r\n\r\nFolder: {folder}"));
             }
             else
             {
-                Show(false, false, $"Alles aktuell – im Update-Ordner liegt nichts Neueres.\r\nOrdner: {folder}\r\nGeprüft wird beim Start, nach dem Speichern und alle fünf Minuten.");
+                Show(false, false, L.T($"Alles aktuell – im Update-Ordner liegt nichts Neueres.\r\nOrdner: {folder}\r\nGeprüft wird beim Start, nach dem Speichern und alle fünf Minuten.", $"Everything up to date – the update folder holds nothing newer.\r\nFolder: {folder}\r\nChecked at start, after saving and every five minutes."));
             }
         }
         catch (Exception ex)
         {
-            Show(false, false, $"Update-Prüfung fehlgeschlagen: {ex.Message}");
+            Show(false, false, L.T($"Update-Prüfung fehlgeschlagen: {ex.Message}", $"Update check failed: {ex.Message}"));
         }
     }
 
@@ -3983,7 +4111,7 @@ public sealed partial class MainForm : Form
         {
             if (_path == null)
             {
-                MessageBox.Show(this, "Bitte die Konfiguration zuerst speichern – der Update-Ordner wird relativ zu ihrer Datei aufgelöst.", AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, L.T("Bitte die Konfiguration zuerst speichern – der Update-Ordner wird relativ zu ihrer Datei aufgelöst.", "Please save the configuration first – the update folder is resolved relative to its file."), AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             CheckUpdateFolder(manual: true);
@@ -3995,7 +4123,7 @@ public sealed partial class MainForm : Form
             return;
         }
         MessageBox.Show(this,
-            "Es ist weder ein Update-Ordner noch ein GitHub-Repository eingetragen.\r\n\r\nBeides steht im Reiter „Autostart und Werkzeuge“ unter „Selbst-Update“.",
+            L.T("Es ist weder ein Update-Ordner noch ein GitHub-Repository eingetragen.\r\n\r\nBeides steht im Reiter „Autostart und Werkzeuge“ unter „Selbst-Update“.", "Neither an update folder nor a GitHub repository is entered.\r\n\r\nBoth are in the tab “Autostart and tools” under “Self-update”."),
             AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
@@ -4016,7 +4144,7 @@ public sealed partial class MainForm : Form
         bool auto = false;
         if (manual)
         {
-            _status.Text = "Update-Ordner wird geprüft…";
+            _status.Text = L.T("Update-Ordner wird geprüft…", "Checking update folder…");
         }
         try
         {
@@ -4040,7 +4168,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            messages.Add($"Update-Prüfung fehlgeschlagen: {ex.Message}");
+            messages.Add(L.T($"Update-Prüfung fehlgeschlagen: {ex.Message}", $"Update check failed: {ex.Message}"));
         }
         // Was jetzt noch zu holen ist (oder dass ein Neustart aussteht), zeigt der Knopf.
         RefreshUpdateState();
@@ -4050,19 +4178,20 @@ public sealed partial class MainForm : Form
             // Der Editor wurde vorhin schon ersetzt und laeuft noch in der alten Fassung: Neustart erneut anbieten.
             if (manual && result is { RestartPending: true })
             {
-                var restartNow = new TaskDialogButton("Jetzt neu starten");
-                var notYet = new TaskDialogButton("Später");
+                var restartNow = new TaskDialogButton(L.T("Jetzt neu starten", "Restart now"));
+                var notYet = new TaskDialogButton(L.T("Später", "Later"));
                 var pending = new TaskDialogPage
                 {
                     Caption = AppTitle + " – Update",
-                    Heading = "Die neue Version ist schon geholt",
-                    Text = $"Update-Ordner: {folder}\r\n\r\nDer Editor wurde bereits aktualisiert und läuft noch in der alten Fassung. Die neue Version wird mit dem nächsten Start aktiv.",
+                    Heading = L.T("Die neue Version ist schon geholt", "The new version has already been fetched"),
+                    Text = L.T($"Update-Ordner: {folder}\r\n\r\nDer Editor wurde bereits aktualisiert und läuft noch in der alten Fassung. Die neue Version wird mit dem nächsten Start aktiv.",
+                        $"Update folder: {folder}\r\n\r\nThe editor has already been updated and is still running in the old version. The new version becomes active at the next start."),
                     Icon = TaskDialogIcon.Information,
                     Buttons = { restartNow, notYet },
                     DefaultButton = restartNow,
                     AllowCancel = true
                 };
-                _status.Text = "Die neue Version ist schon geholt – sie wird mit dem nächsten Start aktiv.";
+                _status.Text = L.T("Die neue Version ist schon geholt – sie wird mit dem nächsten Start aktiv.", "The new version has already been fetched – it becomes active at the next start.");
                 if (TaskDialog.ShowDialog(this, pending) == restartNow)
                 {
                     RestartEditor();
@@ -4072,8 +4201,8 @@ public sealed partial class MainForm : Form
             // alles aktuell - beim Start still, von Hand ausgeloest mit Bestaetigung
             if (manual)
             {
-                _status.Text = "Alles aktuell – im Update-Ordner liegt nichts Neueres.";
-                MessageBox.Show(this, $"Update-Ordner: {folder}\r\n\r\nAlles aktuell – es liegt nichts Neueres bereit.", AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                _status.Text = L.T("Alles aktuell – im Update-Ordner liegt nichts Neueres.", "Everything up to date – the update folder holds nothing newer.");
+                MessageBox.Show(this, L.T($"Update-Ordner: {folder}\r\n\r\nAlles aktuell – es liegt nichts Neueres bereit.", $"Update folder: {folder}\r\n\r\nEverything up to date – nothing newer is available."), AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
             }
             return;
         }
@@ -4088,25 +4217,26 @@ public sealed partial class MainForm : Form
             reloaded = true;
         }
 
-        var text = $"Update-Ordner: {folder}\r\n\r\n" + string.Join("\r\n", messages);
+        var text = L.T($"Update-Ordner: {folder}\r\n\r\n", $"Update folder: {folder}\r\n\r\n") + string.Join("\r\n", messages);
         if (result is { Reachable: true, Changes: > 0 })
         {
             text += auto
-                ? "\r\n\r\n" + (result.SelfUpdated ? "Der Editor selbst wurde aktualisiert – die neue Version ist ab dem nächsten Start aktiv." : "Die Dateien wurden geholt.")
-                  + (reloaded ? "\r\nDie Konfiguration wurde neu geladen." : "")
-                : "\r\n\r\nEs wurde nichts geholt: „Bei jedem Lauf prüfen und Neueres von selbst holen“ ist ausgeschaltet\r\n(Reiter „Autostart und Werkzeuge“). Von Hand: BGInfo-Reloaded.exe --update";
+                ? "\r\n\r\n" + (result.SelfUpdated ? L.T("Der Editor selbst wurde aktualisiert – die neue Version ist ab dem nächsten Start aktiv.", "The editor itself was updated – the new version is active from the next start.") : L.T("Die Dateien wurden geholt.", "The files were fetched."))
+                  + (reloaded ? L.T("\r\nDie Konfiguration wurde neu geladen.", "\r\nThe configuration was reloaded.") : "")
+                : L.T("\r\n\r\nEs wurde nichts geholt: „Bei jedem Lauf prüfen und Neueres von selbst holen“ ist ausgeschaltet\r\n(Reiter „Autostart und Werkzeuge“). Von Hand: BGInfo-Reloaded.exe --update",
+                    "\r\n\r\nNothing was fetched: “Check on every run and fetch anything newer automatically” is switched off\r\n(tab “Autostart and tools”). Manually: BGInfo-Reloaded.exe --update");
         }
         _status.Text = messages[^1];
 
         // Der Editor selbst wurde ersetzt: die neue Version laeuft erst nach einem Neustart - den gleich anbieten.
         if (auto && result is { SelfUpdated: true })
         {
-            var restart = new TaskDialogButton("Jetzt neu starten");
-            var later = new TaskDialogButton("Später");
+            var restart = new TaskDialogButton(L.T("Jetzt neu starten", "Restart now"));
+            var later = new TaskDialogButton(L.T("Später", "Later"));
             var page = new TaskDialogPage
             {
                 Caption = AppTitle + " – Update",
-                Heading = "Der Editor wurde aktualisiert",
+                Heading = L.T("Der Editor wurde aktualisiert", "The editor was updated"),
                 Text = text,
                 Icon = TaskDialogIcon.Information,
                 Buttons = { restart, later },
@@ -4149,7 +4279,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Der Neustart ist nicht gelungen:\r\n{ex.Message}\r\n\r\nBitte den Editor von Hand neu starten.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, L.T($"Der Neustart ist nicht gelungen:\r\n{ex.Message}\r\n\r\nBitte den Editor von Hand neu starten.", $"The restart failed:\r\n{ex.Message}\r\n\r\nPlease restart the editor manually."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         _restarting = true;
@@ -4196,7 +4326,7 @@ public sealed partial class MainForm : Form
         {
             using var dialog = new SaveFileDialog
             {
-                Filter = "BgInfo-Konfiguration (*.json)|*.json",
+                Filter = L.T("BgInfo-Konfiguration (*.json)|*.json", "BgInfo configuration (*.json)|*.json"),
                 FileName = _path != null ? Path.GetFileName(_path) : AppConfig.FileName,
                 InitialDirectory = _path != null ? Path.GetDirectoryName(_path) : null
             };
@@ -4207,8 +4337,10 @@ public sealed partial class MainForm : Form
             target = dialog.FileName;
         }
         else if (_fileHadComments && MessageBox.Show(this,
-                     "Diese Datei enthält eigene Kommentare. Der Editor schreibt beim Speichern nur seine Standardkommentare – eigene gehen verloren.\r\n" +
+                     L.T("Diese Datei enthält eigene Kommentare. Der Editor schreibt beim Speichern nur seine Standardkommentare – eigene gehen verloren.\r\n" +
                      "Eigene Anmerkungen lassen sich im Reiter „Datei und Felder“ als Beschreibung eintragen; die bleibt erhalten.\r\n\r\nTrotzdem überschreiben?",
+                     "This file contains its own comments. When saving, the editor writes only its standard comments – your own are lost.\r\n" +
+                     "Your own notes can be entered as a description in the tab “File and fields”; that is kept.\r\n\r\nOverwrite anyway?"),
                      AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
         {
             return false;
@@ -4238,7 +4370,7 @@ public sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Speichern fehlgeschlagen: {ex.Message}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, L.T($"Speichern fehlgeschlagen: {ex.Message}", $"Saving failed: {ex.Message}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return false;
         }
 
@@ -4247,7 +4379,7 @@ public sealed partial class MainForm : Form
         _fileHadComments = false;
         UpdateTitle();
         RefreshUpdateState();
-        _status.Text = $"Gespeichert: {target}" + (removedDuplicates > 0 ? $" – {removedDuplicates} doppelte Einträge aus den Rechnerlisten entfernt" : "");
+        _status.Text = L.T($"Gespeichert: {target}", $"Saved: {target}") + (removedDuplicates > 0 ? L.T($" – {removedDuplicates} doppelte Einträge aus den Rechnerlisten entfernt", $" – {removedDuplicates} duplicate entries removed from the computer lists") : "");
         return true;
     }
 
@@ -4292,20 +4424,25 @@ public sealed partial class MainForm : Form
                 var wanted = $"{Path.GetFileNameWithoutExtension(baseImage)}_{monitor.Width}x{monitor.Height}{Path.GetExtension(baseImage)}";
                 var consequence = fit switch
                 {
-                    WallpaperFit.None => "Mit der Anpassung „Keine“ skaliert Windows das Bild samt Info-Panel selbst. Weil das Seitenverhältnis nicht zum Bildschirm passt, schneidet Windows dabei einen Teil ab – auch vom Panel. Die Vorschau zeigt das nicht.",
-                    WallpaperFit.Fill => "Mit der Anpassung „Ausfüllen“ wird der überstehende Teil des Bildes abgeschnitten.",
-                    _ => "Mit der gewählten Anpassung wird das Bild nicht auf den Bildschirm gebracht – ein Teil fehlt oder es bleiben Ränder."
+                    WallpaperFit.None => L.T("Mit der Anpassung „Keine“ skaliert Windows das Bild samt Info-Panel selbst. Weil das Seitenverhältnis nicht zum Bildschirm passt, schneidet Windows dabei einen Teil ab – auch vom Panel. Die Vorschau zeigt das nicht.",
+                        "With the fit “None”, Windows scales the image including the info panel itself. Because the aspect ratio does not match the screen, Windows cuts off a part – of the panel too. The preview does not show this."),
+                    WallpaperFit.Fill => L.T("Mit der Anpassung „Ausfüllen“ wird der überstehende Teil des Bildes abgeschnitten.", "With the fit “Fill”, the overhanging part of the image is cut off."),
+                    _ => L.T("Mit der gewählten Anpassung wird das Bild nicht auf den Bildschirm gebracht – ein Teil fehlt oder es bleiben Ränder.", "With the chosen fit, the image does not fit the screen – a part is missing or borders remain.")
                 };
                 var answer = MessageBox.Show(this,
-                    $"Für diesen Bildschirm ({monitor.Width} × {monitor.Height}) gibt es kein eigenes Hintergrundbild.\r\n\r\n" +
-                    (probe.Wallpaper.ResolutionVariants ? $"Gesucht:\t\t{wanted}\r\n" : "Bilder je Auflösung sind abgeschaltet.\r\n") +
-                    $"Verwendet wird:\t{Path.GetFileName(image)} ({size.Width} × {size.Height})\r\n" +
-                    $"Ordner:\t\t{Path.GetDirectoryName(image)}\r\n\r\n" +
+                    L.T($"Für diesen Bildschirm ({monitor.Width} × {monitor.Height}) gibt es kein eigenes Hintergrundbild.\r\n\r\n", $"There is no separate background image for this screen ({monitor.Width} × {monitor.Height}).\r\n\r\n") +
+                    (probe.Wallpaper.ResolutionVariants ? L.T($"Gesucht:\t\t{wanted}\r\n", $"Looked for:\t{wanted}\r\n") : L.T("Bilder je Auflösung sind abgeschaltet.\r\n", "Images per resolution are switched off.\r\n")) +
+                    L.T($"Verwendet wird:\t{Path.GetFileName(image)} ({size.Width} × {size.Height})\r\n", $"Used:\t\t{Path.GetFileName(image)} ({size.Width} × {size.Height})\r\n") +
+                    L.T($"Ordner:\t\t{Path.GetDirectoryName(image)}\r\n\r\n", $"Folder:\t\t{Path.GetDirectoryName(image)}\r\n\r\n") +
                     consequence + "\r\n\r\n" +
-                    "Damit das ganze Bild zu sehen ist, die Anpassung umstellen?\r\n\r\n" +
+                    L.T("Damit das ganze Bild zu sehen ist, die Anpassung umstellen?\r\n\r\n" +
                     "Ja\t\t= „Dehnen“: füllt den Bildschirm, das Bild wird verzerrt\r\n" +
                     "Nein\t\t= „Anpassen“: unverzerrt, Ränder in der Hintergrundfarbe\r\n" +
                     "Abbrechen\t= Einstellung beibehalten",
+                    "Change the fit so that the whole image is visible?\r\n\r\n" +
+                    "Yes\t\t= “Stretch”: fills the screen, the image is distorted\r\n" +
+                    "No\t\t= “Fit”: undistorted, borders in the background color\r\n" +
+                    "Cancel\t\t= keep the setting"),
                     AppTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
 
                 if (answer == DialogResult.Cancel)
@@ -4337,7 +4474,7 @@ public sealed partial class MainForm : Form
         var exe = Path.Combine(Path.GetDirectoryName(Environment.ProcessPath) ?? "", "BGInfo-Reloaded.exe");
         if (!File.Exists(exe))
         {
-            MessageBox.Show(this, $"BGInfo-Reloaded.exe wurde nicht neben dem Editor gefunden:\r\n{exe}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, L.T($"BGInfo-Reloaded.exe wurde nicht neben dem Editor gefunden:\r\n{exe}", $"BGInfo-Reloaded.exe was not found next to the editor:\r\n{exe}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if ((_dirty || _path == null) && !Save(false))
@@ -4347,13 +4484,13 @@ public sealed partial class MainForm : Form
 
         try
         {
-            _status.Text = "Wende an…";
+            _status.Text = L.T("Wende an…", "Applying…");
             using var process = Process.Start(new ProcessStartInfo(exe, $"--config \"{_path}\"") { UseShellExecute = false })
-                ?? throw new InvalidOperationException("Prozess konnte nicht gestartet werden.");
+                ?? throw new InvalidOperationException(L.T("Prozess konnte nicht gestartet werden.", "Process could not be started."));
             await process.WaitForExitAsync();
             _status.Text = process.ExitCode == 0
-                ? "Angewendet – das Wallpaper wurde gesetzt."
-                : $"BGInfo-Reloaded.exe meldet einen Fehler (Exit-Code {process.ExitCode}). Details: {RunLog.LogFile}";
+                ? L.T("Angewendet – das Wallpaper wurde gesetzt.", "Applied – the wallpaper was set.")
+                : L.T($"BGInfo-Reloaded.exe meldet einen Fehler (Exit-Code {process.ExitCode}). Details: {RunLog.LogFile}", $"BGInfo-Reloaded.exe reports an error (exit code {process.ExitCode}). Details: {RunLog.LogFile}");
             if (exitAfter)
             {
                 if (process.ExitCode == 0)
@@ -4362,13 +4499,13 @@ public sealed partial class MainForm : Form
                 }
                 else
                 {
-                    MessageBox.Show(this, _status.Text + "\r\n\r\nDer Editor bleibt geöffnet.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, _status.Text + L.T("\r\n\r\nDer Editor bleibt geöffnet.", "\r\n\r\nThe editor stays open."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 }
             }
         }
         catch (Exception ex)
         {
-            _status.Text = $"Anwenden fehlgeschlagen: {ex.Message}";
+            _status.Text = L.T($"Anwenden fehlgeschlagen: {ex.Message}", $"Applying failed: {ex.Message}");
         }
     }
 
@@ -4379,7 +4516,7 @@ public sealed partial class MainForm : Form
     {
         _previewHostNote.Text = note;
         _previewHostNote.Visible = note.Length > 0;
-        _previewHostNote.Cursor = note.Contains("Klick:") ? Cursors.Hand : Cursors.Default;
+        _previewHostNote.Cursor = note.Contains("Klick:") || note.Contains("Click:") ? Cursors.Hand : Cursors.Default;
         _tips.SetToolTip(_previewHostNote, note);
     }
 
@@ -4419,25 +4556,30 @@ public sealed partial class MainForm : Form
         // Die Vorschau zeigt das bearbeitete Profil (config.ActiveProfile) - sagen, wenn dieser Rechner ein anderes bekommt.
         if (group is { UsesProfile: true } && !string.Equals(group.Profile, config.ActiveProfile, StringComparison.OrdinalIgnoreCase))
         {
-            return $"Hinweis: {Environment.MachineName} fällt in die Gruppe „{group.Name}“ (passt auf \"{matchedBy}\") – BGInfo-Reloaded.exe verwendet hier das Profil „{group.Profile}“. "
-                + $"Die Vorschau zeigt {(config.ActiveProfile == null ? "das Standardprofil" : $"das Profil „{config.ActiveProfile}“")}. Klick: dieses Profil bearbeiten.";
+            return L.T($"Hinweis: {Environment.MachineName} fällt in die Gruppe „{group.Name}“ (passt auf \"{matchedBy}\") – BGInfo-Reloaded.exe verwendet hier das Profil „{group.Profile}“. "
+                + $"Die Vorschau zeigt {(config.ActiveProfile == null ? "das Standardprofil" : $"das Profil „{config.ActiveProfile}“")}. Klick: dieses Profil bearbeiten.",
+                $"Note: {Environment.MachineName} falls into the group “{group.Name}” (matches \"{matchedBy}\") – BGInfo-Reloaded.exe uses the profile “{group.Profile}” here. "
+                + $"The preview shows {(config.ActiveProfile == null ? "the default profile" : $"the profile “{config.ActiveProfile}”")}. Click: edit this profile.");
         }
         if (group is { UsesProfile: false, UsesOwnConfig: false, Excludes: false } && config.ActiveProfile != null)
         {
-            return $"Hinweis: {Environment.MachineName} fällt in die Gruppe „{group.Name}“ und bekommt das Standardprofil. Die Vorschau zeigt das Profil „{config.ActiveProfile}“. Klick: Standardprofil bearbeiten.";
+            return L.T($"Hinweis: {Environment.MachineName} fällt in die Gruppe „{group.Name}“ und bekommt das Standardprofil. Die Vorschau zeigt das Profil „{config.ActiveProfile}“. Klick: Standardprofil bearbeiten.",
+                $"Note: {Environment.MachineName} falls into the group “{group.Name}” and gets the default profile. The preview shows the profile “{config.ActiveProfile}”. Click: edit the default profile.");
         }
         if (group == null && config.ActiveProfile != null)
         {
-            return $"Hinweis: {Environment.MachineName} steht in keiner Gruppe und bekommt das Standardprofil. Die Vorschau zeigt das Profil „{config.ActiveProfile}“. Klick: Standardprofil bearbeiten.";
+            return L.T($"Hinweis: {Environment.MachineName} steht in keiner Gruppe und bekommt das Standardprofil. Die Vorschau zeigt das Profil „{config.ActiveProfile}“. Klick: Standardprofil bearbeiten.",
+                $"Note: {Environment.MachineName} is in no group and gets the default profile. The preview shows the profile “{config.ActiveProfile}”. Click: edit the default profile.");
         }
         if (group is { UsesOwnConfig: true })
         {
-            return $"Achtung: {Environment.MachineName} fällt in die Gruppe „{group.Name}“ (passt auf \"{matchedBy}\") – BGInfo-Reloaded.exe verwendet hier {group.Config}. Die Vorschau zeigt die geöffnete Datei.";
+            return L.T($"Achtung: {Environment.MachineName} fällt in die Gruppe „{group.Name}“ (passt auf \"{matchedBy}\") – BGInfo-Reloaded.exe verwendet hier {group.Config}. Die Vorschau zeigt die geöffnete Datei.",
+                $"Attention: {Environment.MachineName} falls into the group “{group.Name}” (matches \"{matchedBy}\") – BGInfo-Reloaded.exe uses {group.Config} here. The preview shows the open file.");
         }
         return config.Hosts.Allows(hostNames, out var reason) ? ""
-            : $"Achtung: {Environment.MachineName} {reason} – " + (config.Hosts.OnExcluded == ExcludedAction.Skip
-                ? "BGInfo-Reloaded.exe ändert hier nichts. Die Vorschau zeigt das Panel trotzdem."
-                : "BGInfo-Reloaded.exe setzt hier nur den Hintergrund, ohne Panel. Die Vorschau zeigt das Panel trotzdem.");
+            : L.T($"Achtung: {Environment.MachineName} {reason} – ", $"Attention: {Environment.MachineName} {reason} – ") + (config.Hosts.OnExcluded == ExcludedAction.Skip
+                ? L.T("BGInfo-Reloaded.exe ändert hier nichts. Die Vorschau zeigt das Panel trotzdem.", "BGInfo-Reloaded.exe changes nothing here. The preview shows the panel anyway.")
+                : L.T("BGInfo-Reloaded.exe setzt hier nur den Hintergrund, ohne Panel. Die Vorschau zeigt das Panel trotzdem.", "BGInfo-Reloaded.exe only sets the background here, without panel. The preview shows the panel anyway."));
     }
 
     // ------------------------------------------------------------------ Gemerkte Aufteilung des Fensters
@@ -4483,6 +4625,13 @@ public sealed partial class MainForm : Form
             // nur Komfort
         }
     }
+
+    /// <summary>Gemerkte Sprache des Editors ("language=de"/"en"/"auto"); null = Windows-Anzeigesprache.</summary>
+    internal static UiLanguage? SavedEditorLanguage() =>
+        ReadLayout().TryGetValue("language", out var value) ? L.Parse(value) : null;
+
+    /// <summary>Sprache des Editors beim Start: gemerkte Einstellung, sonst die von Windows.</summary>
+    internal static UiLanguage EditorLanguage() => SavedEditorLanguage() ?? L.FromSystem();
 
     private static void SetMinSizes(SplitContainer split, int pixels)
     {
@@ -4568,7 +4717,7 @@ public sealed partial class MainForm : Form
         {
             _previewTimer.Stop();
             _previewGeneration++; // ein noch laufendes Rendern verwerfen
-            _status.Text = "Vorschau ausgeblendet – „Vorschau anzeigen“ zeigt die Darstellung weiterhin als Vollbild.";
+            _status.Text = L.T("Vorschau ausgeblendet – „Vorschau anzeigen“ zeigt die Darstellung weiterhin als Vollbild.", "Preview hidden – “Show preview” still shows the result full screen.");
         }
     }
 
@@ -4584,7 +4733,7 @@ public sealed partial class MainForm : Form
         _previewTimer.Stop();
         if (!_previewEnabled)
         {
-            _status.Text = "Vorschau ist ausgeblendet – oben „Vorschau“ einschalten.";
+            _status.Text = L.T("Vorschau ist ausgeblendet – oben „Vorschau“ einschalten.", "Preview is hidden – switch on “Preview” at the top.");
             UpdateHostNoteWithoutPreview();
             return;
         }
@@ -4593,7 +4742,7 @@ public sealed partial class MainForm : Form
         var json = _config.ToJson();
         var profile = _profile;
         var file = Path.Combine(Path.GetTempPath(), $"BGInfo-Reloaded-Editor-preview-{Environment.ProcessId}-{generation}.jpg");
-        _status.Text = "Vorschau wird gerendert…";
+        _status.Text = L.T("Vorschau wird gerendert…", "Rendering preview…");
 
         // Relative Pfade gelten relativ zur Konfigurationsdatei - bei einer noch ungespeicherten zum Ordner des Editors.
         var baseDirectory = ConfigDirectory;
@@ -4651,7 +4800,7 @@ public sealed partial class MainForm : Form
         {
             if (generation == _previewGeneration)
             {
-                _status.Text = $"Vorschau nicht möglich: {ex.Message}";
+                _status.Text = L.T($"Vorschau nicht möglich: {ex.Message}", $"Preview not possible: {ex.Message}");
             }
         }
         finally
@@ -4683,7 +4832,7 @@ public sealed partial class MainForm : Form
         var monitor = monitors.FirstOrDefault(m => center.X >= m.Left && center.X < m.Left + m.Width && center.Y >= m.Top && center.Y < m.Top + m.Height)
             ?? monitors.First(m => m.IsPrimary);
         var file = Path.Combine(Path.GetTempPath(), $"BGInfo-Reloaded-Editor-fullscreen-{Environment.ProcessId}.jpg");
-        _status.Text = "Vollbild-Vorschau wird gerendert…";
+        _status.Text = L.T("Vollbild-Vorschau wird gerendert…", "Rendering full-screen preview…");
 
         try
         {
@@ -4719,7 +4868,7 @@ public sealed partial class MainForm : Form
                 BackColor = Color.Black,
                 KeyPreview = true,
                 Cursor = Cursors.Hand,
-                Text = "Vorschau – " + AppTitle
+                Text = L.T("Vorschau – ", "Preview – ") + AppTitle
             })
             {
                 // Zoom: das Bild hat genau die Aufloesung des Bildschirms; nur bei Anpassung "Keine"
@@ -4728,14 +4877,14 @@ public sealed partial class MainForm : Form
                 view.Controls.Add(picture);
                 view.KeyDown += (_, _) => view.Close();
                 picture.MouseDown += (_, _) => view.Close();
-                _status.Text = note + " – Vollbild: Esc, Taste oder Klick schließt";
+                _status.Text = note + L.T(" – Vollbild: Esc, Taste oder Klick schließt", " – full screen: Esc, any key or click closes");
                 view.ShowDialog(this);
             }
             _status.Text = note;
         }
         catch (Exception ex)
         {
-            _status.Text = $"Vorschau nicht möglich: {ex.Message}";
+            _status.Text = L.T($"Vorschau nicht möglich: {ex.Message}", $"Preview not possible: {ex.Message}");
         }
         finally
         {
@@ -4779,14 +4928,16 @@ public sealed partial class MainForm : Form
 
         var panel = WallpaperRenderer.Render(lines, file, image, config, monitor);
 
-        var note = $"Vorschau für {monitor}";
-        note += image != null ? $" – Hintergrund: {Path.GetFileName(image)}" : " – kein Hintergrundbild gefunden";
+        var note = L.T($"Vorschau für {monitor}", $"Preview for {monitor}");
+        note += image != null ? L.T($" – Hintergrund: {Path.GetFileName(image)}", $" – background: {Path.GetFileName(image)}") : L.T(" – kein Hintergrundbild gefunden", " – no background image found");
         if (image != null && WallpaperRenderer.TryGetImageSize(image) is { } size && WallpaperRenderer.CutsOffImage(config.Wallpaper.Fit, size, monitor))
         {
             // Bei None zeigt die Vorschau das unskalierte Bild - auf dem Desktop skaliert Windows es noch.
             note += config.Wallpaper.Fit == WallpaperFit.None
-                ? $" ({size.Width} × {size.Height}) – ACHTUNG: Anpassung „Keine“, Windows skaliert und beschneidet das Bild samt Panel selbst; die Vorschau zeigt das nicht"
-                : $" ({size.Width} × {size.Height}) – Achtung: passt nicht zum Bildschirm, ein Teil des Bildes ist nicht zu sehen";
+                ? L.T($" ({size.Width} × {size.Height}) – ACHTUNG: Anpassung „Keine“, Windows skaliert und beschneidet das Bild samt Panel selbst; die Vorschau zeigt das nicht",
+                    $" ({size.Width} × {size.Height}) – WARNING: fit “None”, Windows scales and crops the image including the panel itself; the preview does not show this")
+                : L.T($" ({size.Width} × {size.Height}) – Achtung: passt nicht zum Bildschirm, ein Teil des Bildes ist nicht zu sehen",
+                    $" ({size.Width} × {size.Height}) – attention: does not fit the screen, part of the image is not visible");
         }
         return (note, panel, DescribeHostExclusion(config));
     }

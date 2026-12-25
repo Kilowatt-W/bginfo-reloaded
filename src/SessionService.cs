@@ -56,7 +56,8 @@ public sealed class SessionService : ServiceBase
 
     protected override void OnStart(string[] args)
     {
-        Console.WriteLine($"Dienst gestartet (Version {GitHubUpdater.CurrentVersion}), Konfiguration: {_configSource ?? "Suche wie ohne --config"}");
+        Console.WriteLine(L.T($"Dienst gestartet (Version {GitHubUpdater.CurrentVersion}), Konfiguration: {_configSource ?? "Suche wie ohne --config"}",
+            $"Service started (version {GitHubUpdater.CurrentVersion}), configuration: {_configSource ?? "search as without --config"}"));
         SecureServiceDirectory();
         // Erster Durchlauf kurz nach dem Start - beim Systemstart ist ohnehin noch niemand angemeldet.
         _timer = new Timer(_ => TimerCycle(), null, TimeSpan.FromSeconds(15), Timeout.InfiniteTimeSpan);
@@ -92,13 +93,14 @@ public sealed class SessionService : ServiceBase
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Warnung: Rechte für {TerminalServer.ServiceDirectory} nicht gesetzt: {ex.Message}");
+            Console.WriteLine(L.T($"Warnung: Rechte für {TerminalServer.ServiceDirectory} nicht gesetzt: {ex.Message}",
+                $"Warning: permissions for {TerminalServer.ServiceDirectory} not set: {ex.Message}"));
         }
     }
 
-    protected override void OnStop() => Shutdown("Dienst wird beendet.");
+    protected override void OnStop() => Shutdown(L.T("Dienst wird beendet.", "Service is stopping."));
 
-    protected override void OnShutdown() => Shutdown("Windows wird heruntergefahren.");
+    protected override void OnShutdown() => Shutdown(L.T("Windows wird heruntergefahren.", "Windows is shutting down."));
 
     private void Shutdown(string reason)
     {
@@ -112,12 +114,12 @@ public sealed class SessionService : ServiceBase
         switch (change.Reason)
         {
             case SessionChangeReason.SessionLogon:
-                Queue(change.SessionId, "Anmeldung", waitForDesktop: true);
+                Queue(change.SessionId, L.T("Anmeldung", "logon"), waitForDesktop: true);
                 break;
             case SessionChangeReason.RemoteConnect:
             case SessionChangeReason.ConsoleConnect:
                 // Wiederverbinden - oft von einem anderen Client mit anderer Aufloesung.
-                Queue(change.SessionId, "Wiederverbunden", waitForDesktop: false);
+                Queue(change.SessionId, L.T("Wiederverbunden", "reconnected"), waitForDesktop: false);
                 break;
         }
     }
@@ -131,7 +133,7 @@ public sealed class SessionService : ServiceBase
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"Durchlauf fehlgeschlagen: {ex.Message}");
+            Console.Error.WriteLine(L.T($"Durchlauf fehlgeschlagen: {ex.Message}", $"Cycle failed: {ex.Message}"));
             minutes = 30;
         }
         if (_stopping.IsCancellationRequested)
@@ -167,8 +169,10 @@ public sealed class SessionService : ServiceBase
 
         var sessions = ActiveDesktopSessions();
         Console.WriteLine(settings.RefreshMinutes > 0
-            ? $"Durchlauf: {sessions.Count} Sitzung(en) mit Desktop, nächster in {settings.RefreshMinutes} min."
-            : $"Durchlauf: {sessions.Count} Sitzung(en) mit Desktop (sonst nur bei Anmelden/Wiederverbinden).");
+            ? L.T($"Durchlauf: {sessions.Count} Sitzung(en) mit Desktop, nächster in {settings.RefreshMinutes} min.",
+                $"Cycle: {sessions.Count} session(s) with desktop, next in {settings.RefreshMinutes} min.")
+            : L.T($"Durchlauf: {sessions.Count} Sitzung(en) mit Desktop (sonst nur bei Anmelden/Wiederverbinden).",
+                $"Cycle: {sessions.Count} session(s) with desktop (otherwise only at logon/reconnect)."));
         foreach (var session in sessions)
         {
             Queue(session, null, waitForDesktop: false);
@@ -198,13 +202,13 @@ public sealed class SessionService : ServiceBase
                     FolderUpdater.Run(folder, config.Update, checkOnly: false, quiet: true);
                     if (NewerVersionOnDisk() is { } newer)
                     {
-                        Console.WriteLine($"Im Programmordner liegt jetzt Version {newer}.");
+                        Console.WriteLine(L.T($"Im Programmordner liegt jetzt Version {newer}.", $"The program folder now contains version {newer}."));
                         RestartForUpdate();
                     }
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"Warnung: automatisches Update aus '{folder}' fehlgeschlagen: {ex.Message}");
+                    Console.WriteLine(L.T($"Warnung: automatisches Update aus '{folder}' fehlgeschlagen: {ex.Message}", $"Warning: automatic update from '{folder}' failed: {ex.Message}"));
                 }
             }
 
@@ -221,7 +225,7 @@ public sealed class SessionService : ServiceBase
                 }
                 if (recorder.TrySave())
                 {
-                    Console.WriteLine($"Werte des Rechners abgelegt: {recorder.Count} ({MachineValues.FilePath})");
+                    Console.WriteLine(L.T($"Werte des Rechners abgelegt: {recorder.Count} ({MachineValues.FilePath})", $"Computer values stored: {recorder.Count} ({MachineValues.FilePath})"));
                 }
             }
             return config;
@@ -263,7 +267,7 @@ public sealed class SessionService : ServiceBase
     /// </summary>
     private void RestartForUpdate()
     {
-        Console.WriteLine("Neue Version geholt - der Dienst beendet sich und wird mit ihr neu gestartet.");
+        Console.WriteLine(L.T("Neue Version geholt - der Dienst beendet sich und wird mit ihr neu gestartet.", "New version fetched - the service exits and is restarted with it."));
         ExitCode = 1;
         _stopping.Cancel();
         Task.Run(Stop);
@@ -283,7 +287,7 @@ public sealed class SessionService : ServiceBase
         }
         if (reason != null)
         {
-            Console.WriteLine($"Sitzung {sessionId}: {reason}.");
+            Console.WriteLine(L.T($"Sitzung {sessionId}: {reason}.", $"Session {sessionId}: {reason}."));
         }
         _ = Task.Run(async () =>
         {
@@ -294,7 +298,8 @@ public sealed class SessionService : ServiceBase
                     _queued[sessionId] = false;
                     if (waitForDesktop && !await WaitForDesktop(sessionId))
                     {
-                        Console.WriteLine($"Sitzung {sessionId}: kein Desktop (veröffentlichte Anwendung oder abgemeldet) - übersprungen.");
+                        Console.WriteLine(L.T($"Sitzung {sessionId}: kein Desktop (veröffentlichte Anwendung oder abgemeldet) - übersprungen.",
+                            $"Session {sessionId}: no desktop (published application or logged off) - skipped."));
                         break;
                     }
                     waitForDesktop = false;
@@ -312,7 +317,7 @@ public sealed class SessionService : ServiceBase
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Sitzung {sessionId}: {ex.Message}");
+                Console.Error.WriteLine(L.T($"Sitzung {sessionId}: {ex.Message}", $"Session {sessionId}: {ex.Message}"));
             }
             finally
             {
@@ -347,15 +352,18 @@ public sealed class SessionService : ServiceBase
             {
                 return;
             }
-            var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Pfad der exe unbekannt.");
+            var exe = Environment.ProcessPath ?? throw new InvalidOperationException(L.T("Pfad der exe unbekannt.", "Path of the exe unknown."));
             var arguments = TerminalServer.SessionRenderArgument + (_configSource != null ? $" --config \"{_configSource}\"" : "");
             var watch = Stopwatch.StartNew();
             var exitCode = SessionProcess.RunAsUser(sessionId, exe, arguments, RenderTimeout);
             Console.WriteLine(exitCode switch
             {
-                null => $"Sitzung {sessionId} ({UserOf(sessionId)}): nach {RenderTimeout.TotalMinutes:0} min abgebrochen.",
-                0 => $"Sitzung {sessionId} ({UserOf(sessionId)}): gerendert in {watch.Elapsed.TotalSeconds:0.0} s.",
-                _ => $"Sitzung {sessionId} ({UserOf(sessionId)}): Lauf endete mit Exit-Code {exitCode} - Details im Log des Benutzers."
+                null => L.T($"Sitzung {sessionId} ({UserOf(sessionId)}): nach {RenderTimeout.TotalMinutes:0} min abgebrochen.",
+                    $"Session {sessionId} ({UserOf(sessionId)}): aborted after {RenderTimeout.TotalMinutes:0} min."),
+                0 => L.T($"Sitzung {sessionId} ({UserOf(sessionId)}): gerendert in {watch.Elapsed.TotalSeconds:0.0} s.",
+                    $"Session {sessionId} ({UserOf(sessionId)}): rendered in {watch.Elapsed.TotalSeconds:0.0} s."),
+                _ => L.T($"Sitzung {sessionId} ({UserOf(sessionId)}): Lauf endete mit Exit-Code {exitCode} - Details im Log des Benutzers.",
+                    $"Session {sessionId} ({UserOf(sessionId)}): run ended with exit code {exitCode} - details in the user's log.")
             });
             // Kleine Pause, damit nicht alle Sitzungen im selben Augenblick starten.
             await Task.Delay(250, _stopping.Token);
@@ -366,7 +374,7 @@ public sealed class SessionService : ServiceBase
         }
         catch (Win32Exception ex)
         {
-            Console.Error.WriteLine($"Sitzung {sessionId}: Start in der Sitzung fehlgeschlagen: {ex.Message}");
+            Console.Error.WriteLine(L.T($"Sitzung {sessionId}: Start in der Sitzung fehlgeschlagen: {ex.Message}", $"Session {sessionId}: start in the session failed: {ex.Message}"));
         }
         finally
         {

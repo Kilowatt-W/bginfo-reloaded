@@ -32,7 +32,7 @@ public static class WallpaperState
         {
             // original.txt gesperrt, Kopie der Windows-Arbeitsdatei gescheitert o. Ae.: der Lauf soll daran nicht
             // scheitern - dann ohne Merken weiter (beim naechsten Lauf wird es erneut versucht).
-            Console.Error.WriteLine($"Warnung: Original-Wallpaper konnte nicht gemerkt werden: {ex.Message}");
+            Console.Error.WriteLine(L.T($"Warnung: Original-Wallpaper konnte nicht gemerkt werden: {ex.Message}", $"Warning: original wallpaper could not be remembered: {ex.Message}"));
             return PeekOriginalWallpaper();
         }
     }

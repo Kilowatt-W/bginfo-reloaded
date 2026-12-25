@@ -28,7 +28,7 @@ public static class LockScreen
         var match = Regex.Match(text ?? "", @"^\s*(\d{3,5})\s*[xX×]\s*(\d{3,5})\s*$");
         if (!match.Success)
         {
-            throw new ArgumentException($"lockScreen.resolution '{text}' ist keine Auflösung wie 1920x1080.");
+            throw new ArgumentException(L.T($"lockScreen.resolution '{text}' ist keine Auflösung wie 1920x1080.", $"lockScreen.resolution '{text}' is not a resolution like 1920x1080."));
         }
         return (int.Parse(match.Groups[1].Value), int.Parse(match.Groups[2].Value));
     }
@@ -49,12 +49,13 @@ public static class LockScreen
         var preview = previewPath != null;
         if (!preview && PolicyImage() is { } policy)
         {
-            Console.WriteLine($"Warnung: der Sperrbildschirm ist per Gruppenrichtlinie vorgegeben ({policy}) - BGInfo-Reloaded setzt ihn nicht.");
+            Console.WriteLine(L.T($"Warnung: der Sperrbildschirm ist per Gruppenrichtlinie vorgegeben ({policy}) - BGInfo-Reloaded setzt ihn nicht.",
+                $"Warning: the lock screen is set by group policy ({policy}) - BGInfo-Reloaded does not set it."));
             return 0;
         }
 
         var (config, loadedFrom) = AppConfig.Load(configSource, lockScreen: true);
-        Console.WriteLine($"Konfiguration: {loadedFrom}");
+        Console.WriteLine(L.T($"Konfiguration: {loadedFrom}", $"Configuration: {loadedFrom}"));
         var settings = config.LockScreen ?? new LockScreenConfig();
         var (width, height) = ParseResolution(settings.Resolution);
         var dpi = (int)Math.Round(96 * Math.Clamp(settings.Scaling, 50, 500) / 100.0);
@@ -62,7 +63,8 @@ public static class LockScreen
         var hostNames = new[] { Environment.MachineName, new ValueResolver().Expand("{fqdn}") };
         if (!config.Hosts.Allows(hostNames, out var excludedReason))
         {
-            Console.WriteLine($"Info-Panel auf diesem Rechner abgeschaltet: {Environment.MachineName} {excludedReason} - der Sperrbildschirm bleibt unverändert.");
+            Console.WriteLine(L.T($"Info-Panel auf diesem Rechner abgeschaltet: {Environment.MachineName} {excludedReason} - der Sperrbildschirm bleibt unverändert.",
+                $"Info panel disabled on this computer: {Environment.MachineName} {excludedReason} - the lock screen remains unchanged."));
             return 0;
         }
 
@@ -74,7 +76,7 @@ public static class LockScreen
         config.Panel.AvoidTaskbar = false;
         var target = WallpaperInterop.WithSelections(new List<MonitorTarget> { new(1, 0, 0, width, height, dpi, true) })[0];
 
-        Console.WriteLine("Sammle Systeminformationen...");
+        Console.WriteLine(L.T("Sammle Systeminformationen...", "Collecting system information..."));
         var lines = SystemInfoCollector.Collect(config);
         var configured = config.ResolveWallpaperPath();
         var baseImage = configured != null && (File.Exists(configured) || (config.Wallpaper.ResolutionVariants && WallpaperState.HasAnyResolutionVariant(configured)))
@@ -82,8 +84,10 @@ public static class LockScreen
             : null;
         var (image, _) = config.ResolveWallpaperFor(baseImage, width, height);
         Console.WriteLine(image != null
-            ? $"Sperrbildschirm {width}x{height} ({settings.Scaling} %), Hintergrund {Path.GetFileName(image)}"
-            : $"Sperrbildschirm {width}x{height} ({settings.Scaling} %), ohne Hintergrundbild (wallpaper.path fehlt) - einfarbig");
+            ? L.T($"Sperrbildschirm {width}x{height} ({settings.Scaling} %), Hintergrund {Path.GetFileName(image)}",
+                $"Lock screen {width}x{height} ({settings.Scaling} %), background {Path.GetFileName(image)}")
+            : L.T($"Sperrbildschirm {width}x{height} ({settings.Scaling} %), ohne Hintergrundbild (wallpaper.path fehlt) - einfarbig",
+                $"Lock screen {width}x{height} ({settings.Scaling} %), no background image (wallpaper.path missing) - solid color"));
 
         string outputPath;
         if (preview)
@@ -99,7 +103,7 @@ public static class LockScreen
 
         if (preview)
         {
-            Console.WriteLine($"Vorschau des Sperrbildschirms gespeichert (nichts gesetzt): {outputPath}");
+            Console.WriteLine(L.T($"Vorschau des Sperrbildschirms gespeichert (nichts gesetzt): {outputPath}", $"Lock screen preview saved (nothing set): {outputPath}"));
             return 0;
         }
 
@@ -113,10 +117,11 @@ public static class LockScreen
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException)
         {
             File.Delete(outputPath);
-            throw new UnauthorizedAccessException("Den Sperrbildschirm darf nur ein Administrator bzw. SYSTEM setzen (--register-lockscreen-task richtet das ein).");
+            throw new UnauthorizedAccessException(L.T("Den Sperrbildschirm darf nur ein Administrator bzw. SYSTEM setzen (--register-lockscreen-task richtet das ein).",
+                "Only an administrator or SYSTEM may set the lock screen (--register-lockscreen-task sets this up)."));
         }
         CleanupOldImages(outputPath);
-        Console.WriteLine($"Sperrbildschirm gesetzt: {outputPath}");
+        Console.WriteLine(L.T($"Sperrbildschirm gesetzt: {outputPath}", $"Lock screen set: {outputPath}"));
         return 0;
     }
 
@@ -131,13 +136,14 @@ public static class LockScreen
                 key.DeleteValue("LockScreenImagePath", false);
                 key.DeleteValue("LockScreenImageUrl", false);
                 key.DeleteValue("LockScreenImageStatus", false);
-                Console.WriteLine("Sperrbildschirm von BGInfo-Reloaded zurückgenommen - es gilt wieder der von Windows.");
+                Console.WriteLine(L.T("Sperrbildschirm von BGInfo-Reloaded zurückgenommen - es gilt wieder der von Windows.",
+                    "BGInfo-Reloaded lock screen removed - the Windows lock screen applies again."));
             }
             CleanupOldImages(null);
         }
         catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
         {
-            Console.WriteLine($"Warnung: Sperrbildschirm nicht zurückgenommen: {ex.Message}");
+            Console.WriteLine(L.T($"Warnung: Sperrbildschirm nicht zurückgenommen: {ex.Message}", $"Warning: lock screen not removed: {ex.Message}"));
         }
     }
 

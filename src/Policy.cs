@@ -3,7 +3,11 @@ using Microsoft.Win32;
 namespace BgInfoReloaded;
 
 /// <summary>Ein per Gruppenrichtlinie gesetzter Wert und woher er kommt ("Computer" = HKLM, "Benutzer" = HKCU).</summary>
-public sealed record PolicyValue<T>(T Value, string Scope);
+public sealed record PolicyValue<T>(T Value, bool FromMachine)
+{
+    /// <summary>Herkunft zur Anzeige, in der aktuellen Sprache.</summary>
+    public string Scope => FromMachine ? "Computer" : L.T("Benutzer", "User");
+}
 
 /// <summary>
 /// Einstellungen per Gruppenrichtlinie (ADMX-Vorlage unter policies\): Werte unter
@@ -75,34 +79,34 @@ public sealed class Policy
     /// <summary>Eine Zeile je gesetztem Wert, z. B. fuer --task-status und den Editor.</summary>
     public IEnumerable<string> Describe(bool withConfigPath = true)
     {
-        static string OnOff(bool value) => value ? "an" : "aus";
+        static string OnOff(bool value) => value ? L.T("an", "on") : L.T("aus", "off");
         if (withConfigPath && ConfigPath != null)
         {
-            yield return $"Konfiguration (ConfigPath): {ConfigPath.Value}  [{ConfigPath.Scope}]";
+            yield return L.T($"Konfiguration (ConfigPath): {ConfigPath.Value}  [{ConfigPath.Scope}]", $"Configuration (ConfigPath): {ConfigPath.Value}  [{ConfigPath.Scope}]");
         }
         if (UpdatePath != null)
         {
-            yield return $"Update-Ordner (UpdatePath): {UpdatePath.Value}  [{UpdatePath.Scope}]";
+            yield return L.T($"Update-Ordner (UpdatePath): {UpdatePath.Value}  [{UpdatePath.Scope}]", $"Update folder (UpdatePath): {UpdatePath.Value}  [{UpdatePath.Scope}]");
         }
         if (UpdateAuto != null)
         {
-            yield return $"Automatisches Update (UpdateAuto): {OnOff(UpdateAuto.Value)}  [{UpdateAuto.Scope}]";
+            yield return L.T($"Automatisches Update (UpdateAuto): {OnOff(UpdateAuto.Value)}  [{UpdateAuto.Scope}]", $"Automatic update (UpdateAuto): {OnOff(UpdateAuto.Value)}  [{UpdateAuto.Scope}]");
         }
         if (UpdateProgram != null)
         {
-            yield return $"Programm holen (UpdateProgram): {OnOff(UpdateProgram.Value)}  [{UpdateProgram.Scope}]";
+            yield return L.T($"Programm holen (UpdateProgram): {OnOff(UpdateProgram.Value)}  [{UpdateProgram.Scope}]", $"Fetch program (UpdateProgram): {OnOff(UpdateProgram.Value)}  [{UpdateProgram.Scope}]");
         }
         if (UpdateEditor != null)
         {
-            yield return $"Editor holen (UpdateEditor): {OnOff(UpdateEditor.Value)}  [{UpdateEditor.Scope}]";
+            yield return L.T($"Editor holen (UpdateEditor): {OnOff(UpdateEditor.Value)}  [{UpdateEditor.Scope}]", $"Fetch editor (UpdateEditor): {OnOff(UpdateEditor.Value)}  [{UpdateEditor.Scope}]");
         }
         if (UpdateConfig != null)
         {
-            yield return $"Konfiguration holen (UpdateConfig): {OnOff(UpdateConfig.Value)}  [{UpdateConfig.Scope}]";
+            yield return L.T($"Konfiguration holen (UpdateConfig): {OnOff(UpdateConfig.Value)}  [{UpdateConfig.Scope}]", $"Fetch configuration (UpdateConfig): {OnOff(UpdateConfig.Value)}  [{UpdateConfig.Scope}]");
         }
         if (UpdateBackgrounds != null)
         {
-            yield return $"Hintergrundbilder holen (UpdateBackgrounds): {OnOff(UpdateBackgrounds.Value)}  [{UpdateBackgrounds.Scope}]";
+            yield return L.T($"Hintergrundbilder holen (UpdateBackgrounds): {OnOff(UpdateBackgrounds.Value)}  [{UpdateBackgrounds.Scope}]", $"Fetch background images (UpdateBackgrounds): {OnOff(UpdateBackgrounds.Value)}  [{UpdateBackgrounds.Scope}]");
         }
     }
 
@@ -131,7 +135,7 @@ public sealed class Policy
 
     private static PolicyValue<string>? ReadString(RegistryKey? machine, RegistryKey? user, string name)
     {
-        foreach (var (key, scope) in new[] { (machine, "Computer"), (user, "Benutzer") })
+        foreach (var (key, scope) in new[] { (machine, true), (user, false) })
         {
             // REG_EXPAND_SZ liefert GetValue schon aufgeloest; REG_SZ mit %VAR% loest der Aufrufer wie --config auf.
             if (key?.GetValue(name) is string text && !string.IsNullOrWhiteSpace(text))
@@ -144,7 +148,7 @@ public sealed class Policy
 
     private static PolicyValue<bool>? ReadBool(RegistryKey? machine, RegistryKey? user, string name)
     {
-        foreach (var (key, scope) in new[] { (machine, "Computer"), (user, "Benutzer") })
+        foreach (var (key, scope) in new[] { (machine, true), (user, false) })
         {
             switch (key?.GetValue(name))
             {

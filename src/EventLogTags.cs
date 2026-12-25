@@ -43,7 +43,7 @@ internal static class EventLogTags
         var parts = argument.Split(',', StringSplitOptions.TrimEntries);
         if (parts.Length != 3 || parts[0].Length == 0)
         {
-            throw new ArgumentException("eventcount braucht Protokoll,Stufe,Zeitraum");
+            throw new ArgumentException(L.T("eventcount braucht Protokoll,Stufe,Zeitraum", "eventcount needs log,level,period"));
         }
         var span = ParsePeriod(parts[2]);
         var level = ParseLevel(parts[1]);
@@ -66,7 +66,7 @@ internal static class EventLogTags
         var parts = argument.Split(',', StringSplitOptions.TrimEntries);
         if (parts.Length != 2 || parts[0].Length == 0 || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var id))
         {
-            throw new ArgumentException("lastevent braucht Protokoll,ID");
+            throw new ArgumentException(L.T("lastevent braucht Protokoll,ID", "lastevent needs log,ID"));
         }
         return Last(parts[0], $"*[System[(EventID={id})]]", record =>
         {
@@ -87,7 +87,7 @@ internal static class EventLogTags
         var match = PeriodPattern.Match(text);
         if (!match.Success)
         {
-            throw new ArgumentException($"Zeitraum '{text}' nicht lesbar (z. B. 30m, 24h, 7d)");
+            throw new ArgumentException(L.T($"Zeitraum '{text}' nicht lesbar (z. B. 30m, 24h, 7d)", $"Cannot read period '{text}' (e.g. 30m, 24h, 7d)"));
         }
         var amount = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
         var span = char.ToLowerInvariant(match.Groups[2].Value[0]) switch
@@ -107,7 +107,7 @@ internal static class EventLogTags
         "warning" or "warnung" or "3" => 3,
         "information" or "info" or "informationen" or "4" => 4,
         "verbose" or "ausführlich" or "ausfuehrlich" or "5" => 5,
-        _ => throw new ArgumentException($"Stufe '{text}' unbekannt (Critical, Error, Warning, Information, Verbose, *)")
+        _ => throw new ArgumentException(L.T($"Stufe '{text}' unbekannt (Critical, Error, Warning, Information, Verbose, *)", $"Unknown level '{text}' (Critical, Error, Warning, Information, Verbose, *)"))
     };
 
     private static string Within(TimeSpan span) => $"TimeCreated[timediff(@SystemTime) <= {(long)span.TotalMilliseconds}]";
@@ -147,7 +147,7 @@ internal static class EventLogTags
         });
         if (!task.Wait(Timeout))
         {
-            throw new TimeoutException("Ereignisprotokoll: Zeitlimit überschritten");
+            throw new TimeoutException(L.T("Ereignisprotokoll: Zeitlimit überschritten", "Event log: timeout exceeded"));
         }
         return task.Result;
     }

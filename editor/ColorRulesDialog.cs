@@ -8,12 +8,12 @@ namespace BgInfoReloaded.Editor;
 public sealed class ColorRulesDialog : Form
 {
     private const int WhenColumn = 0;
-    private static readonly (string Name, string Caption)[] ColorColumns =
-    {
-        ("color", "Farbe Wert"),
-        ("barColor", "Farbe Balken"),
-        ("labelColor", "Farbe Bezeichnung")
-    };
+    private static (string Name, string Caption)[] ColorColumns =>
+    [
+        ("color", L.T("Farbe Wert", "Value color")),
+        ("barColor", L.T("Farbe Balken", "Bar color")),
+        ("labelColor", L.T("Farbe Bezeichnung", "Label color"))
+    ];
 
     private readonly DataGridView _grid = new()
     {
@@ -34,7 +34,7 @@ public sealed class ColorRulesDialog : Form
 
     public ColorRulesDialog(IEnumerable<ColorRule>? rules, bool drives)
     {
-        Text = "Farbe je Bedingung (colorWhen)";
+        Text = L.T("Farbe je Bedingung (colorWhen)", "Color by condition (colorWhen)");
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         Font = SystemFonts.MessageBoxFont ?? Font;
@@ -44,7 +44,7 @@ public sealed class ColorRulesDialog : Form
         ShowInTaskbar = false;
         MinimizeBox = false;
 
-        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "when", HeaderText = "Bedingung", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = 100 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "when", HeaderText = L.T("Bedingung", "Condition"), AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, FillWeight = 100 });
         foreach (var (name, caption) in ColorColumns)
         {
             _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = name, HeaderText = caption, Width = LogicalToDeviceUnits(130) });
@@ -86,11 +86,11 @@ public sealed class ColorRulesDialog : Form
             }
         };
 
-        var add = new Button { Text = "+ Regel", AutoSize = true };
-        var remove = new Button { Text = "Entfernen", AutoSize = true };
+        var add = new Button { Text = L.T("+ Regel", "+ Rule"), AutoSize = true };
+        var remove = new Button { Text = L.T("Entfernen", "Remove"), AutoSize = true };
         var up = new Button { Text = "▲", AutoSize = true };
         var down = new Button { Text = "▼", AutoSize = true };
-        var pick = new Button { Text = "Farbe wählen …", AutoSize = true };
+        var pick = new Button { Text = L.T("Farbe wählen …", "Choose color …"), AutoSize = true };
         add.Click += (_, _) =>
         {
             var index = _grid.Rows.Add(drives ? "{percent} > 90" : "", "#FF5050", "", "");
@@ -114,7 +114,7 @@ public sealed class ColorRulesDialog : Form
             }
             else
             {
-                _status.Text = "Zuerst ein Farbfeld markieren.";
+                _status.Text = L.T("Zuerst ein Farbfeld markieren.", "Select a color cell first.");
             }
         };
 
@@ -126,14 +126,21 @@ public sealed class ColorRulesDialog : Form
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Margin = new Padding(3, 6, 3, 6),
-            Text = "Von oben nach unten geprüft – die erste zutreffende Regel färbt die Zeile. Leere Farbe = Panel-Farbe.\r\n" +
-                   "Bedingungen wie bei „Nur wenn“: = und != vergleichen Text (rechts mit * und ?), > >= < <= vergleichen Zahlen.\r\n" +
-                   (drives ? "Bei Laufwerken je Laufwerk ausgewertet, z. B.  {percent} > 90  oder  {free} < 20.\r\n" : "Beispiele:  {rampercent} > 85   {pendingreboot} = ja   {lastupdatedays} > 30\r\n") +
-                   "Farben als #RRGGBB oder #RRGGBBAA; Doppelklick auf ein Farbfeld öffnet den Farbwähler, Entf leert es."
+            Text = L.T("Von oben nach unten geprüft – die erste zutreffende Regel färbt die Zeile. Leere Farbe = Panel-Farbe.\r\n",
+                       "Checked from top to bottom – the first matching rule colors the row. Empty color = panel color.\r\n") +
+                   L.T("Bedingungen wie bei „Nur wenn“: = und != vergleichen Text (rechts mit * und ?), > >= < <= vergleichen Zahlen.\r\n",
+                       "Conditions as in \"Only if\": = and != compare text (right side with * and ?), > >= < <= compare numbers.\r\n") +
+                   (drives
+                       ? L.T("Bei Laufwerken je Laufwerk ausgewertet, z. B.  {percent} > 90  oder  {free} < 20.\r\n",
+                             "For drives evaluated per drive, e.g.  {percent} > 90  or  {free} < 20.\r\n")
+                       : L.T("Beispiele:  {rampercent} > 85   {pendingreboot} = true   {lastupdatedays} > 30\r\n",
+                             "Examples:  {rampercent} > 85   {pendingreboot} = true   {lastupdatedays} > 30\r\n")) +
+                   L.T("Farben als #RRGGBB oder #RRGGBBAA; Doppelklick auf ein Farbfeld öffnet den Farbwähler, Entf leert es.",
+                       "Colors as #RRGGBB or #RRGGBBAA; double-click a color cell to open the color picker, Del clears it.")
         };
 
         var ok = new Button { Text = "OK", AutoSize = true };
-        var cancel = new Button { Text = "Abbrechen", AutoSize = true, DialogResult = DialogResult.Cancel };
+        var cancel = new Button { Text = L.T("Abbrechen", "Cancel"), AutoSize = true, DialogResult = DialogResult.Cancel };
         CancelButton = cancel;
         ok.Click += (_, _) =>
         {
@@ -237,17 +244,17 @@ public sealed class ColorRulesDialog : Form
             var number = row.Index + 1;
             if (rule.When == null)
             {
-                return (null, $"Regel {number}: Bedingung fehlt.");
+                return (null, L.T($"Regel {number}: Bedingung fehlt.", $"Rule {number}: condition is missing."));
             }
             if (!rule.HasColor)
             {
-                return (null, $"Regel {number}: mindestens eine Farbe angeben.");
+                return (null, L.T($"Regel {number}: mindestens eine Farbe angeben.", $"Rule {number}: specify at least one color."));
             }
             for (var column = 1; column <= ColorColumns.Length; column++)
             {
                 if (Cell(column) is { } hex && !TryParse(hex, out _))
                 {
-                    return (null, $"Regel {number}: „{hex}“ ist keine Farbe (erwartet #RRGGBB oder #RRGGBBAA).");
+                    return (null, L.T($"Regel {number}: „{hex}“ ist keine Farbe (erwartet #RRGGBB oder #RRGGBBAA).", $"Rule {number}: \"{hex}\" is not a color (expected #RRGGBB or #RRGGBBAA)."));
                 }
             }
             rules.Add(rule);

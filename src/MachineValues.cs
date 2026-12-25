@@ -136,7 +136,7 @@ public sealed class MachineValues
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Warnung: Maschinenwerte konnten nicht abgelegt werden ({FilePath}): {ex.Message}");
+            Console.WriteLine(L.T($"Warnung: Maschinenwerte konnten nicht abgelegt werden ({FilePath}): {ex.Message}", $"Warning: machine values could not be stored ({FilePath}): {ex.Message}"));
             return false;
         }
     }
@@ -153,7 +153,7 @@ public sealed class MachineValues
             }
             if (!IsTrustedOwner(FilePath))
             {
-                Console.WriteLine($"Warnung: {FilePath} gehört weder SYSTEM noch den Administratoren - wird nicht verwendet.");
+                Console.WriteLine(L.T($"Warnung: {FilePath} gehört weder SYSTEM noch den Administratoren - wird nicht verwendet.", $"Warning: {FilePath} is owned neither by SYSTEM nor by the Administrators - not used."));
                 return null;
             }
             var stored = JsonSerializer.Deserialize<Stored>(File.ReadAllText(FilePath));

@@ -13,7 +13,7 @@ windowless `BGInfo-Reloaded.exe` (self-contained, nothing has to be preinstalled
 machine, no PowerShell at runtime). Content and appearance of the panel come from a
 `BGInfo-Reloaded.json` that can be distributed centrally and edited with the included editor.
 
-Status: version 2.31.1 (2026-12-24). Up to version 1.4.0 the project was called "BgInfoNative".
+Status: version 2.32.0 (2026-12-25). Up to version 1.4.0 the project was called "BgInfoNative".
 
 - **Usage, all commands, configuration and troubleshooting:** [HOWTO.en.md](HOWTO.en.md)
   ([Deutsch](HOWTO.md))
@@ -151,6 +151,7 @@ is a trademark of Microsoft.
 - Panel per monitor arrangement: only on the largest monitor or not on the built-in notebook screen (`monitors.panel`), profile per arrangement (`monitors.layouts`, `{monitorcount}`, `{externalmonitors}`).
 - Labelled areas (`zones`): semi-transparent areas with a title on which users arrange their desktop icons.
 - Group policy: ADMX/ADML template (de/en) in `policies/` for the configuration, the update folder and what is taken from it; computer before user.
+- Bilingual (German/English): messages, log, help, configuration comments and the editor follow the Windows display language, `language` in the configuration or `--language`; yes/no values as `true`/`false` (old conditions with `ja`/`nein` keep working); conditions match German and English values alike (`Domänencontroller`/`Domain controller`), so configurations work in both languages.
 - Terminal server mode: one service (`--register-service`) serves all sessions on RDS/Citrix – at logon, reconnect and at an interval, machine values determined only once, no task per user; lock screen, shortcuts, user autostart, update and inventory per session can be switched off (`terminalServer`).
 - Panel looks: rounded corners, drop shadow, placement above or next to the taskbar.
 - Version and description of the configuration file (`version`, `description`, `{configversion}`);

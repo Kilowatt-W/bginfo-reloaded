@@ -11,6 +11,8 @@ namespace BgInfoReloaded.Editor;
 public sealed partial class MainForm
 {
     private const string StandardProfileName = "Standardprofil";
+    // Anzeige des Standardprofils; StandardProfileName bleibt der Wert, den Konfiguration und Vergleiche kennen.
+    private static string StandardProfileCaption => ValueResolver.StandardProfileCaption;
     private const string ItemsClipboardFormat = "BGInfo-Reloaded.Items";
 
     // Die geoeffnete Datei mit allen Profilen; _config ist entweder sie selbst oder das gewaehlte Profil.
@@ -30,7 +32,8 @@ public sealed partial class MainForm
     private void AddProfileTools(ToolStrip bar, int iconSize)
     {
         _profileBox.Width = LogicalToDeviceUnits(170);
-        _profileBox.ToolTipText = "Welches Profil bearbeitet wird. Das Standardprofil ist die Grundlage; ein Profil speichert nur,\r\nwas davon abweicht. Welcher Rechner welches Profil bekommt, steht im Reiter „Rechner“.";
+        _profileBox.ToolTipText = L.T("Welches Profil bearbeitet wird. Das Standardprofil ist die Grundlage; ein Profil speichert nur,\r\nwas davon abweicht. Welcher Rechner welches Profil bekommt, steht im Reiter „Rechner“.",
+            "Which profile is being edited. The default profile is the basis; a profile only stores\r\nwhat differs from it. Which computer gets which profile is set on the \"Computers\" tab.");
         _profileBox.SelectedIndexChanged += (_, _) =>
         {
             if (!_fillingProfiles)
@@ -38,37 +41,39 @@ public sealed partial class MainForm
                 SwitchProfile(_profileBox.SelectedIndex <= 0 ? null : (string)_profileBox.SelectedItem!);
             }
         };
-        bar.Items.Add(new ToolStripLabel("Profil"));
+        bar.Items.Add(new ToolStripLabel(L.T("Profil", "Profile")));
         bar.Items.Add(_profileBox);
 
-        var menu = new ToolStripDropDownButton("Profile")
+        var menu = new ToolStripDropDownButton(L.T("Profile", "Profiles"))
         {
             Image = GlyphIcon('', iconSize),
             DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
-            ToolTipText = "Profile anlegen, umbenennen, löschen, Abweichungen ansehen – und andere Konfigurationsdateien als Profile übernehmen",
+            ToolTipText = L.T("Profile anlegen, umbenennen, löschen, Abweichungen ansehen – und andere Konfigurationsdateien als Profile übernehmen",
+                "Create, rename, delete profiles, view differences – and import other configuration files as profiles"),
             Margin = new Padding(1, 1, 4, 1)
         };
-        menu.DropDownItems.Add("Neues Profil…", null, (_, _) => NewProfile());
-        var rename = menu.DropDownItems.Add("Profil umbenennen…", null, (_, _) => RenameProfile());
-        var delete = menu.DropDownItems.Add("Profil löschen", null, (_, _) => DeleteProfile());
-        var differences = menu.DropDownItems.Add("Abweichungen vom Standardprofil…", null, (_, _) => ShowProfileDifferences());
+        menu.DropDownItems.Add(L.T("Neues Profil…", "New profile…"), null, (_, _) => NewProfile());
+        var rename = menu.DropDownItems.Add(L.T("Profil umbenennen…", "Rename profile…"), null, (_, _) => RenameProfile());
+        var delete = menu.DropDownItems.Add(L.T("Profil löschen", "Delete profile"), null, (_, _) => DeleteProfile());
+        var differences = menu.DropDownItems.Add(L.T("Abweichungen vom Standardprofil…", "Differences from the default profile…"), null, (_, _) => ShowProfileDifferences());
         menu.DropDownItems.Add(new ToolStripSeparator());
-        menu.DropDownItems.Add("Konfigurationsdateien als Profile übernehmen…", null, (_, _) => MergeConfigFiles());
+        menu.DropDownItems.Add(L.T("Konfigurationsdateien als Profile übernehmen…", "Import configuration files as profiles…"), null, (_, _) => MergeConfigFiles());
         menu.DropDownOpening += (_, _) => rename.Enabled = delete.Enabled = differences.Enabled = _profile != null;
         bar.Items.Add(menu);
 
-        var show = new LinkLabel { Text = "Abweichungen anzeigen…", AutoSize = true, Margin = new Padding(3, 5, 12, 5) };
+        var show = new LinkLabel { Text = L.T("Abweichungen anzeigen…", "Show differences…"), AutoSize = true, Margin = new Padding(3, 5, 12, 5) };
         show.LinkClicked += (_, _) => ShowProfileDifferences();
-        var reset = new LinkLabel { Text = "Alles wie im Standardprofil", AutoSize = true, Margin = new Padding(3, 5, 12, 5) };
+        var reset = new LinkLabel { Text = L.T("Alles wie im Standardprofil", "Everything as in the default profile"), AutoSize = true, Margin = new Padding(3, 5, 12, 5) };
         reset.LinkClicked += (_, _) =>
         {
-            if (MessageBox.Show(this, $"Alle Abweichungen des Profils „{_profile}“ verwerfen? Es gilt dann überall das Standardprofil.",
+            if (MessageBox.Show(this, L.T($"Alle Abweichungen des Profils „{_profile}“ verwerfen? Es gilt dann überall das Standardprofil.",
+                        $"Discard all differences of profile \"{_profile}\"? The default profile then applies everywhere."),
                     AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
             {
                 ResetToStandard(ProfileDifferences().Where(d => d.Differs).Select(d => d.Path));
             }
         };
-        _tips.SetToolTip(reset, "Alle Abweichungen dieses Profils verwerfen");
+        _tips.SetToolTip(reset, L.T("Alle Abweichungen dieses Profils verwerfen", "Discard all differences of this profile"));
         _profileInfo.Font = new Font(Font, FontStyle.Bold);
         _profileStrip.Controls.Add(_profileInfo);
         _profileStrip.Controls.Add(show);
@@ -109,8 +114,9 @@ public sealed partial class MainForm
         RefreshProfiles();
         ShowConfig();
         _status.Text = _profile == null
-            ? "Standardprofil: die Grundlage für alle Profile."
-            : $"Profil „{_profile}“: Änderungen gelten nur hier; alles Übrige kommt aus dem Standardprofil.";
+            ? L.T("Standardprofil: die Grundlage für alle Profile.", "Default profile: the basis for all profiles.")
+            : L.T($"Profil „{_profile}“: Änderungen gelten nur hier; alles Übrige kommt aus dem Standardprofil.",
+                $"Profile \"{_profile}\": changes apply only here; everything else comes from the default profile.");
     }
 
     /// <summary>Das Profil waehlen, das dieser Rechner laut Rechnergruppen bekommt (bzw. das Standardprofil).</summary>
@@ -143,7 +149,7 @@ public sealed partial class MainForm
     {
         _fillingProfiles = true;
         _profileBox.Items.Clear();
-        _profileBox.Items.Add(StandardProfileName);
+        _profileBox.Items.Add(StandardProfileCaption);
         foreach (var name in _root.Profiles?.Keys ?? Enumerable.Empty<string>())
         {
             _profileBox.Items.Add(name);
@@ -199,8 +205,8 @@ public sealed partial class MainForm
         {
             standard.TryGetValue(path, out var a);
             profile.TryGetValue(path, out var b);
-            var caption = path == "items" ? "Zeilen des Panels"
-                : path.StartsWith("fields.", StringComparison.OrdinalIgnoreCase) ? $"Feld {{{path[7..]}}}"
+            var caption = path == "items" ? L.T("Zeilen des Panels", "Panel rows")
+                : path.StartsWith("fields.", StringComparison.OrdinalIgnoreCase) ? L.T($"Feld {{{path[7..]}}}", $"Field {{{path[7..]}}}")
                 : path;
             result.Add(new ProfileDifference(path, caption, a, b));
         }
@@ -215,7 +221,7 @@ public sealed partial class MainForm
         }
         if (node is JsonArray list)
         {
-            return path == "items" ? $"{list.Count} Zeilen" : list.Count <= 3 ? node.ToJsonString() : $"{list.Count} Einträge";
+            return path == "items" ? L.T($"{list.Count} Zeilen", $"{list.Count} rows") : list.Count <= 3 ? node.ToJsonString() : L.T($"{list.Count} Einträge", $"{list.Count} entries");
         }
         var text = node is JsonValue value && value.TryGetValue<string>(out var s) ? s : node.ToJsonString();
         return text.Length > 90 ? text[..87] + "…" : text;
@@ -229,7 +235,7 @@ public sealed partial class MainForm
             return string.Join(Environment.NewLine, items.Take(30).Select(item => DescribeContent(item).Trim()))
                 + (items.Count > 30 ? Environment.NewLine + "…" : "");
         }
-        var text = node?.ToJsonString() ?? "(nicht gesetzt)";
+        var text = node?.ToJsonString() ?? L.T("(nicht gesetzt)", "(not set)");
         return text.Length > 1500 ? text[..1500] + "…" : text;
     }
 
@@ -243,8 +249,10 @@ public sealed partial class MainForm
         }
         var differing = ProfileDifferences().Where(d => d.Differs).ToList();
         _profileInfo.Text = differing.Count == 0
-            ? $"Profil „{_profile}“ – noch keine Abweichungen: alles wie im Standardprofil."
-            : $"Profil „{_profile}“ – {differing.Count} Abweichung{(differing.Count == 1 ? "" : "en")} vom Standardprofil: "
+            ? L.T($"Profil „{_profile}“ – noch keine Abweichungen: alles wie im Standardprofil.",
+                $"Profile \"{_profile}\" – no differences yet: everything as in the default profile.")
+            : L.T($"Profil „{_profile}“ – {differing.Count} Abweichung{(differing.Count == 1 ? "" : "en")} vom Standardprofil: ",
+                $"Profile \"{_profile}\" – {differing.Count} difference{(differing.Count == 1 ? "" : "s")} from the default profile: ")
               + string.Join(", ", differing.Take(4).Select(d => d.Caption)) + (differing.Count > 4 ? ", …" : "");
     }
 
@@ -253,20 +261,21 @@ public sealed partial class MainForm
     {
         if (_profile == null)
         {
-            MessageBox.Show(this, "Das Standardprofil ist die Grundlage aller Profile – Abweichungen gibt es nur in einem Profil.\r\nOben in der Leiste ein Profil wählen.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T("Das Standardprofil ist die Grundlage aller Profile – Abweichungen gibt es nur in einem Profil.\r\nOben in der Leiste ein Profil wählen.",
+                "The default profile is the basis of all profiles – only a profile has differences.\r\nChoose a profile in the toolbar at the top."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         using var dialog = new Form
         {
-            Text = $"Profil „{_profile}“ und Standardprofil",
+            Text = L.T($"Profil „{_profile}“ und Standardprofil", $"Profile \"{_profile}\" and default profile"),
             FormBorderStyle = FormBorderStyle.Sizable, MinimizeBox = false, ShowInTaskbar = false, StartPosition = FormStartPosition.CenterParent,
             Size = new Size(LogicalToDeviceUnits(1000), LogicalToDeviceUnits(560)), Padding = new Padding(10), Font = Font
         };
         var list = new ListView { Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, CheckBoxes = true, ShowItemToolTips = true, HideSelection = false };
-        list.Columns.Add("Einstellung", LogicalToDeviceUnits(230));
-        list.Columns.Add("Standardprofil", LogicalToDeviceUnits(330));
-        list.Columns.Add($"Profil „{_profile}“", LogicalToDeviceUnits(330));
-        var showAll = new CheckBox { Text = "Auch Einstellungen zeigen, die aus dem Standardprofil kommen", AutoSize = true, Dock = DockStyle.Bottom, Padding = new Padding(0, 6, 0, 0) };
+        list.Columns.Add(L.T("Einstellung", "Setting"), LogicalToDeviceUnits(230));
+        list.Columns.Add(StandardProfileCaption, LogicalToDeviceUnits(330));
+        list.Columns.Add(L.T($"Profil „{_profile}“", $"Profile \"{_profile}\""), LogicalToDeviceUnits(330));
+        var showAll = new CheckBox { Text = L.T("Auch Einstellungen zeigen, die aus dem Standardprofil kommen", "Also show settings that come from the default profile"), AutoSize = true, Dock = DockStyle.Bottom, Padding = new Padding(0, 6, 0, 0) };
         void Fill()
         {
             list.BeginUpdate();
@@ -278,12 +287,12 @@ public sealed partial class MainForm
                 {
                     difference.Caption,
                     ShowNode(difference.Path, difference.Standard),
-                    difference.Differs ? ShowNode(difference.Path, difference.Profile) : "= Standardprofil"
+                    difference.Differs ? ShowNode(difference.Path, difference.Profile) : L.T("= Standardprofil", "= default profile")
                 })
                 {
                     Tag = difference.Path,
-                    ToolTipText = $"Standardprofil:{Environment.NewLine}{DescribeNode(difference.Path, difference.Standard)}"
-                        + (difference.Differs ? $"{Environment.NewLine}{Environment.NewLine}Profil „{_profile}“:{Environment.NewLine}{DescribeNode(difference.Path, difference.Profile)}" : "")
+                    ToolTipText = $"{StandardProfileCaption}:{Environment.NewLine}{DescribeNode(difference.Path, difference.Standard)}"
+                        + (difference.Differs ? $"{Environment.NewLine}{Environment.NewLine}{L.T($"Profil „{_profile}“", $"Profile \"{_profile}\"")}:{Environment.NewLine}{DescribeNode(difference.Path, difference.Profile)}" : "")
                 };
                 if (!difference.Differs)
                 {
@@ -305,22 +314,25 @@ public sealed partial class MainForm
         var hint = new Label
         {
             Dock = DockStyle.Top, AutoSize = true, ForeColor = SystemColors.GrayText, Padding = new Padding(0, 0, 0, 6),
-            Text = "Oben stehen die Abweichungen dieses Profils, daneben der Wert des Standardprofils. Markierte Einstellungen lassen sich auf das Standardprofil\r\n" +
-                   "zurücksetzen – sie folgen danach wieder dessen Änderungen. Die Maus über einer Zeile zeigt beide Werte vollständig."
+            Text = L.T("Oben stehen die Abweichungen dieses Profils, daneben der Wert des Standardprofils. Markierte Einstellungen lassen sich auf das Standardprofil\r\n" +
+                       "zurücksetzen – sie folgen danach wieder dessen Änderungen. Die Maus über einer Zeile zeigt beide Werte vollständig.",
+                       "The differences of this profile are listed first, next to the value of the default profile. Checked settings can be reset to the default profile\r\n" +
+                       "– they then follow its changes again. Hovering over a row shows both values in full.")
         };
-        var useStandard = new Button { Text = "Markierte: Standardprofil verwenden", AutoSize = true };
+        var useStandard = new Button { Text = L.T("Markierte: Standardprofil verwenden", "Checked: use default profile"), AutoSize = true };
         useStandard.Click += (_, _) =>
         {
             var paths = list.CheckedItems.Cast<ListViewItem>().Select(row => (string)row.Tag!).ToList();
             if (paths.Count == 0)
             {
-                MessageBox.Show(dialog, "Zuerst die Kästchen der Einstellungen anhaken, die wieder aus dem Standardprofil kommen sollen.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(dialog, L.T("Zuerst die Kästchen der Einstellungen anhaken, die wieder aus dem Standardprofil kommen sollen.",
+                    "First check the boxes of the settings that should come from the default profile again."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             ResetToStandard(paths);
             Fill();
         };
-        var close = new Button { Text = "Schließen", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var close = new Button { Text = L.T("Schließen", "Close"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var footer = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
         footer.Controls.Add(close);
         footer.Controls.Add(useStandard);
@@ -373,7 +385,7 @@ public sealed partial class MainForm
         _config = _root.WithProfile(key) ?? _root;
         ShowConfig();
         Changed();
-        _status.Text = $"{count} Einstellung(en) kommen wieder aus dem Standardprofil.";
+        _status.Text = L.T($"{count} Einstellung(en) kommen wieder aus dem Standardprofil.", $"{count} setting(s) now come from the default profile again.");
     }
 
     /// <summary>Kleiner Dialog fuer einen Namen; optional mit einem Kaestchen darunter.</summary>
@@ -387,9 +399,9 @@ public sealed partial class MainForm
         var name = new TextBox { Width = LogicalToDeviceUnits(300), Text = initial };
         var check = new CheckBox { Text = checkText ?? "", AutoSize = true, Visible = checkText != null, Margin = new Padding(3, 8, 3, 3) };
         var accept = new Button { Text = "OK", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var cancel = new Button { Text = L.T("Abbrechen", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
-        layout.Controls.Add(new Label { Text = "Name des Profils", AutoSize = true });
+        layout.Controls.Add(new Label { Text = L.T("Name des Profils", "Profile name"), AutoSize = true });
         layout.Controls.Add(name);
         layout.Controls.Add(check);
         var footer = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
@@ -412,32 +424,34 @@ public sealed partial class MainForm
     /// <summary>Ist der Name als Profilname zu gebrauchen (nicht leer, nicht "Standardprofil", noch frei)? Sonst Hinweis.</summary>
     private bool CheckProfileName(IWin32Window owner, string text, string? keep)
     {
-        if (text.Length == 0 || string.Equals(text, StandardProfileName, StringComparison.OrdinalIgnoreCase))
+        if (text.Length == 0 || ValueResolver.IsStandardProfile(text)
+            || string.Equals(text, StandardProfileCaption, StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show(owner, $"Bitte einen Namen angeben (nicht „{StandardProfileName}“).", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(owner, L.T($"Bitte einen Namen angeben (nicht „{StandardProfileName}“).",
+                $"Please enter a name (not \"{StandardProfileCaption}\" or \"{StandardProfileName}\")."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
         var clash = _root.FindProfile(text);
         if (clash != null && !string.Equals(clash, keep, StringComparison.OrdinalIgnoreCase))
         {
-            MessageBox.Show(owner, $"Ein Profil „{clash}“ gibt es schon.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(owner, L.T($"Ein Profil „{clash}“ gibt es schon.", $"A profile \"{clash}\" already exists."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return false;
         }
         return true;
     }
 
     /// <summary>Bereiche einer Konfiguration, die sich beim Uebernehmen einzeln an- und abwaehlen lassen (Schluessel der obersten Ebene).</summary>
-    private static readonly (string Caption, string[] Keys)[] ImportParts =
-    {
-        ("Zeilen des Panels", new[] { "items" }),
-        ("Eigene Felder samt Bezeichnungen", new[] { "fields" }),
-        ("Aussehen: Panel, Schrift, Farben, Rahmen", new[] { "panel", "font", "colors", "border" }),
-        ("Datums- und Zahlenformat", new[] { "format" }),
-        ("Hintergrund und Monitore", new[] { "wallpaper", "monitors" }),
-        ("Zentrale Datei (include)", new[] { "include" }),
-        ("Update-Einstellungen", new[] { "update" }),
-        ("Version und Beschreibung der Datei", new[] { "version", "description" })
-    };
+    private static (string Caption, string[] Keys)[] ImportParts =>
+    [
+        (L.T("Zeilen des Panels", "Panel rows"), new[] { "items" }),
+        (L.T("Eigene Felder samt Bezeichnungen", "Custom fields including labels"), new[] { "fields" }),
+        (L.T("Aussehen: Panel, Schrift, Farben, Rahmen", "Appearance: panel, font, colors, border"), new[] { "panel", "font", "colors", "border" }),
+        (L.T("Datums- und Zahlenformat", "Date and number format"), new[] { "format" }),
+        (L.T("Hintergrund und Monitore", "Wallpaper and monitors"), new[] { "wallpaper", "monitors" }),
+        (L.T("Zentrale Datei (include)", "Central file (include)"), new[] { "include" }),
+        (L.T("Update-Einstellungen", "Update settings"), new[] { "update" }),
+        (L.T("Version und Beschreibung der Datei", "Version and description of the file"), new[] { "version", "description" })
+    ];
 
     /// <summary>Ein eigenes Feld, das beim Uebernehmen ins Standardprofil wandern soll.</summary>
     private sealed record CentralField(string Name, string Value, string? Label);
@@ -460,16 +474,16 @@ public sealed partial class MainForm
         TextBox? name = null;
         if (initialName != null)
         {
-            layout.Controls.Add(new Label { Text = "Name des Profils", AutoSize = true });
+            layout.Controls.Add(new Label { Text = L.T("Name des Profils", "Profile name"), AutoSize = true });
             name = new TextBox { Width = LogicalToDeviceUnits(300), Text = initialName, Margin = new Padding(3, 3, 3, 10) };
             layout.Controls.Add(name);
         }
-        layout.Controls.Add(new Label { Text = "Übernehmen – nicht angehakte Bereiche kommen aus dem Standardprofil:", AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
+        layout.Controls.Add(new Label { Text = L.T("Übernehmen – nicht angehakte Bereiche kommen aus dem Standardprofil:", "Import – unchecked areas come from the default profile:"), AutoSize = true, Font = new Font(Font, FontStyle.Bold) });
 
         // Alle Schluessel, die in einer der Dateien abweichen; Unbekanntes landet unter "Sonstiges".
         var known = ImportParts.SelectMany(p => p.Keys).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var others = overlays.SelectMany(o => o.Select(pair => pair.Key)).Where(k => !known.Contains(k)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var parts = ImportParts.Concat(others.Length > 0 ? new[] { ("Sonstiges", others) } : Array.Empty<(string, string[])>()).ToList();
+        var parts = ImportParts.Concat(others.Length > 0 ? new[] { (L.T("Sonstiges", "Other"), others) } : Array.Empty<(string, string[])>()).ToList();
         var boxes = new List<(CheckBox Box, string[] Keys)>();
         foreach (var (caption, keys) in parts)
         {
@@ -480,9 +494,10 @@ public sealed partial class MainForm
             var box = new CheckBox
             {
                 AutoSize = true, Checked = details.Count > 0, Enabled = details.Count > 0, Margin = new Padding(12, 3, 3, 3),
-                Text = details.Count == 0 ? $"{caption}   (wie im Standardprofil)"
-                    : keys.SequenceEqual(new[] { "items" }) ? $"{caption}   (eigene Zeilen)"
-                    : $"{caption}   ({details.Count} {(details.Count == 1 ? "Wert weicht" : "Werte weichen")} ab)"
+                Text = details.Count == 0 ? L.T($"{caption}   (wie im Standardprofil)", $"{caption}   (as in the default profile)")
+                    : keys.SequenceEqual(new[] { "items" }) ? L.T($"{caption}   (eigene Zeilen)", $"{caption}   (own rows)")
+                    : L.T($"{caption}   ({details.Count} {(details.Count == 1 ? "Wert weicht" : "Werte weichen")} ab)",
+                        $"{caption}   ({details.Count} {(details.Count == 1 ? "value differs" : "values differ")})")
             };
             if (details.Count > 0)
             {
@@ -515,27 +530,30 @@ public sealed partial class MainForm
         {
             layout.Controls.Add(new Label
             {
-                Text = "Eigene Felder ins Standardprofil übernehmen – sie gelten dann für alle Profile (vererbt):",
+                Text = L.T("Eigene Felder ins Standardprofil übernehmen – sie gelten dann für alle Profile (vererbt):",
+                    "Move custom fields into the default profile – they then apply to all profiles (inherited):"),
                 AutoSize = true, Font = new Font(Font, FontStyle.Bold), Margin = new Padding(3, 12, 3, 3)
             });
             layout.Controls.Add(new Label
             {
-                Text = "Neue Felder sind vorausgewählt. Ein Feld, das das Standardprofil schon mit anderem Wert hat, ändert dort den Wert für alle Profile, die ihn nicht selbst festlegen.\r\n" +
-                       "Nicht angehakte Felder bleiben – wenn oben „Eigene Felder“ angehakt ist – nur in diesem Profil.",
+                Text = L.T("Neue Felder sind vorausgewählt. Ein Feld, das das Standardprofil schon mit anderem Wert hat, ändert dort den Wert für alle Profile, die ihn nicht selbst festlegen.\r\n" +
+                           "Nicht angehakte Felder bleiben – wenn oben „Eigene Felder“ angehakt ist – nur in diesem Profil.",
+                           "New fields are preselected. A field the default profile already has with a different value changes the value there for all profiles that do not set it themselves.\r\n" +
+                           "Unchecked fields stay – if \"Custom fields\" is checked above – in this profile only."),
                 AutoSize = true, ForeColor = SystemColors.GrayText, MaximumSize = new Size(LogicalToDeviceUnits(620), 0), Margin = new Padding(12, 0, 3, 3)
             });
             foreach (var (field, isNew) in candidates)
             {
                 _root.Fields.TryGetValue(field.Name, out var old);
-                var text = $"{{{field.Name}}} = {field.Value}" + (string.IsNullOrEmpty(field.Label) ? "" : $"   – „{field.Label}“")
-                    + (isNew ? "   (neu)" : $"   (ersetzt im Standardprofil: {old})");
+                var text = $"{{{field.Name}}} = {field.Value}" + (string.IsNullOrEmpty(field.Label) ? "" : L.T($"   – „{field.Label}“", $"   – \"{field.Label}\""))
+                    + (isNew ? L.T("   (neu)", "   (new)") : L.T($"   (ersetzt im Standardprofil: {old})", $"   (replaces in default profile: {old})"));
                 central.Items.Add(text, isNew);
             }
             central.Height = Math.Min(candidates.Count, 8) * central.ItemHeight + LogicalToDeviceUnits(6);
             layout.Controls.Add(central);
         }
-        var accept = new Button { Text = "Übernehmen", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var accept = new Button { Text = L.T("Übernehmen", "Import"), DialogResult = DialogResult.OK, AutoSize = true };
+        var cancel = new Button { Text = L.T("Abbrechen", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var footer = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
         footer.Controls.Add(cancel);
         footer.Controls.Add(accept);
@@ -606,7 +624,9 @@ public sealed partial class MainForm
 
     private void NewProfile()
     {
-        var answer = AskProfileName("Neues Profil", "", _profile != null ? $"Abweichungen von „{_profile}“ übernehmen (sonst wie das Standardprofil)" : null);
+        var answer = AskProfileName(L.T("Neues Profil", "New profile"), "", _profile != null
+            ? L.T($"Abweichungen von „{_profile}“ übernehmen (sonst wie das Standardprofil)", $"Take over the differences of \"{_profile}\" (otherwise like the default profile)")
+            : null);
         if (answer is not { } chosen)
         {
             return;
@@ -618,12 +638,13 @@ public sealed partial class MainForm
             : new JsonObject();
         Changed();
         SwitchProfile(chosen.Name);
-        _status.Text = $"Profil „{chosen.Name}“ angelegt. Im Reiter „Rechner“ einer Gruppe zuordnen – sonst bekommt es kein Rechner.";
+        _status.Text = L.T($"Profil „{chosen.Name}“ angelegt. Im Reiter „Rechner“ einer Gruppe zuordnen – sonst bekommt es kein Rechner.",
+            $"Profile \"{chosen.Name}\" created. Assign it to a group on the \"Computers\" tab – otherwise no computer gets it.");
     }
 
     private void RenameProfile()
     {
-        if (_profile == null || AskProfileName("Profil umbenennen", _profile) is not { } chosen || chosen.Name == _profile)
+        if (_profile == null || AskProfileName(L.T("Profil umbenennen", "Rename profile"), _profile) is not { } chosen || chosen.Name == _profile)
         {
             return;
         }
@@ -640,7 +661,7 @@ public sealed partial class MainForm
         RefreshProfiles();
         RefreshGroups();
         Changed();
-        _status.Text = $"Profil „{old}“ heißt jetzt „{chosen.Name}“ – auch in den Gruppen.";
+        _status.Text = L.T($"Profil „{old}“ heißt jetzt „{chosen.Name}“ – auch in den Gruppen.", $"Profile \"{old}\" is now called \"{chosen.Name}\" – in the groups as well.");
     }
 
     private void DeleteProfile()
@@ -650,8 +671,9 @@ public sealed partial class MainForm
             return;
         }
         var users = _root.Hosts.Groups.Where(g => string.Equals(g.Profile, _profile, StringComparison.OrdinalIgnoreCase)).ToList();
-        var question = $"Profil „{_profile}“ löschen?"
-            + (users.Count > 0 ? $"\r\n\r\nDiese Gruppen verweisen darauf und bekommen danach das Standardprofil:\r\n{string.Join(", ", users.Select(g => g.Name))}" : "");
+        var question = L.T($"Profil „{_profile}“ löschen?", $"Delete profile \"{_profile}\"?")
+            + (users.Count > 0 ? L.T($"\r\n\r\nDiese Gruppen verweisen darauf und bekommen danach das Standardprofil:\r\n{string.Join(", ", users.Select(g => g.Name))}",
+                $"\r\n\r\nThese groups refer to it and will get the default profile afterwards:\r\n{string.Join(", ", users.Select(g => g.Name))}") : "");
         if (MessageBox.Show(this, question, AppTitle, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
         {
             return;
@@ -671,7 +693,7 @@ public sealed partial class MainForm
         RefreshProfiles();
         ShowConfig();
         Changed();
-        _status.Text = $"Profil „{name}“ gelöscht.";
+        _status.Text = L.T($"Profil „{name}“ gelöscht.", $"Profile \"{name}\" deleted.");
     }
 
     /// <summary>
@@ -683,8 +705,8 @@ public sealed partial class MainForm
     {
         using var open = new OpenFileDialog
         {
-            Title = "Konfigurationsdateien als Profile übernehmen", Multiselect = true,
-            Filter = "BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*", InitialDirectory = ConfigDirectory
+            Title = L.T("Konfigurationsdateien als Profile übernehmen", "Import configuration files as profiles"), Multiselect = true,
+            Filter = L.T("BgInfo-Konfiguration (*.json)|*.json|Alle Dateien|*.*", "BgInfo configuration (*.json)|*.json|All files|*.*"), InitialDirectory = ConfigDirectory
         };
         if (open.ShowDialog(this) != DialogResult.OK)
         {
@@ -698,7 +720,7 @@ public sealed partial class MainForm
         {
             if (IsOpenFile(file))
             {
-                problems.Add($"{Path.GetFileName(file)}: das ist die geöffnete Datei selbst");
+                problems.Add(L.T($"{Path.GetFileName(file)}: das ist die geöffnete Datei selbst", $"{Path.GetFileName(file)}: this is the open file itself"));
                 continue;
             }
             try
@@ -725,15 +747,18 @@ public sealed partial class MainForm
         }
         if (plan.Count == 0)
         {
-            MessageBox.Show(this, "Keine Datei übernommen." + (problems.Count > 0 ? "\r\n\r\n" + string.Join("\r\n", problems) : ""), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T("Keine Datei übernommen.", "No file imported.") + (problems.Count > 0 ? "\r\n\r\n" + string.Join("\r\n", problems) : ""), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
-        var summary = string.Join("\r\n", plan.Select(p => $"• {Path.GetFileName(p.File)}  →  Profil „{p.Name}“"
-            + (p.Groups.Count > 0 ? $"  (Gruppe {string.Join(", ", p.Groups.Select(g => g.Name))} wird umgestellt)" : "")));
-        var intro = $"Als Profile übernehmen – gespeichert werden nur die Abweichungen vom Standardprofil:\r\n\r\n{summary}"
-            + (problems.Count > 0 ? "\r\n\r\nNicht übernommen:\r\n" + string.Join("\r\n", problems) : "")
-            + "\r\n\r\nRechnergruppen in diesen Dateien werden nicht übernommen; die Dateien selbst bleiben unverändert. Die Auswahl unten gilt für alle Dateien.";
-        if (AskImportParts("Konfigurationsdateien als Profile übernehmen", intro, null, plan.Select(p => p.Config).ToList()) is not { } chosen)
+        var summary = string.Join("\r\n", plan.Select(p => L.T($"• {Path.GetFileName(p.File)}  →  Profil „{p.Name}“", $"• {Path.GetFileName(p.File)}  →  profile \"{p.Name}\"")
+            + (p.Groups.Count > 0 ? L.T($"  (Gruppe {string.Join(", ", p.Groups.Select(g => g.Name))} wird umgestellt)",
+                $"  (group {string.Join(", ", p.Groups.Select(g => g.Name))} is switched over)") : "")));
+        var intro = L.T($"Als Profile übernehmen – gespeichert werden nur die Abweichungen vom Standardprofil:\r\n\r\n{summary}",
+                $"Import as profiles – only the differences from the default profile are stored:\r\n\r\n{summary}")
+            + (problems.Count > 0 ? L.T("\r\n\r\nNicht übernommen:\r\n", "\r\n\r\nNot imported:\r\n") + string.Join("\r\n", problems) : "")
+            + L.T("\r\n\r\nRechnergruppen in diesen Dateien werden nicht übernommen; die Dateien selbst bleiben unverändert. Die Auswahl unten gilt für alle Dateien.",
+                "\r\n\r\nHost groups in these files are not imported; the files themselves remain unchanged. The selection below applies to all files.");
+        if (AskImportParts(L.T("Konfigurationsdateien als Profile übernehmen", "Import configuration files as profiles"), intro, null, plan.Select(p => p.Config).ToList()) is not { } chosen)
         {
             return;
         }
@@ -753,8 +778,11 @@ public sealed partial class MainForm
         RefreshProfiles();
         RefreshGroups();
         Changed();
-        _status.Text = $"{plan.Count} Datei(en) als Profile übernommen: {string.Join(", ", plan.Select(p => p.Name))}"
-            + (chosen.Central.Count > 0 ? $"; ins Standardprofil: {string.Join(", ", chosen.Central.Select(c => $"{{{c.Name}}}"))}" : "") + ". Speichern nicht vergessen.";
+        _status.Text = L.T($"{plan.Count} Datei(en) als Profile übernommen: {string.Join(", ", plan.Select(p => p.Name))}",
+                $"{plan.Count} file(s) imported as profiles: {string.Join(", ", plan.Select(p => p.Name))}")
+            + (chosen.Central.Count > 0 ? L.T($"; ins Standardprofil: {string.Join(", ", chosen.Central.Select(c => $"{{{c.Name}}}"))}",
+                $"; into the default profile: {string.Join(", ", chosen.Central.Select(c => $"{{{c.Name}}}"))}") : "")
+            + L.T(". Speichern nicht vergessen.", ". Don't forget to save.");
     }
 
     private bool IsOpenFile(string file) =>
@@ -771,7 +799,7 @@ public sealed partial class MainForm
     private static string UniqueProfileName(string name, ICollection<string> taken)
     {
         var unique = name;
-        for (var n = 2; taken.Contains(unique) || string.Equals(unique, StandardProfileName, StringComparison.OrdinalIgnoreCase); n++)
+        for (var n = 2; taken.Contains(unique) || ValueResolver.IsStandardProfile(unique); n++)
         {
             unique = $"{name} {n}";
         }
@@ -786,24 +814,27 @@ public sealed partial class MainForm
     {
         if (SelectedGroup is not { UsesOwnConfig: true } group)
         {
-            _status.Text = "Die markierte Gruppe verweist auf keine Konfigurationsdatei – zuerst eine solche Gruppe markieren.";
+            _status.Text = L.T("Die markierte Gruppe verweist auf keine Konfigurationsdatei – zuerst eine solche Gruppe markieren.",
+                "The selected group does not refer to a configuration file – select such a group first.");
             return;
         }
         var source = Environment.ExpandEnvironmentVariables(group.Config!.Trim());
         if (AppConfig.IsUrl(source))
         {
-            MessageBox.Show(this, $"Die Konfiguration dieser Gruppe ist eine URL und lässt sich hier nicht übernehmen:\r\n{source}\r\n\r\nDatei herunterladen und über „Profile“ → „Konfigurationsdateien als Profile übernehmen…“ holen.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T($"Die Konfiguration dieser Gruppe ist eine URL und lässt sich hier nicht übernehmen:\r\n{source}\r\n\r\nDatei herunterladen und über „Profile“ → „Konfigurationsdateien als Profile übernehmen…“ holen.",
+                $"The configuration of this group is a URL and cannot be imported here:\r\n{source}\r\n\r\nDownload the file and import it via \"Profiles\" → \"Import configuration files as profiles…\"."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         var file = Path.IsPathRooted(source) ? source : Path.GetFullPath(Path.Combine(ConfigDirectory, source));
         if (!File.Exists(file))
         {
-            MessageBox.Show(this, $"Die Datei der Gruppe gibt es nicht:\r\n{file}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, L.T($"Die Datei der Gruppe gibt es nicht:\r\n{file}", $"The group's file does not exist:\r\n{file}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
         if (IsOpenFile(file))
         {
-            MessageBox.Show(this, "Die Gruppe verweist auf die geöffnete Datei selbst – stattdessen „Standardprofil“ als Wirkung wählen.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(this, L.T("Die Gruppe verweist auf die geöffnete Datei selbst – stattdessen „Standardprofil“ als Wirkung wählen.",
+                $"The group refers to the open file itself – choose \"{StandardProfileCaption}\" as the effect instead."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
             return;
         }
         AppConfig imported;
@@ -813,15 +844,17 @@ public sealed partial class MainForm
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"Die Datei ließ sich nicht lesen:\r\n{ex.Message}", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(this, L.T($"Die Datei ließ sich nicht lesen:\r\n{ex.Message}", $"The file could not be read:\r\n{ex.Message}"), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
         CommitProfile();
         var taken = new HashSet<string>(_root.Profiles?.Keys ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
         var groups = _root.Hosts.Groups.Where(g => g.UsesOwnConfig && PointsTo(g.Config!, file)).ToList();
-        var intro = $"Die Einstellungen aus {file} werden als Profil in diese Datei geholt – gespeichert wird nur, was vom Standardprofil abweicht. "
-            + $"Danach bekommt die Gruppe {string.Join(", ", groups.Select(g => $"„{g.Name}“"))} das Profil statt der Datei; die Datei selbst bleibt unverändert.";
-        if (AskImportParts($"„{Path.GetFileName(file)}“ als Profil übernehmen", intro, UniqueProfileName(group.Name, taken), new[] { imported })
+        var intro = L.T($"Die Einstellungen aus {file} werden als Profil in diese Datei geholt – gespeichert wird nur, was vom Standardprofil abweicht. "
+                + $"Danach bekommt die Gruppe {string.Join(", ", groups.Select(g => $"„{g.Name}“"))} das Profil statt der Datei; die Datei selbst bleibt unverändert.",
+            $"The settings from {file} are imported into this file as a profile – only what differs from the default profile is stored. "
+                + $"Afterwards the group {string.Join(", ", groups.Select(g => $"\"{g.Name}\""))} gets the profile instead of the file; the file itself remains unchanged.");
+        if (AskImportParts(L.T($"„{Path.GetFileName(file)}“ als Profil übernehmen", $"Import \"{Path.GetFileName(file)}\" as profile"), intro, UniqueProfileName(group.Name, taken), new[] { imported })
                 is not { Name: { } name } chosen)
         {
             return;
@@ -840,10 +873,12 @@ public sealed partial class MainForm
         RefreshGroups();
         Changed();
         var count = _root.Profiles[name].Sum(pair => pair.Value is JsonObject block ? block.Count : 1);
-        _status.Text = $"„{Path.GetFileName(file)}“ ist jetzt Profil „{name}“ ({count} Abweichungen vom Standardprofil); umgestellt: "
+        _status.Text = L.T($"„{Path.GetFileName(file)}“ ist jetzt Profil „{name}“ ({count} Abweichungen vom Standardprofil); umgestellt: ",
+                $"\"{Path.GetFileName(file)}\" is now profile \"{name}\" ({count} differences from the default profile); switched over: ")
             + string.Join(", ", groups.Select(g => g.Name))
-            + (chosen.Central.Count > 0 ? $"; ins Standardprofil: {string.Join(", ", chosen.Central.Select(c => $"{{{c.Name}}}"))}" : "")
-            + ". Speichern nicht vergessen – die Datei selbst bleibt unverändert.";
+            + (chosen.Central.Count > 0 ? L.T($"; ins Standardprofil: {string.Join(", ", chosen.Central.Select(c => $"{{{c.Name}}}"))}",
+                $"; into the default profile: {string.Join(", ", chosen.Central.Select(c => $"{{{c.Name}}}"))}") : "")
+            + L.T(". Speichern nicht vergessen – die Datei selbst bleibt unverändert.", ". Don't forget to save – the file itself remains unchanged.");
     }
 
     // ------------------------------------------------------------------ Liste der Profile (Reiter "Rechner")
@@ -852,12 +887,14 @@ public sealed partial class MainForm
 
     private void BuildProfileList(TableLayoutPanel table)
     {
-        Heading(table, "Profile dieser Datei");
-        Row(table, "", Hint("Ein Profil enthält nur, was vom Standardprofil abweicht – alles andere kommt aus dem Standardprofil.\r\n" +
-            "Doppelklick oder „Bearbeiten“ wählt das Profil oben in der Leiste; welche Rechner es bekommen, legen die Gruppen oben fest."));
-        _profileList.Columns.Add("Profil", LogicalToDeviceUnits(170));
-        _profileList.Columns.Add("Abweichungen vom Standardprofil", LogicalToDeviceUnits(380));
-        _profileList.Columns.Add("Bekommen", LogicalToDeviceUnits(300));
+        Heading(table, L.T("Profile dieser Datei", "Profiles of this file"));
+        Row(table, "", Hint(L.T("Ein Profil enthält nur, was vom Standardprofil abweicht – alles andere kommt aus dem Standardprofil.\r\n" +
+            "Doppelklick oder „Bearbeiten“ wählt das Profil oben in der Leiste; welche Rechner es bekommen, legen die Gruppen oben fest.",
+            "A profile only contains what differs from the default profile – everything else comes from the default profile.\r\n" +
+            "Double-click or \"Edit\" selects the profile in the toolbar at the top; which computers get it is set by the groups above.")));
+        _profileList.Columns.Add(L.T("Profil", "Profile"), LogicalToDeviceUnits(170));
+        _profileList.Columns.Add(L.T("Abweichungen vom Standardprofil", "Differences from the default profile"), LogicalToDeviceUnits(380));
+        _profileList.Columns.Add(L.T("Bekommen", "Assigned to"), LogicalToDeviceUnits(300));
         _profileList.Size = new Size(LogicalToDeviceUnits(860), LogicalToDeviceUnits(150));
         _profileList.DoubleClick += (_, _) => EditListedProfile();
 
@@ -869,12 +906,12 @@ public sealed partial class MainForm
             _tips.SetToolTip(button, tip);
             buttons.Controls.Add(button);
         }
-        ProfileButton("Bearbeiten", "Das markierte Profil oben in der Leiste wählen (auch per Doppelklick)", EditListedProfile);
-        ProfileButton("Neues Profil…", "Ein neues Profil anlegen – zunächst wie das Standardprofil", NewProfile);
-        ProfileButton("Umbenennen…", "Das markierte Profil umbenennen; Gruppen ziehen mit", () => WithListedProfile(RenameProfile));
-        ProfileButton("Löschen", "Das markierte Profil löschen; seine Gruppen bekommen danach das Standardprofil", () => WithListedProfile(DeleteProfile));
-        ProfileButton("Abweichungen anzeigen…", "Das markierte Profil dem Standardprofil gegenüberstellen", () => WithListedProfile(ShowProfileDifferences));
-        ProfileButton("Dateien als Profile übernehmen…", "Andere Konfigurationsdateien als Profile in diese Datei holen", MergeConfigFiles);
+        ProfileButton(L.T("Bearbeiten", "Edit"), L.T("Das markierte Profil oben in der Leiste wählen (auch per Doppelklick)", "Select the marked profile in the toolbar at the top (also by double-click)"), EditListedProfile);
+        ProfileButton(L.T("Neues Profil…", "New profile…"), L.T("Ein neues Profil anlegen – zunächst wie das Standardprofil", "Create a new profile – initially like the default profile"), NewProfile);
+        ProfileButton(L.T("Umbenennen…", "Rename…"), L.T("Das markierte Profil umbenennen; Gruppen ziehen mit", "Rename the marked profile; groups follow along"), () => WithListedProfile(RenameProfile));
+        ProfileButton(L.T("Löschen", "Delete"), L.T("Das markierte Profil löschen; seine Gruppen bekommen danach das Standardprofil", "Delete the marked profile; its groups get the default profile afterwards"), () => WithListedProfile(DeleteProfile));
+        ProfileButton(L.T("Abweichungen anzeigen…", "Show differences…"), L.T("Das markierte Profil dem Standardprofil gegenüberstellen", "Compare the marked profile with the default profile"), () => WithListedProfile(ShowProfileDifferences));
+        ProfileButton(L.T("Dateien als Profile übernehmen…", "Import files as profiles…"), L.T("Andere Konfigurationsdateien als Profile in diese Datei holen", "Import other configuration files into this file as profiles"), MergeConfigFiles);
         Row(table, "", _profileList);
         Row(table, "", buttons);
     }
@@ -894,7 +931,7 @@ public sealed partial class MainForm
     {
         if (ListedProfile is not { Length: > 0 } name)
         {
-            _status.Text = "Zuerst ein Profil in der Liste markieren (nicht das Standardprofil).";
+            _status.Text = L.T("Zuerst ein Profil in der Liste markieren (nicht das Standardprofil).", "First select a profile in the list (not the default profile).");
             return;
         }
         SwitchProfile(name);
@@ -913,15 +950,15 @@ public sealed partial class MainForm
             var names = _root.Hosts.Groups.Where(g => !g.Excludes && !g.UsesOwnConfig && uses(g)).Select(g => g.Name).ToList();
             if (standard)
             {
-                names.Add("Rechner ohne Gruppe");
+                names.Add(L.T("Rechner ohne Gruppe", "Computers without a group"));
             }
-            return names.Count == 0 ? "(keine Gruppe – bekommt kein Rechner)" : string.Join(", ", names);
+            return names.Count == 0 ? L.T("(keine Gruppe – bekommt kein Rechner)", "(no group – no computer gets it)") : string.Join(", ", names);
         }
         _profileList.BeginUpdate();
         _profileList.Items.Clear();
         _profileList.Items.Add(new ListViewItem(new[]
         {
-            StandardProfileName, "(Grundlage aller Profile)",
+            StandardProfileCaption, L.T("(Grundlage aller Profile)", "(basis of all profiles)"),
             Users(g => !g.UsesProfile || _root.FindProfile(g.Profile) == null, standard: true)
         }) { Tag = "" });
         foreach (var (name, overlay) in _root.Profiles ?? new())
@@ -931,12 +968,12 @@ public sealed partial class MainForm
                 ? ProfileDifferences().Where(d => d.Differs).Select(d => d.Caption).ToList()
                 : overlay.SelectMany(pair => pair.Value is JsonObject block && pair.Key != "items"
                     ? block.Where(child => child.Value != null || !pair.Key.Equals("fields", StringComparison.OrdinalIgnoreCase))
-                        .Select(child => pair.Key.Equals("fields", StringComparison.OrdinalIgnoreCase) ? $"Feld {{{child.Key}}}" : $"{pair.Key}.{child.Key}")
-                    : new[] { pair.Key.Equals("items", StringComparison.OrdinalIgnoreCase) ? "Zeilen des Panels" : pair.Key }).ToList();
+                        .Select(child => pair.Key.Equals("fields", StringComparison.OrdinalIgnoreCase) ? L.T($"Feld {{{child.Key}}}", $"Field {{{child.Key}}}") : $"{pair.Key}.{child.Key}")
+                    : new[] { pair.Key.Equals("items", StringComparison.OrdinalIgnoreCase) ? L.T("Zeilen des Panels", "Panel rows") : pair.Key }).ToList();
             var row = new ListViewItem(new[]
             {
                 name,
-                captions.Count == 0 ? "keine – wie das Standardprofil" : $"{captions.Count}: " + string.Join(", ", captions.Take(5)) + (captions.Count > 5 ? ", …" : ""),
+                captions.Count == 0 ? L.T("keine – wie das Standardprofil", "none – like the default profile") : $"{captions.Count}: " + string.Join(", ", captions.Take(5)) + (captions.Count > 5 ? ", …" : ""),
                 Users(g => g.UsesProfile && string.Equals(g.Profile, name, StringComparison.OrdinalIgnoreCase), standard: false)
             }) { Tag = name, ToolTipText = string.Join(Environment.NewLine, captions.Take(40)) };
             _profileList.Items.Add(row);
@@ -1048,7 +1085,8 @@ public sealed partial class MainForm
         data.SetData(ItemsClipboardFormat, json);
         data.SetText(json);
         Clipboard.SetDataObject(data, copy: true);
-        _status.Text = $"{items.Count} Zeile(n) kopiert – mit Strg+V in einem anderen Profil oder Editorfenster einfügen.";
+        _status.Text = L.T($"{items.Count} Zeile(n) kopiert – mit Strg+V in einem anderen Profil oder Editorfenster einfügen.",
+            $"{items.Count} row(s) copied – paste with Ctrl+V in another profile or editor window.");
     }
 
     private void PasteItems()
@@ -1057,7 +1095,7 @@ public sealed partial class MainForm
         var items = json == null ? null : AppConfig.ItemsFromJson(json);
         if (items is not { Count: > 0 })
         {
-            _status.Text = "In der Zwischenablage stehen keine Zeilen des Panels.";
+            _status.Text = L.T("In der Zwischenablage stehen keine Zeilen des Panels.", "The clipboard contains no panel rows.");
             return;
         }
         items.ForEach(item => item.AllProfiles = null);
@@ -1065,7 +1103,7 @@ public sealed partial class MainForm
         _config.Items.InsertRange(index, items);
         RefreshItems(index);
         Changed();
-        _status.Text = $"{items.Count} Zeile(n) eingefügt.";
+        _status.Text = L.T($"{items.Count} Zeile(n) eingefügt.", $"{items.Count} row(s) pasted.");
     }
 
     /// <summary>Kopiert die markierten Zeilen in ein oder mehrere andere Profile - an den Anfang oder ans Ende.</summary>
@@ -1074,10 +1112,10 @@ public sealed partial class MainForm
         var items = ItemsToCopy();
         if (items.Count == 0)
         {
-            _status.Text = "Zuerst Zeilen markieren (mehrere mit Strg bzw. Umschalt).";
+            _status.Text = L.T("Zuerst Zeilen markieren (mehrere mit Strg bzw. Umschalt).", "First select rows (several with Ctrl or Shift).");
             return;
         }
-        if (AskTargetProfiles($"{items.Count} Zeile(n) in Profile kopieren", withPosition: true) is not { } choice)
+        if (AskTargetProfiles(L.T($"{items.Count} Zeile(n) in Profile kopieren", $"Copy {items.Count} row(s) to profiles"), withPosition: true) is not { } choice)
         {
             return;
         }
@@ -1099,7 +1137,8 @@ public sealed partial class MainForm
                 }
             });
         }
-        _status.Text = $"{items.Count} Zeile(n) {(choice.AtStart ? "an den Anfang" : "ans Ende")} kopiert: {string.Join(", ", choice.Targets.Select(DescribeProfile))}.";
+        _status.Text = L.T($"{items.Count} Zeile(n) {(choice.AtStart ? "an den Anfang" : "ans Ende")} kopiert: {string.Join(", ", choice.Targets.Select(DescribeProfile))}.",
+            $"{items.Count} row(s) copied {(choice.AtStart ? "to the start" : "to the end")}: {string.Join(", ", choice.Targets.Select(DescribeProfile))}.");
     }
 
     /// <summary>Kopiert Felder in ein oder mehrere andere Profile.</summary>
@@ -1107,10 +1146,10 @@ public sealed partial class MainForm
     {
         if (names.Count == 0)
         {
-            _status.Text = "Zuerst Felder in der Tabelle markieren.";
+            _status.Text = L.T("Zuerst Felder in der Tabelle markieren.", "First select fields in the table.");
             return;
         }
-        if (AskTargetProfiles($"{names.Count} Feld(er) in Profile kopieren", withPosition: false) is not { } choice)
+        if (AskTargetProfiles(L.T($"{names.Count} Feld(er) in Profile kopieren", $"Copy {names.Count} field(s) to profiles"), withPosition: false) is not { } choice)
         {
             return;
         }
@@ -1128,7 +1167,7 @@ public sealed partial class MainForm
         candidates.RemoveAll(t => string.Equals(t, _profile, StringComparison.OrdinalIgnoreCase));
         if (candidates.Count == 0)
         {
-            _status.Text = "Es gibt kein weiteres Profil.";
+            _status.Text = L.T("Es gibt kein weiteres Profil.", "There is no other profile.");
             return null;
         }
         using var dialog = new Form
@@ -1137,20 +1176,24 @@ public sealed partial class MainForm
             StartPosition = FormStartPosition.CenterParent, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(12), Font = Font
         };
         var layout = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
-        layout.Controls.Add(new Label { Text = "Kopieren nach:", AutoSize = true });
+        layout.Controls.Add(new Label { Text = L.T("Kopieren nach:", "Copy to:"), AutoSize = true });
         var list = new CheckedListBox { CheckOnClick = true, IntegralHeight = false, Width = LogicalToDeviceUnits(320) };
         foreach (var candidate in candidates)
         {
-            list.Items.Add(candidate ?? StandardProfileName, candidates.Count == 1);
+            list.Items.Add(candidate ?? StandardProfileCaption, candidates.Count == 1);
         }
         list.Height = Math.Min(candidates.Count, 10) * list.ItemHeight + LogicalToDeviceUnits(6);
         layout.Controls.Add(list);
         var position = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = LogicalToDeviceUnits(320), Visible = withPosition, Margin = new Padding(3, 10, 3, 3) };
-        position.Items.AddRange(new object[] { "Ans Ende der Zeilen (vor den gemeinsamen unten)", "An den Anfang (nach den gemeinsamen oben)" });
+        position.Items.AddRange(new object[]
+        {
+            L.T("Ans Ende der Zeilen (vor den gemeinsamen unten)", "To the end of the rows (before the shared ones at the bottom)"),
+            L.T("An den Anfang (nach den gemeinsamen oben)", "To the start (after the shared ones at the top)")
+        });
         position.SelectedIndex = 0;
         layout.Controls.Add(position);
-        var accept = new Button { Text = "Kopieren", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Abbrechen", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var accept = new Button { Text = L.T("Kopieren", "Copy"), DialogResult = DialogResult.OK, AutoSize = true };
+        var cancel = new Button { Text = L.T("Abbrechen", "Cancel"), DialogResult = DialogResult.Cancel, AutoSize = true };
         var footer = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill, Margin = new Padding(0, 12, 0, 0) };
         footer.Controls.Add(cancel);
         footer.Controls.Add(accept);
@@ -1163,7 +1206,7 @@ public sealed partial class MainForm
             var targets = list.CheckedIndices.Cast<int>().Select(i => candidates[i]).ToList();
             if (targets.Count == 0)
             {
-                MessageBox.Show(dialog, "Bitte mindestens ein Profil anhaken.", AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(dialog, L.T("Bitte mindestens ein Profil anhaken.", "Please check at least one profile."), AppTitle, MessageBoxButtons.OK, MessageBoxIcon.Information);
                 continue;
             }
             return (targets, position.SelectedIndex == 1);
@@ -1180,9 +1223,9 @@ public sealed partial class MainForm
     private string SharedSuffix(ItemConfig item) => item.AllProfiles switch
     {
         null => "",
-        _ when _profile != null => "      [aus dem Standardprofil]",
-        SharedPosition.Top => "      [für alle Profile: oben]",
-        _ => "      [für alle Profile: unten]"
+        _ when _profile != null => L.T("      [aus dem Standardprofil]", "      [from the default profile]"),
+        SharedPosition.Top => L.T("      [für alle Profile: oben]", "      [for all profiles: top]"),
+        _ => L.T("      [für alle Profile: unten]", "      [for all profiles: bottom]")
     };
 
     /// <summary>Zeilenliste selbst zeichnen: im Profil die gemeinsamen Zeilen grau.</summary>
@@ -1216,7 +1259,8 @@ public sealed partial class MainForm
         {
             control.Enabled = false;
         }
-        _status.Text = $"Diese Zeile steht im Standardprofil „für alle Profile ({(item!.AllProfiles == SharedPosition.Top ? "oben" : "unten")})“ – ändern lässt sie sich nur dort.";
+        _status.Text = L.T($"Diese Zeile steht im Standardprofil „für alle Profile ({(item!.AllProfiles == SharedPosition.Top ? "oben" : "unten")})“ – ändern lässt sie sich nur dort.",
+            $"This row is set in the default profile \"for all profiles ({(item!.AllProfiles == SharedPosition.Top ? "top" : "bottom")})\" – it can only be changed there.");
     }
 
     /// <summary>Markierte Zeilen des Standardprofils fuer alle Profile oben bzw. unten setzen - oder die Markierung entfernen.</summary>
@@ -1224,13 +1268,14 @@ public sealed partial class MainForm
     {
         if (_profile != null)
         {
-            _status.Text = "Zeilen für alle Profile werden im Standardprofil festgelegt – oben in der Leiste „Standardprofil“ wählen.";
+            _status.Text = L.T("Zeilen für alle Profile werden im Standardprofil festgelegt – oben in der Leiste „Standardprofil“ wählen.",
+                $"Rows for all profiles are set in the default profile – choose \"{StandardProfileCaption}\" in the toolbar at the top.");
             return;
         }
         var indices = SelectedItemsWithBlocks();
         if (indices.Count == 0)
         {
-            _status.Text = "Zuerst Zeilen markieren (mehrere mit Strg bzw. Umschalt).";
+            _status.Text = L.T("Zuerst Zeilen markieren (mehrere mit Strg bzw. Umschalt).", "First select rows (several with Ctrl or Shift).");
             return;
         }
         foreach (var index in indices)
@@ -1240,8 +1285,9 @@ public sealed partial class MainForm
         RefreshItems(indices[0]);
         Changed();
         _status.Text = position == null
-            ? $"{indices.Count} Zeile(n) gelten nicht mehr für alle Profile."
-            : $"{indices.Count} Zeile(n) stehen jetzt in jedem Profil mit eigenen Zeilen {(position == SharedPosition.Top ? "oben" : "unten")}.";
+            ? L.T($"{indices.Count} Zeile(n) gelten nicht mehr für alle Profile.", $"{indices.Count} row(s) no longer apply to all profiles.")
+            : L.T($"{indices.Count} Zeile(n) stehen jetzt in jedem Profil mit eigenen Zeilen {(position == SharedPosition.Top ? "oben" : "unten")}.",
+                $"{indices.Count} row(s) now appear at the {(position == SharedPosition.Top ? "top" : "bottom")} of every profile with its own rows.");
     }
 
     /// <summary>Uebertraegt Felder (Name, Value, Bezeichnung) in ein anderes Profil; bei gleichem Namen wird gefragt.</summary>
@@ -1249,7 +1295,7 @@ public sealed partial class MainForm
     {
         if (names.Count == 0)
         {
-            _status.Text = "Zuerst Felder in der Tabelle markieren.";
+            _status.Text = L.T("Zuerst Felder in der Tabelle markieren.", "First select fields in the table.");
             return;
         }
         var targetFields = (target == null ? _root : _root.WithProfile(target) ?? _root).Fields;
@@ -1258,7 +1304,8 @@ public sealed partial class MainForm
         if (clashes.Count > 0)
         {
             var answer = MessageBox.Show(this,
-                $"In {DescribeProfile(target)} gibt es diese Felder schon mit anderem Wert: {string.Join(", ", clashes)}\r\n\r\nJa\t\t= ersetzen\r\nNein\t\t= überspringen\r\nAbbrechen\t= nichts kopieren",
+                L.T($"In {DescribeProfile(target)} gibt es diese Felder schon mit anderem Wert: {string.Join(", ", clashes)}\r\n\r\nJa\t\t= ersetzen\r\nNein\t\t= überspringen\r\nAbbrechen\t= nichts kopieren",
+                    $"These fields already exist in {DescribeProfile(target)} with a different value: {string.Join(", ", clashes)}\r\n\r\nYes\t\t= replace\r\nNo\t\t= skip\r\nCancel\t\t= copy nothing"),
                 AppTitle, MessageBoxButtons.YesNoCancel, MessageBoxIcon.Question);
             if (answer == DialogResult.Cancel)
             {
@@ -1287,10 +1334,10 @@ public sealed partial class MainForm
                 copied++;
             }
         });
-        _status.Text = $"{copied} Feld(er) nach {DescribeProfile(target)} kopiert.";
+        _status.Text = L.T($"{copied} Feld(er) nach {DescribeProfile(target)} kopiert.", $"{copied} field(s) copied to {DescribeProfile(target)}.");
     }
 
-    private static string DescribeProfile(string? name) => name == null ? "das Standardprofil" : $"Profil „{name}“";
+    private static string DescribeProfile(string? name) => name == null ? L.T("das Standardprofil", "the default profile") : L.T($"Profil „{name}“", $"profile \"{name}\"");
 
     /// <summary>Aendert ein anderes Profil (oder das Standardprofil) als das gerade bearbeitete.</summary>
     private void ChangeProfile(string? target, Action<AppConfig> change)

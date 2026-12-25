@@ -337,7 +337,9 @@ public sealed class HostGroup
     public bool UsesOwnConfig => Mode != HostGroupMode.Exclude && !string.IsNullOrWhiteSpace(Config);
 
     [JsonIgnore]
-    public bool UsesProfile => Mode != HostGroupMode.Exclude && string.IsNullOrWhiteSpace(Config) && !string.IsNullOrWhiteSpace(Profile);
+    /// <remarks>"Standardprofil"/"Default profile" als Name meint das Standardprofil, kein eigenes Profil.</remarks>
+    public bool UsesProfile => Mode != HostGroupMode.Exclude && string.IsNullOrWhiteSpace(Config) && !string.IsNullOrWhiteSpace(Profile)
+                               && !ValueResolver.IsStandardProfile(Profile);
 
     /// <summary>Kein Panel nur noch ausdruecklich ("mode": "Exclude"). Eine Gruppe ohne Profil und ohne Datei bekommt das Standardprofil.</summary>
     [JsonIgnore]
@@ -377,7 +379,7 @@ public sealed class HostsConfig
 
     public const string BlacklistName = "Blacklist";
     public const string WhitelistName = "Whitelist";
-    public const string OthersName = "Alle anderen";
+    public static string OthersName => L.T("Alle anderen", "All others");
 
     /// <summary>
     /// Wandelt das fruehere Format (include/exclude samt Listendateien) in Gruppen um und leert die
@@ -447,7 +449,8 @@ public sealed class HostsConfig
         var group = FindGroup(hostNames, out var matchedBy);
         if (group is { Excludes: true })
         {
-            reason = $"steht in der Gruppe „{group.Name}“ ohne Panel (passt auf \"{matchedBy}\")";
+            reason = L.T($"steht in der Gruppe „{group.Name}“ ohne Panel (passt auf \"{matchedBy}\")",
+                $"is in the group \"{group.Name}\" without panel (matches \"{matchedBy}\")");
             return false;
         }
         reason = "";
@@ -1025,7 +1028,8 @@ public sealed class FieldMapConverter : JsonConverter<FieldMap>
         }
         if (reader.TokenType != JsonTokenType.StartObject)
         {
-            throw new JsonException("\"fields\" muss ein Objekt sein: { \"name\": \"{definition}\" }.");
+            throw new JsonException(L.T("\"fields\" muss ein Objekt sein: { \"name\": \"{definition}\" }.",
+                "\"fields\" must be an object: { \"name\": \"{definition}\" }."));
         }
         while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
         {
@@ -1287,6 +1291,15 @@ public sealed class AppConfig
     /// <summary>Eigene Anmerkungen zur Datei - der Ersatz fuer eigene Kommentare, die der Editor nicht erhalten kann.</summary>
     public string? Description { get; set; }
 
+    /// <summary>
+    /// Sprache von Meldungen, Log und eingebauten Werten (seit 2.32.0): "auto" bzw. leer = Anzeigesprache von
+    /// Windows (Deutsch, sonst Englisch), "de", "en". <c>--language</c> gewinnt.
+    /// </summary>
+    public string? Language { get; set; }
+
+    /// <summary>Setzt <see cref="Load"/> die Sprache aus "language"? Nur die exe - der Editor hat eine eigene Einstellung.</summary>
+    public static bool FollowsConfiguredLanguage { get; set; }
+
     public PanelConfig Panel { get; set; } = new();
     public FontConfig Font { get; set; } = new();
     public ColorConfig Colors { get; set; } = new();
@@ -1368,24 +1381,24 @@ public sealed class AppConfig
         new() { Section = "SYSTEM" },
         new() { Label = "Hostname", Value = "{hostname}" },
         new() { Label = "FQDN", Value = "{fqdn}" },
-        new() { Label = "Angemeldet als", Value = "{user}" },
+        new() { Label = L.T("Angemeldet als", "Logged on as"), Value = "{user}" },
         new() { Label = "IPv4", Value = "{ipv4}" },
-        new() { Label = "Subnetzmaske", Value = "{subnet}" },
-        new() { Label = "Betriebssystem", Value = "{os}" },
-        new() { Label = "OS-Version", Value = "{osversion}" },
+        new() { Label = L.T("Subnetzmaske", "Subnet mask"), Value = "{subnet}" },
+        new() { Label = L.T("Betriebssystem", "Operating system"), Value = "{os}" },
+        new() { Label = L.T("OS-Version", "OS version"), Value = "{osversion}" },
         new() { Label = "Build", Value = "{build}" },
-        new() { Label = "Architektur", Value = "{arch}" },
-        new() { Label = "Letzter Boot", Value = "{boot}" },
-        new() { Label = "Laufzeit", Value = "{uptime}" },
+        new() { Label = L.T("Architektur", "Architecture"), Value = "{arch}" },
+        new() { Label = L.T("Letzter Boot", "Last boot"), Value = "{boot}" },
+        new() { Label = L.T("Laufzeit", "Uptime"), Value = "{uptime}" },
         new() { Spacer = true },
         new() { Section = "HARDWARE" },
         new() { Label = "CPU", Value = "{cpu}" },
-        new() { Label = "Logische Kerne", Value = "{cores}" },
+        new() { Label = L.T("Logische Kerne", "Logical cores"), Value = "{cores}" },
         new() { Label = "RAM", Value = "{ram}" },
-        new() { Label = "RAM-Takt", Value = "{ramspeed}" },
+        new() { Label = L.T("RAM-Takt", "RAM speed"), Value = "{ramspeed}" },
         new() { Label = "BIOS", Value = "{bios}" },
         new() { Spacer = true },
-        new() { Section = "LAUFWERKE" },
+        new() { Section = L.T("LAUFWERKE", "DRIVES") },
         new() { Drives = true }
     };
 
@@ -1457,7 +1470,8 @@ public sealed class AppConfig
                 {
                     return (path, WallpaperChoice.Override);
                 }
-                Console.WriteLine($"Warnung: wallpaper.byResolution[{key}] '{path}' nicht gefunden - verwende das Standardbild.");
+                Console.WriteLine(L.T($"Warnung: wallpaper.byResolution[{key}] '{path}' nicht gefunden - verwende das Standardbild.",
+                    $"Warning: wallpaper.byResolution[{key}] '{path}' not found - using the default image."));
                 break;
             }
         }
@@ -1515,7 +1529,11 @@ public sealed class AppConfig
     /// Vor den Zeilen eine Kommentarliste aller Platzhalter einfuegen (fuer die Beispielkonfiguration
     /// eines Release - so ist sie immer auf dem Stand des Programms).
     /// </param>
-    public string ToJson(bool withPlaceholderList = false) => ConfigWriter.Write(this, JsonOptions, withPlaceholderList);
+    /// <remarks>Die Kommentare folgen dem eigenen "language" der Datei (exe und Editor), <c>--language</c> gewinnt.</remarks>
+    public string ToJson(bool withPlaceholderList = false) =>
+        L.Parse(Language) is { } own && !L.HasCommandLine
+            ? L.With(own, () => ConfigWriter.Write(this, JsonOptions, withPlaceholderList))
+            : ConfigWriter.Write(this, JsonOptions, withPlaceholderList);
 
     /// <summary>Enthaelt der Text Kommentare, die nicht die Standardkommentare von <see cref="ToJson"/> sind?</summary>
     public static bool HasOwnComments(string json) => ConfigWriter.HasForeignComments(json);
@@ -1570,32 +1588,36 @@ public sealed class AppConfig
         else if (config.ResolveGroupProfile() is { } profiled)
         {
             config = profiled;
-            source = $"{source} (Profil {profiled.ActiveProfile})";
+            source = L.T($"{source} (Profil {profiled.ActiveProfile})", $"{source} (profile {profiled.ActiveProfile})");
         }
         if (lockScreen)
         {
             if (config.LockScreen?.Profile?.Trim() is { Length: > 0 } wanted)
             {
-                if (wanted.Equals(ValueResolver.StandardProfileName, StringComparison.OrdinalIgnoreCase))
+                if (ValueResolver.IsStandardProfile(wanted))
                 {
                     config = file.WithoutProfiles();
-                    source = $"{source} (Sperrbildschirm: {ValueResolver.StandardProfileName})";
+                    source = L.T($"{source} (Sperrbildschirm: {ValueResolver.StandardProfileName})",
+                        $"{source} (lock screen: {ValueResolver.StandardProfileNameEnglish})");
                 }
                 else if (file.WithProfile(wanted) is { } lockProfile)
                 {
                     config = lockProfile;
-                    source = $"{source} (Sperrbildschirm: Profil {lockProfile.ActiveProfile})";
+                    source = L.T($"{source} (Sperrbildschirm: Profil {lockProfile.ActiveProfile})",
+                        $"{source} (lock screen: profile {lockProfile.ActiveProfile})");
                 }
                 else
                 {
-                    Console.WriteLine($"Warnung: lockScreen.profile '{wanted}' gibt es in dieser Datei nicht - es gilt das Profil des Rechners.");
+                    Console.WriteLine(L.T($"Warnung: lockScreen.profile '{wanted}' gibt es in dieser Datei nicht - es gilt das Profil des Rechners.",
+                        $"Warning: lockScreen.profile '{wanted}' does not exist in this file - the computer's profile applies."));
                 }
             }
         }
         else if (config.ResolveLayoutProfile(file) is { } layout)
         {
             config = layout;
-            source = $"{source} (Bildschirmanordnung: Profil {layout.ActiveProfile ?? ValueResolver.StandardProfileName})";
+            source = L.T($"{source} (Bildschirmanordnung: Profil {layout.ActiveProfile ?? ValueResolver.StandardProfileName})",
+                $"{source} (display arrangement: profile {layout.ActiveProfile ?? ValueResolver.StandardProfileNameEnglish})");
         }
         if (config.ResolveInclude() is { } note)
         {
@@ -1603,6 +1625,15 @@ public sealed class AppConfig
         }
         // Zuletzt: Gruppendatei und Profile bringen ihren eigenen "update"-Abschnitt mit.
         ApplyUpdatePolicy(config, Policy.Read());
+        if (FollowsConfiguredLanguage)
+        {
+            if (!L.IsValid(config.Language))
+            {
+                Console.WriteLine(L.T($"Warnung: language '{config.Language}' ist unbekannt - erlaubt sind auto, de, en.",
+                    $"Warning: language '{config.Language}' is unknown - allowed are auto, de, en."));
+            }
+            L.SetConfigured(config.Language);
+        }
         return (config, source);
     }
 
@@ -1612,7 +1643,7 @@ public sealed class AppConfig
         policy.ApplyTo(config.Update);
         foreach (var line in policy.Describe(withConfigPath: false))
         {
-            Console.WriteLine($"Gruppenrichtlinie: {line}");
+            Console.WriteLine(L.T($"Gruppenrichtlinie: {line}", $"Group policy: {line}"));
         }
     }
 
@@ -1636,8 +1667,9 @@ public sealed class AppConfig
                 continue;
             }
             var name = rule.Profile?.Trim();
-            Console.WriteLine($"Bildschirmanordnung: \"{rule.When}\" passt - Profil {(string.IsNullOrEmpty(name) ? ValueResolver.StandardProfileName : name)}.");
-            if (string.IsNullOrEmpty(name) || name.Equals(ValueResolver.StandardProfileName, StringComparison.OrdinalIgnoreCase))
+            Console.WriteLine(L.T($"Bildschirmanordnung: \"{rule.When}\" passt - Profil {(string.IsNullOrEmpty(name) ? ValueResolver.StandardProfileName : name)}.",
+                $"Display arrangement: \"{rule.When}\" matches - profile {(string.IsNullOrEmpty(name) ? ValueResolver.StandardProfileNameEnglish : name)}."));
+            if (string.IsNullOrEmpty(name) || ValueResolver.IsStandardProfile(name))
             {
                 if (ActiveProfile == null)
                 {
@@ -1650,7 +1682,8 @@ public sealed class AppConfig
             {
                 return string.Equals(key, ActiveProfile, StringComparison.Ordinal) ? null : file.WithProfile(key);
             }
-            Console.WriteLine($"Warnung: monitors.layouts verweist auf das Profil '{name}', das es in dieser Datei nicht gibt - Regel wird übergangen.");
+            Console.WriteLine(L.T($"Warnung: monitors.layouts verweist auf das Profil '{name}', das es in dieser Datei nicht gibt - Regel wird übergangen.",
+                $"Warning: monitors.layouts refers to the profile '{name}', which does not exist in this file - rule is skipped."));
             return null;
         }
         return null;
@@ -1690,10 +1723,12 @@ public sealed class AppConfig
         }
         if (WithProfile(group.Profile!) is { } profiled)
         {
-            Console.WriteLine($"Gruppe „{group.Name}“ (passt auf \"{matchedBy}\"): Profil {profiled.ActiveProfile}");
+            Console.WriteLine(L.T($"Gruppe „{group.Name}“ (passt auf \"{matchedBy}\"): Profil {profiled.ActiveProfile}",
+                $"Group \"{group.Name}\" (matches \"{matchedBy}\"): profile {profiled.ActiveProfile}"));
             return profiled;
         }
-        Console.WriteLine($"Warnung: Gruppe „{group.Name}“ verweist auf das Profil '{group.Profile}', das es in dieser Datei nicht gibt - verwende das Standardprofil.");
+        Console.WriteLine(L.T($"Warnung: Gruppe „{group.Name}“ verweist auf das Profil '{group.Profile}', das es in dieser Datei nicht gibt - verwende das Standardprofil.",
+            $"Warning: group \"{group.Name}\" refers to the profile '{group.Profile}', which does not exist in this file - using the default profile."));
         return null;
     }
 
@@ -1730,20 +1765,23 @@ public sealed class AppConfig
         }
         catch (Exception ex) when (IsUnavailable(ex, source))
         {
-            var problem = ex is InvalidOperationException ? "nicht lesbar" : "nicht erreichbar";
+            var problem = ex is InvalidOperationException ? L.T("nicht lesbar", "not readable") : L.T("nicht erreichbar", "not reachable");
             if (!File.Exists(cacheFile))
             {
-                Console.WriteLine($"Warnung: Konfiguration der Gruppe „{group.Name}“ '{source}' {problem} ({ex.Message}) und kein Cache vorhanden - verwende die Hauptkonfiguration.");
+                Console.WriteLine(L.T($"Warnung: Konfiguration der Gruppe „{group.Name}“ '{source}' {problem} ({ex.Message}) und kein Cache vorhanden - verwende die Hauptkonfiguration.",
+                    $"Warning: configuration of the group \"{group.Name}\" '{source}' {problem} ({ex.Message}) and no cache available - using the main configuration."));
                 return null;
             }
-            Console.WriteLine($"Warnung: Konfiguration der Gruppe „{group.Name}“ '{source}' {problem} ({ex.Message}) - verwende lokalen Cache.");
+            Console.WriteLine(L.T($"Warnung: Konfiguration der Gruppe „{group.Name}“ '{source}' {problem} ({ex.Message}) - verwende lokalen Cache.",
+                $"Warning: configuration of the group \"{group.Name}\" '{source}' {problem} ({ex.Message}) - using the local cache."));
             config = Parse(File.ReadAllText(cacheFile), source);
-            shownSource = $"{cacheFile} (Cache von {source})";
+            shownSource = L.T($"{cacheFile} (Cache von {source})", $"{cacheFile} (cache of {source})");
         }
         config.IgnoreUpdateFromInsecureSource(source);
         // Die Zuordnung hat die Hauptdatei getroffen; Listen und Gruppen der Gruppendatei gelten nicht.
         config.Hosts = new HostsConfig { OnExcluded = config.Hosts.OnExcluded };
-        Console.WriteLine($"Gruppe „{group.Name}“ (passt auf \"{matchedBy}\"): verwende {source}");
+        Console.WriteLine(L.T($"Gruppe „{group.Name}“ (passt auf \"{matchedBy}\"): verwende {source}",
+            $"Group \"{group.Name}\" (matches \"{matchedBy}\"): using {source}"));
         return (config, shownSource);
     }
 
@@ -1759,7 +1797,7 @@ public sealed class AppConfig
         Hosts.MigrateLegacyLists();
         foreach (var group in Hosts.Groups)
         {
-            group.MatchFromFile = ReadHostFile(group.MatchFile, $"Gruppe „{group.Name}“: Listen", "hosts.group", notes);
+            group.MatchFromFile = ReadHostFile(group.MatchFile, L.T($"Gruppe „{group.Name}“: Listen", $"Group \"{group.Name}\": list"), "hosts.group", notes);
         }
         return notes;
     }
@@ -1785,18 +1823,20 @@ public sealed class AppConfig
             var text = ReadSource(source);
             TryWriteCache(cacheFile, text);
             var entries = HostsConfig.ParseList(text);
-            notes.Add($"{what}-Datei: {source} ({entries.Count} Eintraege)");
+            notes.Add(L.T($"{what}-Datei: {source} ({entries.Count} Eintraege)", $"{what} file: {source} ({entries.Count} entries)"));
             return entries;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or TaskCanceledException)
         {
             if (!File.Exists(cacheFile))
             {
-                notes.Add($"Warnung: {what}-Datei '{source}' nicht erreichbar ({ex.Message}) und kein Cache vorhanden - ihre Eintraege fehlen.");
+                notes.Add(L.T($"Warnung: {what}-Datei '{source}' nicht erreichbar ({ex.Message}) und kein Cache vorhanden - ihre Eintraege fehlen.",
+                    $"Warning: {what} file '{source}' not reachable ({ex.Message}) and no cache available - its entries are missing."));
                 return new List<string>();
             }
             var entries = HostsConfig.ParseList(File.ReadAllText(cacheFile));
-            notes.Add($"Warnung: {what}-Datei '{source}' nicht erreichbar ({ex.Message}) - verwende lokalen Cache ({entries.Count} Eintraege).");
+            notes.Add(L.T($"Warnung: {what}-Datei '{source}' nicht erreichbar ({ex.Message}) - verwende lokalen Cache ({entries.Count} Eintraege).",
+                $"Warning: {what} file '{source}' not reachable ({ex.Message}) - using the local cache ({entries.Count} entries)."));
             return entries;
         }
     }
@@ -1828,18 +1868,20 @@ public sealed class AppConfig
             var json = ReadSource(source);
             // Erst pruefen, dann cachen: eine kaputte Antwort darf den letzten guten Stand nicht ersetzen.
             central = DeserializeInclude(json, source);
-            note = $"Zentrale Datei: {source}";
+            note = L.T($"Zentrale Datei: {source}", $"Central file: {source}");
             TryWriteCache(cacheFile, json);
         }
         catch (Exception ex) when (IsUnavailable(ex, source))
         {
-            var problem = ex is InvalidOperationException ? "nicht lesbar" : "nicht erreichbar";
+            var problem = ex is InvalidOperationException ? L.T("nicht lesbar", "not readable") : L.T("nicht erreichbar", "not reachable");
             if (!File.Exists(cacheFile))
             {
-                return $"Warnung: zentrale Datei '{source}' {problem} ({ex.Message}) und kein Cache vorhanden - ihre Felder und Zeilen fehlen.";
+                return L.T($"Warnung: zentrale Datei '{source}' {problem} ({ex.Message}) und kein Cache vorhanden - ihre Felder und Zeilen fehlen.",
+                    $"Warning: central file '{source}' {problem} ({ex.Message}) and no cache available - its fields and rows are missing.");
             }
             central = DeserializeInclude(File.ReadAllText(cacheFile), cacheFile);
-            note = $"Warnung: zentrale Datei '{source}' {problem} ({ex.Message}) - verwende lokalen Cache.";
+            note = L.T($"Warnung: zentrale Datei '{source}' {problem} ({ex.Message}) - verwende lokalen Cache.",
+                $"Warning: central file '{source}' {problem} ({ex.Message}) - using the local cache.");
         }
 
         foreach (var (name, definition) in central?.Fields ?? new())
@@ -1855,7 +1897,8 @@ public sealed class AppConfig
         }
         // Keine Verschachtelung: ein "includeItems" in der zentralen Datei haette nichts, worauf es zeigt.
         IncludedItems = (central?.Items ?? new()).Where(item => !item.IncludeItems).ToList();
-        return $"{note} ({central?.Fields?.Count ?? 0} Felder, {IncludedItems.Count} Zeilen)";
+        return L.T($"{note} ({central?.Fields?.Count ?? 0} Felder, {IncludedItems.Count} Zeilen)",
+            $"{note} ({central?.Fields?.Count ?? 0} fields, {IncludedItems.Count} rows)");
     }
 
     /// <summary>Wie <see cref="Load"/>, aber ohne die zentrale Datei einzumischen - so, wie die Datei selbst aussieht.</summary>
@@ -1881,7 +1924,8 @@ public sealed class AppConfig
         {
             if (announce)
             {
-                Console.WriteLine($"Gruppenrichtlinie ({fromPolicy.Scope}): Konfiguration {fromPolicy.Value}");
+                Console.WriteLine(L.T($"Gruppenrichtlinie ({fromPolicy.Scope}): Konfiguration {fromPolicy.Value}",
+                    $"Group policy ({fromPolicy.Scope}): configuration {fromPolicy.Value}"));
             }
             return fromPolicy.Value;
         }
@@ -1911,20 +1955,22 @@ public sealed class AppConfig
             }
             catch (Exception ex) when (IsUnavailable(ex, central))
             {
-                var problem = ex is InvalidOperationException ? "nicht lesbar" : "nicht erreichbar";
+                var problem = ex is InvalidOperationException ? L.T("nicht lesbar", "not readable") : L.T("nicht erreichbar", "not reachable");
                 if (File.Exists(cacheFile))
                 {
-                    Console.WriteLine($"Warnung: Konfiguration '{central}' {problem} ({ex.Message}) - verwende lokalen Cache.");
+                    Console.WriteLine(L.T($"Warnung: Konfiguration '{central}' {problem} ({ex.Message}) - verwende lokalen Cache.",
+                        $"Warning: configuration '{central}' {problem} ({ex.Message}) - using the local cache."));
                     var cached = Parse(File.ReadAllText(cacheFile), cacheFile);
                     cached.BaseDirectory = DirectoryOfSource(central);
                     if (forRun)
                     {
                         cached.IgnoreUpdateFromInsecureSource(central);
                     }
-                    return (cached, $"{cacheFile} (Cache von {central})");
+                    return (cached, L.T($"{cacheFile} (Cache von {central})", $"{cacheFile} (cache of {central})"));
                 }
-                Console.WriteLine($"Warnung: Konfiguration '{central}' {problem} ({ex.Message}) und kein Cache vorhanden - verwende Standardwerte.");
-                return (new AppConfig(), "eingebaute Standardwerte");
+                Console.WriteLine(L.T($"Warnung: Konfiguration '{central}' {problem} ({ex.Message}) und kein Cache vorhanden - verwende Standardwerte.",
+                    $"Warning: configuration '{central}' {problem} ({ex.Message}) and no cache available - using default values."));
+                return (new AppConfig(), L.T("eingebaute Standardwerte", "built-in defaults"));
             }
             if (forRun)
             {
@@ -1939,7 +1985,7 @@ public sealed class AppConfig
             return (Parse(File.ReadAllText(found), found), found);
         }
 
-        return (new AppConfig(), "eingebaute Standardwerte");
+        return (new AppConfig(), L.T("eingebaute Standardwerte", "built-in defaults"));
     }
 
     /// <summary>
@@ -2005,12 +2051,14 @@ public sealed class AppConfig
         {
             var file = Path.Combine(ExeDirectory, FileName);
             File.WriteAllText(file, config.ToJson());
-            Console.WriteLine($"Erster Start: gesetztes Wallpaper übernommen ({adoptedFrom} -> {config.Wallpaper.Path}), Konfiguration angelegt: {file}");
+            Console.WriteLine(L.T($"Erster Start: gesetztes Wallpaper übernommen ({adoptedFrom} -> {config.Wallpaper.Path}), Konfiguration angelegt: {file}",
+                $"First start: current wallpaper adopted ({adoptedFrom} -> {config.Wallpaper.Path}), configuration created: {file}"));
             return file;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Console.WriteLine($"Hinweis: Konfiguration konnte nicht neben der exe angelegt werden ({ex.Message}) - verwende Standardwerte.");
+            Console.WriteLine(L.T($"Hinweis: Konfiguration konnte nicht neben der exe angelegt werden ({ex.Message}) - verwende Standardwerte.",
+                $"Note: configuration could not be created next to the exe ({ex.Message}) - using default values."));
             return null;
         }
     }
@@ -2054,7 +2102,8 @@ public sealed class AppConfig
         }
         catch (JsonException ex)
         {
-            throw new InvalidOperationException($"Zentrale Datei '{source}' ist kein gueltiges JSON: {ex.Message}");
+            throw new InvalidOperationException(L.T($"Zentrale Datei '{source}' ist kein gueltiges JSON: {ex.Message}",
+                $"Central file '{source}' is not valid JSON: {ex.Message}"));
         }
     }
 
@@ -2070,7 +2119,8 @@ public sealed class AppConfig
         {
             return;
         }
-        Console.WriteLine($"Warnung: '{source}' wird ungesichert über http geladen - update.path und update.auto daraus werden ignoriert (https verwenden).");
+        Console.WriteLine(L.T($"Warnung: '{source}' wird ungesichert über http geladen - update.path und update.auto daraus werden ignoriert (https verwenden).",
+            $"Warning: '{source}' is loaded unsecured over http - update.path and update.auto from it are ignored (use https)."));
         Update.Path = null;
         Update.Auto = false;
     }
@@ -2091,7 +2141,8 @@ public sealed class AppConfig
         if (response.Content.Headers.ContentType?.MediaType is { } mediaType
             && mediaType.Contains("html", StringComparison.OrdinalIgnoreCase))
         {
-            throw new IOException($"Antwort ist eine HTML-Seite ({mediaType}), keine Konfigurations- oder Listendatei");
+            throw new IOException(L.T($"Antwort ist eine HTML-Seite ({mediaType}), keine Konfigurations- oder Listendatei",
+                $"Response is an HTML page ({mediaType}), not a configuration or list file"));
         }
         return response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
     }
@@ -2101,7 +2152,7 @@ public sealed class AppConfig
         try
         {
             var config = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions)
-                ?? throw new JsonException("Datei ist leer.");
+                ?? throw new JsonException(L.T("Datei ist leer.", "File is empty."));
             config.BaseDirectory = DirectoryOfSource(source);
             config.Fields ??= new();
             config.Items ??= new();
@@ -2119,7 +2170,8 @@ public sealed class AppConfig
         }
         catch (JsonException ex)
         {
-            throw new InvalidOperationException($"Konfiguration '{source}' ist kein gueltiges JSON: {ex.Message}");
+            throw new InvalidOperationException(L.T($"Konfiguration '{source}' ist kein gueltiges JSON: {ex.Message}",
+                $"Configuration '{source}' is not valid JSON: {ex.Message}"));
         }
     }
 

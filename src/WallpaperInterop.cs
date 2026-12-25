@@ -33,7 +33,7 @@ public sealed record MonitorTarget(int Number, int Left, int Top, int Width, int
     };
 
     public override string ToString() =>
-        $"Monitor {Number}{(IsPrimary ? " (primaer)" : "")}{(IsInternal ? " (eingebaut)" : "")}: {Width}x{Height}, {Dpi * 100 / 96} %";
+        $"Monitor {Number}{(IsPrimary ? L.T(" (primaer)", " (primary)") : "")}{(IsInternal ? L.T(" (eingebaut)", " (built-in)") : "")}: {Width}x{Height}, {Dpi * 100 / 96} %";
 }
 
 /// <summary>
@@ -474,7 +474,8 @@ public static class WallpaperInterop
         if (!ok)
         {
             var error = Marshal.GetLastWin32Error();
-            throw new InvalidOperationException($"SystemParametersInfo(SPI_SETDESKWALLPAPER) fehlgeschlagen (Win32-Fehlercode {error}).");
+            throw new InvalidOperationException(L.T($"SystemParametersInfo(SPI_SETDESKWALLPAPER) fehlgeschlagen (Win32-Fehlercode {error}).",
+                $"SystemParametersInfo(SPI_SETDESKWALLPAPER) failed (Win32 error code {error})."));
         }
     }
 }

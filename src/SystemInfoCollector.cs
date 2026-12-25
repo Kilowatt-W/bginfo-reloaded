@@ -32,8 +32,8 @@ public sealed record InfoLine(LineKind Kind, string Label, string Value = "", do
 [SupportedOSPlatform("windows")]
 public static class SystemInfoCollector
 {
-    public const string DefaultDriveLabel = "Laufwerk {drive}";
-    public const string DefaultDriveValue = "{used} GB / {total} GB belegt ({free} GB frei)";
+    public static string DefaultDriveLabel => L.T("Laufwerk {drive}", "Drive {drive}");
+    public static string DefaultDriveValue => L.T("{used} GB / {total} GB belegt ({free} GB frei)", "{used} GB / {total} GB used ({free} GB free)");
 
     public static List<InfoLine> Collect(AppConfig config)
     {
@@ -237,7 +237,7 @@ public static class SystemInfoCollector
                 var negate = i > 0 && condition[i - 1] == '!';
                 var left = resolver.Expand(condition[..(negate ? i - 1 : i)]).Trim();
                 var right = resolver.Expand(condition[(i + 1)..].TrimStart('=')).Trim();
-                return (right.Length == 0 ? left.Length == 0 : HostsConfig.Matches(right, left)) != negate;
+                return (right.Length == 0 ? left.Length == 0 : MatchesInAnyLanguage(right, left)) != negate;
             }
             else if (depth == 0 && c is '>' or '<')
             {
@@ -256,6 +256,54 @@ public static class SystemInfoCollector
         return value.Length > 0 && value != ValueResolver.NotAvailable;
     }
 
+    /// <summary>
+    /// Werte, die es in beiden Sprachen gibt (seit 2.32.0). Paare (deutsch, englisch) gelten in Bedingungen in beide
+    /// Richtungen; die Ja/Nein-Woerter (nur in eine Richtung) stammen aus Dateien vor 2.32.0 - seitdem liefern
+    /// {pendingreboot}, {secureboot} und {virtual} immer <c>true</c>/<c>false</c>.
+    /// </summary>
+    private static readonly (string Word, string Other, bool BothWays)[] ValueSynonyms =
+    {
+        ("Domänencontroller", "Domain controller", true),
+        ("Konsole", "Console", true),
+        ("Sonstige", "Other", true),
+        ("WLAN", "Wi-Fi", true),
+        (ValueResolver.StandardProfileName, ValueResolver.StandardProfileNameEnglish, true),
+        ("nein", "false", false),
+        ("ja", "true", false),
+        ("aktiv", "true", false),
+        ("aus", "false", false),
+        ("yes", "true", false),
+        ("no", "false", false)
+    };
+
+    /// <summary>
+    /// Vergleich für <c>=</c>/<c>!=</c> (mit * und ?): trifft das Muster selbst oder seine Fassung in der anderen
+    /// Sprache - so gilt <c>{systemtype} = Domänencontroller</c> auch, wenn der Wert englisch ist, und umgekehrt.
+    /// Ersetzt wird nur ein ganzes Wort am Anfang des Musters ("ja*" → "true*", nicht "Janus").
+    /// </summary>
+    public static bool MatchesInAnyLanguage(string pattern, string value)
+    {
+        if (HostsConfig.Matches(pattern, value))
+        {
+            return true;
+        }
+        foreach (var (word, other, bothWays) in ValueSynonyms)
+        {
+            if (StartsWithWord(pattern, word) && HostsConfig.Matches(other + pattern[word.Length..], value))
+            {
+                return true;
+            }
+            if (bothWays && StartsWithWord(pattern, other) && HostsConfig.Matches(word + pattern[other.Length..], value))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool StartsWithWord(string text, string word) =>
+        text.StartsWith(word, StringComparison.OrdinalIgnoreCase)
+        && (text.Length == word.Length || !char.IsLetter(text[word.Length]));
     /// <summary>Die erste Zahl in einem Text ("45", "45 %", "-3", "45,3 GB"), Komma oder Punkt als Dezimalzeichen. Null ohne Zahl.</summary>
     public static double? ParseNumber(string? text)
     {
