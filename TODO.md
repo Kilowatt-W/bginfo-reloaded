@@ -69,8 +69,6 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 - [ ] Mehrmonitor-Betrieb real prüfen: Zuordnung Bild ↔ Monitor, `monitors.panel = Primary`,
       unterschiedliche Auflösungen/Skalierungen, Bild je Auflösung (Testrechner hat nur einen Monitor)
 - [ ] `--watch` bei echtem Auflösungs- und Skalierungswechsel prüfen (Docking, RDP, Skalierung > 100 %)
-- [ ] Sync-Client und Git im selben Ordner: klären, ob `.git` mitsynchronisiert werden soll (Gefahr
-      von Konfliktkopien im Repository) – ggf. `.git` von der Synchronisation ausnehmen
 
 ## Erledigt
 
