@@ -26,7 +26,7 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 
 - [ ] Selbst-Update aus einem Ordner (`update.path`) im echten Betrieb prüfen: UNC-Share, Lauf aus
       dem Autostart-Task mit `update.auto`, Programmordner ohne Schreibrechte für den Benutzer
-- [ ] Editor, Reiter „Autostart und Werkzeuge“: Tooltips der vier Update-Kästchen und des
+- [ ] Editor, Reiter „Update“: Tooltips der vier Update-Kästchen und des
       Repository-Felds ansehen, Felder bedienen und speichern
 
 - [ ] Editor, Reiter „Rechner“: „Importieren…“ (anhängen/ersetzen) und „Exportieren…“ bedienen,
@@ -250,6 +250,12 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2026-12-28 Version 2.32.1: Editor – Reiter „Autostart und Werkzeuge“ aufgeteilt: neu „Update“ (Ordner, GitHub) und
+      „Betrieb“ (Inventar-Bericht, Sperrbildschirm, HTTP, Terminalserver-Modus); jeder Tooltip nennt den Namen der Option
+      in der Datei (z. B. `report.local`, abgeleitet aus dem Getter des Felds), Spaltenüberschriften der Tabellen ebenso;
+      Auflösung des Sperrbildschirms als Auswahl gängiger Auflösungen (frei überschreibbar). Abgleich aller Optionen:
+      alle im Editor, nur `configFormat` und Ecken/Rahmen/Titelschrift der Bereiche bewusst nur in der Datei
+      (openKAN 8bd7256d)
 - [x] 2026-12-25 Version 2.32.0: zweisprachig (Deutsch/Englisch) – Meldungen, Log, Hilfe, `--list-tags`, Kommentare
       der Konfiguration und Editor; Sprache aus `--language`, `language` der Konfiguration, sonst Anzeigesprache von
       Windows (Deutsch erkannt, sonst Englisch); Editor mit eigener Einstellung (nach Neustart) und Feld `language`.

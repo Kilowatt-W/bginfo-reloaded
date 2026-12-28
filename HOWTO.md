@@ -105,7 +105,16 @@ BGInfo-Reloaded-Editor.exe BGInfo-Reloaded.json      eine vorhandene Datei öffn
   oder mehrere Profile, wahlweise an den Anfang oder ans Ende; in der Feldtabelle gibt es dasselbe
   für Felder („Felder in Profile kopieren…“). Dort sind auch die Einträge „Für alle Profile: oben /
   unten“ (siehe [Profile](#profile-mehrere-konfigurationen-in-einer-datei-profiles)).
-- **Datei und Felder:** Version und Beschreibung der Datei, zentrale Datei (`include`), eigene Felder.
+- **Datei und Felder:** Version und Beschreibung der Datei, Sprache (`language`), zentrale Datei
+  (`include`), eigene Felder.
+- **Update:** Selbst-Update aus einem Ordner (`update.path` und die Kästchen darunter) und aus
+  GitHub-Releases (`update.repo`).
+- **Betrieb:** Inventar-Bericht (`report`), Sperrbildschirm (`lockScreen`, Auflösung aus einer Liste
+  gängiger Auflösungen oder frei eingetragen), Abrufe per HTTP (`http`), Terminalserver-Modus
+  (`terminalServer`).
+- **Name in der Datei:** der Tooltip jedes Eingabefelds nennt am Ende, wie die Option in der
+  Konfigurationsdatei heißt (z. B. „In der Datei: report.local“); in den Tabellen für Overlays,
+  Bereiche und Profil je Anordnung steht er an der Spaltenüberschrift (`overlays[].margin`).
 - **Autostart-Zustand:** rechts in der Fußzeile steht immer, ob der Autostart aktiv ist (grün),
   eingerichtet, aber deaktiviert (orange) oder aus (grau); ein Klick führt zum Reiter „Autostart und
   Werkzeuge“. Dort steht unter „Zustand“ alles Genauere – bei der Anmeldung, mit `--watch` und ob die
@@ -1391,6 +1400,7 @@ Ordner auf einem Share. Standardmäßig ist das aus.
   `--preview`. Ein Fehler beim Schreiben steht als Warnung im Log, der Lauf geht weiter.
 - **Die Werte stammen aus dem Benutzerkontext** – sie sind selbst gemeldet und nicht
   manipulationssicher. Für Sicherheits- oder Compliance-Entscheidungen eigene Messungen verwenden.
+- Im Editor stehen alle Einstellungen im Reiter „Betrieb“, Abschnitt „Inventar-Bericht“.
 - Zum Ausprobieren: `BGInfo-Reloaded.exe --export-inventory bericht.json --config …` bzw. im Editor
   „Bericht dieses Rechners speichern…“.
 
@@ -1504,7 +1514,7 @@ Das legt den Task „BGInfo-Reloaded - Lockscreen“ an: als SYSTEM, beim System
 - Die Konfiguration muss für das Computerkonto lesbar sein (Share-Rechte für „Domänencomputer“).
 - Log des Tasks: `%SystemRoot%\System32\config\systemprofile\AppData\Local\BGInfo-Reloaded\bginfo.log`.
 - Ausprobieren ohne Administratorrechte: `BGInfo-Reloaded.exe --lockscreen --preview sperr.png`
-  rendert nur in eine Datei. Im Editor: Reiter „Autostart und Werkzeuge“, Abschnitt „Sperrbildschirm“.
+  rendert nur in eine Datei. Im Editor: Reiter „Betrieb“, Abschnitt „Sperrbildschirm“.
 
 ## Terminalserver-Modus (`--register-service`)
 
@@ -1545,7 +1555,7 @@ nicht – erst beim nächsten Wiederverbinden oder im nächsten Intervall.
 ### Was im Terminalserver-Modus abgeschaltet ist
 
 Solange der Dienst eingerichtet ist, ist alles abgeschaltet, was Benutzer sonst je Sitzung einrichten – außer es
-wird in `terminalServer` erlaubt (im Editor: Reiter „Autostart und Werkzeuge“, Abschnitt „Terminalserver-Modus“):
+wird in `terminalServer` erlaubt (im Editor: Reiter „Betrieb“, Abschnitt „Terminalserver-Modus“):
 
 ```jsonc
 "terminalServer": {
@@ -1671,7 +1681,7 @@ Was aus dem Ordner geholt wird:
 Alle Dateien landen neben der exe (die aus `backgrounds\` im gleichnamigen Unterordner). Lokal
 neuere Dateien werden nicht überschrieben, und nichts wird gelöscht. Eine geholte Konfiguration gilt
 ab dem nächsten Lauf – die Datei im Ordner sollte denselben `update`-Abschnitt enthalten, sonst
-endet der Abgleich mit ihr. Im Editor stehen die Schalter im Reiter „Autostart und Werkzeuge“; die
+endet der Abgleich mit ihr. Im Editor stehen die Schalter im Reiter „Update“; die
 betroffenen Dateien zeigt jedes Kästchen als Tooltip.
 
 ```
@@ -1729,7 +1739,7 @@ Repository dieses Programms:
 "update": { "repo": "https://github.com/Kilowatt-W/bginfo-reloaded" }   // "" = kein Update aus GitHub
 ```
 
-**Im Editor:** im Reiter „Autostart und Werkzeuge“ steht neben dem Feld „GitHub-Repository“ ein
+**Im Editor:** im Reiter „Update“ steht neben dem Feld „GitHub-Repository“ ein
 Knopf mit Sync-Symbol. Er prüft das neueste Release sofort, holt bei Bedarf Programm und Editor,
 zeigt die Ausgabe und bietet bei aktualisiertem Editor den Neustart an. „Vorgabe“ trägt die
 Adresse oben wieder ein. Der Knopf „Aktualisieren“ in der Leiste nimmt denselben Weg, wenn kein

@@ -113,8 +113,16 @@ The tabs and buttons (German labels in parentheses):
   profiles, at the start or at the end; the field table has the same for fields (“Felder in Profile
   kopieren…”). The context menu also has “Für alle Profile: oben / unten” (see
   [Profiles](#profiles-several-configurations-in-one-file-profiles)).
-- **File and fields (Datei und Felder):** version and description of the file, central file
-  (`include`), custom fields.
+- **File and fields (Datei und Felder):** version and description of the file, language
+  (`language`), central file (`include`), custom fields.
+- **Update:** self-update from a folder (`update.path` and the checkboxes below it) and from GitHub
+  releases (`update.repo`).
+- **Operations (Betrieb):** inventory report (`report`), lock screen (`lockScreen`, resolution from a
+  list of common resolutions or entered freely), requests via HTTP (`http`), terminal server mode
+  (`terminalServer`).
+- **Name in the file:** the tooltip of every input field ends with the name of the option in the
+  configuration file (e.g. “In the file: report.local”); in the tables for overlays, zones and
+  profile per arrangement it is on the column header (`overlays[].margin`).
 - **Autostart state:** the right side of the status bar always shows whether autostart is active
   (green), set up but disabled (orange) or off (grey); a click opens the tab “Autostart und
   Werkzeuge”. There, “Zustand” (state) shows the details – at logon, with `--watch` and whether the
@@ -1394,8 +1402,9 @@ share. It is off by default.
   `--preview`. An error while writing is logged as a warning; the run continues.
 - **The values come from the user context** – they are self-reported and not tamper-proof. Use
   measurements of your own for security or compliance decisions.
-- To try it: `BGInfo-Reloaded.exe --export-inventory report.json --config …`, or "Bericht dieses
-  Rechners speichern…" in the editor.
+- In the editor all settings are on the tab “Operations (Betrieb)”, section “Inventory report”.
+- To try it: `BGInfo-Reloaded.exe --export-inventory report.json --config …`, or "Save this
+  computer's report…" in the editor.
 
 **Structure (JSON, schema 2)** – fields are only added; if a meaning changes, `schema` goes up:
 
@@ -1460,7 +1469,7 @@ BGInfo-Reloaded.exe --toggle       toggle, then a short message (start menu shor
   `--watch`, only the next run after the duration shows the panel again.
 - Pass the same configuration as the autostart with `--config` (the shortcut from
   `--register-shortcut` does that by itself).
-- In the editor: tab “Autostart und Werkzeuge” → “Panel auf diesem Rechner ausblenden” / “wieder einblenden”.
+- In the editor: tab “Autostart and tools (Autostart und Werkzeuge)” → “Panel auf diesem Rechner ausblenden” / “wieder einblenden”.
 
 **Automatically during presentations:** with `"panel": { "hideInPresentation": true }` the panel is
 left out while Windows is in presentation mode or a full-screen application is running (e.g. a slide
@@ -1506,7 +1515,7 @@ This creates the task "BGInfo-Reloaded - Lockscreen": as SYSTEM, at system start
   Computers").
 - Log of the task: `%SystemRoot%\System32\config\systemprofile\AppData\Local\BGInfo-Reloaded\bginfo.log`.
 - Try it without administrator rights: `BGInfo-Reloaded.exe --lockscreen --preview lock.png` only
-  renders into a file. In the editor: tab "Autostart und Werkzeuge", section "Sperrbildschirm".
+  renders into a file. In the editor: tab "Operations (Betrieb)", section "Lock screen (Sperrbildschirm)".
 
 ## Terminal server mode (`--register-service`)
 
@@ -1546,7 +1555,7 @@ only at the next reconnect or in the next interval.
 ### What is switched off in terminal server mode
 
 As long as the service is set up, everything users would otherwise set up per session is switched off – unless it
-is allowed in `terminalServer` (in the editor: tab “Autostart und Werkzeuge”, section “Terminalserver-Modus”):
+is allowed in `terminalServer` (in the editor: tab “Operations (Betrieb)”, section “Terminal server mode (Terminalserver-Modus)”):
 
 ```jsonc
 "terminalServer": {
@@ -1672,7 +1681,7 @@ What is fetched from the folder:
 All files end up next to the exe (those from `backgrounds\` in the subfolder of the same name).
 Locally newer files are not overwritten, and nothing is deleted. A fetched configuration applies
 from the next run – the file in the folder should contain the same `update` section, otherwise the
-synchronisation ends with it. In the editor the switches are on the tab “Autostart und Werkzeuge”;
+synchronisation ends with it. In the editor the switches are on the tab “Update”;
 every checkbox shows the affected files as a tooltip.
 
 ```
@@ -1727,7 +1736,7 @@ the repository of this program:
 "update": { "repo": "https://github.com/Kilowatt-W/bginfo-reloaded" }   // "" = no update from GitHub
 ```
 
-**In the editor:** on the tab “Autostart und Werkzeuge” a button with a sync symbol sits next to
+**In the editor:** on the tab “Update” a button with a sync symbol sits next to
 the field “GitHub-Repository”. It checks the latest release immediately, fetches program and editor
 if needed, shows the output and offers a restart if the editor was updated. “Vorgabe” (default)
 enters the address above again. The toolbar button “Aktualisieren” takes the same route if no

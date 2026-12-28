@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Text;
+using System.Runtime.CompilerServices;
+using System.Text.RegularExpressions;
 
 namespace BgInfoReloaded.Editor;
 
@@ -163,9 +165,12 @@ public sealed partial class MainForm : Form
         var hostsPage = BuildHostsTab();
         tabs.TabPages.Add(hostsPage);
         tabs.TabPages.Add(BuildFieldsTab());
+        tabs.TabPages.Add(BuildUpdateTab());
+        tabs.TabPages.Add(BuildOperationsTab());
         var toolsPage = BuildToolsTab();
         tabs.TabPages.Add(toolsPage);
         SetUpAutostartLabel(tabs, toolsPage);
+        ApplyOptionKeys();
         _hostLabel.Click += (_, _) => tabs.SelectedTab = hostsPage;
         tabs.SelectedIndexChanged += (_, _) =>
         {
@@ -790,7 +795,7 @@ public sealed partial class MainForm : Form
         Row(table, L.T("Abstand zum Bildschirmrand", "Distance to the screen edge"), Number(0, 2000, () => _config.Panel.Margin, v => _config.Panel.Margin = (int)v));
         Row(table, L.T("Innenabstand", "Padding"), Number(0, 500, () => _config.Panel.Padding, v => _config.Panel.Padding = (int)v));
         // Gesamt-Deckkraft: Schieberegler und Zahlenfeld, beide verbunden.
-        var opacityBar = new TrackBar { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 1, LargeChange = 10, Width = 260, AutoSize = false, Height = LogicalToDeviceUnits(30) };
+        var opacityBar = Key(new TrackBar { Minimum = 0, Maximum = 100, TickFrequency = 10, SmallChange = 1, LargeChange = 10, Width = 260, AutoSize = false, Height = LogicalToDeviceUnits(30) }, "panel.opacity");
         var opacityBox = Number(0, 100, () => _config.Panel.Opacity, v => _config.Panel.Opacity = (int)v);
         opacityBox.Width = 70;
         _loaders.Add(() => opacityBar.Value = Math.Clamp(_config.Panel.Opacity, 0, 100));
@@ -882,7 +887,7 @@ public sealed partial class MainForm : Form
             }));
 
         Heading(table, L.T("Schrift", "Font"));
-        var family = new ComboBox { Width = 260, DropDownStyle = ComboBoxStyle.DropDown };
+        var family = Key(new ComboBox { Width = 260, DropDownStyle = ComboBoxStyle.DropDown }, "font.family");
         using (var installed = new InstalledFontCollection())
         {
             family.Items.AddRange(installed.Families.Select(f => (object)f.Name).ToArray());
@@ -948,9 +953,10 @@ public sealed partial class MainForm : Form
                 + (unknownCulture ? L.T($"\r\nSprache „{_config.Format.Culture}“ ist unbekannt – es gilt die neutrale Schreibweise.", $"\r\nLanguage “{_config.Format.Culture}” is unknown – the neutral notation applies.") : "");
         }
         // Auswahlfeld mit Vorschlaegen, frei ueberschreibbar.
-        ComboBox FormatCombo(string[] suggestions, Func<string> get, Action<string> set)
+        ComboBox FormatCombo(string[] suggestions, Func<string> get, Action<string> set,
+            [CallerArgumentExpression(nameof(get))] string? getExpression = null)
         {
-            var combo = new ComboBox { Width = 260, DropDownStyle = ComboBoxStyle.DropDown };
+            var combo = Key(new ComboBox { Width = 260, DropDownStyle = ComboBoxStyle.DropDown }, OptionKeyFrom(getExpression));
             combo.Items.AddRange(suggestions);
             _loaders.Add(() => combo.Text = get());
             combo.TextChanged += (_, _) =>
@@ -1877,17 +1883,13 @@ public sealed partial class MainForm : Form
 
     /// <summary>
     /// Alles, was BGInfo-Reloaded.exe ueber Schalter kann und nicht in der Konfigurationsdatei steht:
-    /// Autostart-Tasks, Vorschau in eine Datei, Log.
+    /// Autostart-Tasks, Vorschau in eine Datei, Log. Update und Betrieb (report, lockScreen, http,
+    /// terminalServer) haben eigene Reiter.
     /// </summary>
     private TabPage BuildToolsTab()
     {
         var table = NewFormTable();
-        Button Action(string text, Action action)
-        {
-            var button = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6, 3, 6, 3) };
-            button.Click += (_, _) => action();
-            return button;
-        }
+        Button Action(string text, Action action) => ActionButton(text, action);
 
         Heading(table, L.T("Autostart für den angemeldeten Benutzer", "Autostart for the signed-in user"));
         Row(table, L.T("Zustand", "Status"), BuildAutostartStatus());
@@ -1913,6 +1915,31 @@ public sealed partial class MainForm : Form
         Row(table, "", Hint(L.T("Die Tasks gelten für den Benutzer, der sie einrichtet, und laufen in dessen Sitzung – auf den Zielrechnern\r\nmuss das je Benutzer geschehen (z. B. per Anmeldeskript: BGInfo-Reloaded.exe --register-task).",
             "The tasks apply to the user who sets them up and run in that user's session – on the target computers\r\nthis must be done per user (e.g. via a logon script: BGInfo-Reloaded.exe --register-task).")));
 
+        Heading(table, L.T("Werkzeuge", "Tools"));
+        Row(table, "", Action(L.T("Vorschau als Bilddatei speichern…", "Save preview as image file…"), () =>
+        {
+            using var dialog = new SaveFileDialog { Filter = L.T("PNG-Bild (*.png)|*.png|JPEG-Bild (*.jpg)|*.jpg", "PNG image (*.png)|*.png|JPEG image (*.jpg)|*.jpg"), FileName = L.T("vorschau.png", "preview.png") };
+            if (dialog.ShowDialog(this) == DialogResult.OK && ((!_dirty && _path != null) || Save(false)))
+            {
+                RunTool($"--preview \"{dialog.FileName}\" --config \"{_path}\"", L.T($"Vorschau gespeichert: {dialog.FileName}", $"Preview saved: {dialog.FileName}"));
+            }
+        }));
+        Row(table, "", Action(L.T("Panel auf diesem Rechner ausblenden (bis „Einblenden“ oder zur nächsten Anmeldung)", "Hide the panel on this computer (until “Show” or the next sign-in)"), () =>
+            RunTool("--hide" + (_path != null ? $" --config \"{_path}\"" : ""), L.T("Panel ausgeblendet.", "Panel hidden."))));
+        Row(table, "", Action(L.T("Panel wieder einblenden", "Show the panel again"), () =>
+            RunTool("--show" + (_path != null ? $" --config \"{_path}\"" : ""), L.T("Panel eingeblendet.", "Panel shown."))));
+        Row(table, "", Action(L.T("Logdatei öffnen", "Open log file"), () => OpenWithShell(RunLog.LogFile)));
+        Row(table, "", Action(L.T("Ordner mit Log, Cache und erzeugten Bildern öffnen", "Open folder with log, cache and generated images"), () => OpenWithShell(WallpaperState.StateDirectory)));
+        Row(table, "", Hint(L.T("„Jetzt anwenden“ in der Symbolleiste setzt das Wallpaper sofort. Das Update selbst (--update, --update-source) und\r\n--list-tags gibt es nur auf der Kommandozeile; die Platzhalter zeigt der Reiter Inhalt.",
+            "“Apply now” in the toolbar sets the wallpaper immediately. The update itself (--update, --update-source) and\r\n--list-tags are only available on the command line; the Content tab shows the placeholders.")));
+
+        return ScrollPage(L.T("Autostart und Werkzeuge", "Autostart and tools"), table);
+    }
+
+    /// <summary>Reiter "Update": Selbst-Update aus einem Ordner und aus GitHub-Releases.</summary>
+    private TabPage BuildUpdateTab()
+    {
+        var table = NewFormTable();
         Heading(table, L.T("Selbst-Update aus einem Ordner", "Self-update from a folder"));
         // Was die Gruppenrichtlinie vorgibt, zeigt das Feld gesperrt mit ihrem Wert; der Wert der Datei bleibt
         // unberuehrt (gesperrte Felder rufen ihren Setter nie auf).
@@ -1938,9 +1965,10 @@ public sealed partial class MainForm : Form
             browseUpdate.Enabled = false;
             _tips.SetToolTip(updatePath, L.T($"Vorgegeben per Gruppenrichtlinie ({_policy.UpdatePath.Scope}) – der Ordner aus der Datei gilt nicht.", $"Set by group policy ({_policy.UpdatePath.Scope}) – the folder from the file does not apply."));
         }
-        CheckBox PolicyCheck(string text, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set)
+        CheckBox PolicyCheck(string text, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set,
+            [CallerArgumentExpression(nameof(get))] string? getExpression = null)
         {
-            var box = Check(text, () => policy?.Value ?? get(), set);
+            var box = Check(text, () => policy?.Value ?? get(), set, getExpression);
             if (policy != null)
             {
                 box.Enabled = false;
@@ -1951,9 +1979,10 @@ public sealed partial class MainForm : Form
         Row(table, "", PolicyCheck(L.T("Bei jedem Lauf prüfen und Neueres von selbst holen", "Check on every run and fetch anything newer automatically"), _policy.UpdateAuto, () => _config.Update.Auto, v => _config.Update.Auto = v));
 
         // Was geholt wird - die genauen Dateien stehen im Tooltip jedes Kaestchens.
-        CheckBox UpdateOption(string text, string files, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set)
+        CheckBox UpdateOption(string text, string files, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set,
+            [CallerArgumentExpression(nameof(get))] string? getExpression = null)
         {
-            var box = PolicyCheck(text, policy, get, set);
+            var box = PolicyCheck(text, policy, get, set, getExpression);
             _tips.SetToolTip(box, files);
             return box;
         }
@@ -1997,6 +2026,15 @@ public sealed partial class MainForm : Form
         Row(table, L.T("GitHub-Repository", "GitHub repository"), repoRow);
         Row(table, "", Hint(L.T("Wird nur auf Aufruf benutzt – mit dem Knopf daneben, mit „Aktualisieren“ in der Leiste (wenn oben kein Ordner\r\neingetragen ist) oder mit BGInfo-Reloaded.exe --update – nie automatisch. Ein privates Repository ist ohne Anmeldung nicht erreichbar.",
             "Used only on request – with the button next to it, with “Update” in the toolbar (if no folder is entered\r\nabove) or with BGInfo-Reloaded.exe --update – never automatically. A private repository cannot be reached without sign-in.")));
+
+        return ScrollPage(L.T("Update", "Update"), table);
+    }
+
+    /// <summary>Reiter "Betrieb": Inventar-Bericht, Sperrbildschirm, Abrufe per HTTP, Terminalserver-Modus.</summary>
+    private TabPage BuildOperationsTab()
+    {
+        var table = NewFormTable();
+        Button Action(string text, Action action) => ActionButton(text, action);
 
         Heading(table, L.T("Inventar-Bericht", "Inventory report"));
         var reportLocal = Check(L.T("Bei jedem Lauf lokal ablegen (für einen Inventar-Agent)", "Store locally on every run (for an inventory agent)"), () => _config.Report.Local, v => _config.Report.Local = v);
@@ -2044,12 +2082,28 @@ public sealed partial class MainForm : Form
         });
         lockProfile.PlaceholderText = L.T("leer = Profil des Rechners", "empty = the computer's profile");
         Row(table, L.T("Profil", "Profile"), lockProfile);
-        var lockResolution = TextField(() => _config.LockScreen?.Resolution ?? "1920x1080", v =>
+        // Gaengige Aufloesungen zur Auswahl; das Feld bleibt beschreibbar, damit andere Werte aus der Datei erhalten bleiben.
+        var lockResolution = Key(new ComboBox { DropDownStyle = ComboBoxStyle.DropDown, Width = 140 }, "lockScreen.resolution");
+        lockResolution.Items.AddRange(CommonResolutions);
+        _loaders.Add(() => lockResolution.Text = _config.LockScreen?.Resolution ?? "1920x1080");
+        void StoreLockResolution()
         {
+            if (_loading)
+            {
+                return;
+            }
             _config.LockScreen ??= new LockScreenConfig();
-            _config.LockScreen.Resolution = string.IsNullOrWhiteSpace(v) ? "1920x1080" : v.Trim();
-        });
-        lockResolution.Width = 110;
+            var text = lockResolution.Text.Trim();
+            _config.LockScreen.Resolution = text.Length == 0 ? "1920x1080" : text;
+            Changed();
+        }
+        lockResolution.TextChanged += (_, _) => StoreLockResolution();
+        lockResolution.SelectedIndexChanged += (_, _) => StoreLockResolution();
+        var screen = Screen.PrimaryScreen?.Bounds.Size;
+        _tips.SetToolTip(lockResolution, L.T("Breite x Höhe in Pixeln, in der das Sperrbild gerendert wird – auswählen oder eintragen (z. B. 1920x1080)."
+                + (screen is { } own ? $"\r\nBildschirm dieses Rechners: {own.Width}x{own.Height}" : ""),
+            "Width x height in pixels at which the lock screen image is rendered – choose or enter (e.g. 1920x1080)."
+                + (screen is { } own2 ? $"\r\nScreen of this computer: {own2.Width}x{own2.Height}" : "")));
         Row(table, L.T("Auflösung", "Resolution"), lockResolution);
         Row(table, L.T("Skalierung in %", "Scaling in %"), Number(50, 500, () => _config.LockScreen?.Scaling ?? 100, v =>
         {
@@ -2109,25 +2163,18 @@ public sealed partial class MainForm : Form
             "Set up as administrator: BGInfo-Reloaded.exe --register-service --config <file>   ·   remove: --unregister-service\r\n" +
             "As long as the service is set up, the checkboxes above apply; unchecked, the respective feature is switched off.")));
 
-        Heading(table, L.T("Werkzeuge", "Tools"));
-        Row(table, "", Action(L.T("Vorschau als Bilddatei speichern…", "Save preview as image file…"), () =>
-        {
-            using var dialog = new SaveFileDialog { Filter = L.T("PNG-Bild (*.png)|*.png|JPEG-Bild (*.jpg)|*.jpg", "PNG image (*.png)|*.png|JPEG image (*.jpg)|*.jpg"), FileName = L.T("vorschau.png", "preview.png") };
-            if (dialog.ShowDialog(this) == DialogResult.OK && ((!_dirty && _path != null) || Save(false)))
-            {
-                RunTool($"--preview \"{dialog.FileName}\" --config \"{_path}\"", L.T($"Vorschau gespeichert: {dialog.FileName}", $"Preview saved: {dialog.FileName}"));
-            }
-        }));
-        Row(table, "", Action(L.T("Panel auf diesem Rechner ausblenden (bis „Einblenden“ oder zur nächsten Anmeldung)", "Hide the panel on this computer (until “Show” or the next sign-in)"), () =>
-            RunTool("--hide" + (_path != null ? $" --config \"{_path}\"" : ""), L.T("Panel ausgeblendet.", "Panel hidden."))));
-        Row(table, "", Action(L.T("Panel wieder einblenden", "Show the panel again"), () =>
-            RunTool("--show" + (_path != null ? $" --config \"{_path}\"" : ""), L.T("Panel eingeblendet.", "Panel shown."))));
-        Row(table, "", Action(L.T("Logdatei öffnen", "Open log file"), () => OpenWithShell(RunLog.LogFile)));
-        Row(table, "", Action(L.T("Ordner mit Log, Cache und erzeugten Bildern öffnen", "Open folder with log, cache and generated images"), () => OpenWithShell(WallpaperState.StateDirectory)));
-        Row(table, "", Hint(L.T("„Jetzt anwenden“ in der Symbolleiste setzt das Wallpaper sofort. Das Update selbst (--update, --update-source) und\r\n--list-tags gibt es nur auf der Kommandozeile; die Platzhalter zeigt der Reiter Inhalt.",
-            "“Apply now” in the toolbar sets the wallpaper immediately. The update itself (--update, --update-source) and\r\n--list-tags are only available on the command line; the Content tab shows the placeholders.")));
+        return ScrollPage(L.T("Betrieb", "Operations"), table);
+    }
 
-        return ScrollPage(L.T("Autostart und Werkzeuge", "Autostart and tools"), table);
+    /// <summary>Auswahl fuer lockScreen.resolution (HD, WXGA, HD+, Full HD, WUXGA, QHD, WQXGA, UWQHD, 4K).</summary>
+    private static readonly object[] CommonResolutions =
+        { "1280x720", "1366x768", "1600x900", "1920x1080", "1920x1200", "2560x1440", "2560x1600", "3440x1440", "3840x2160" };
+
+    private static Button ActionButton(string text, Action action)
+    {
+        var button = new Button { Text = text, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Padding = new Padding(6, 3, 6, 3) };
+        button.Click += (_, _) => action();
+        return button;
     }
 
     /// <summary>Fuehrt BGInfo-Reloaded.exe neben dem Editor mit den Argumenten aus und meldet das Ergebnis in der Fusszeile.</summary>
@@ -2166,6 +2213,71 @@ public sealed partial class MainForm : Form
         catch (Exception ex)
         {
             _status.Text = L.T($"Öffnen fehlgeschlagen: {ex.Message}", $"Opening failed: {ex.Message}");
+        }
+    }
+
+    // ------------------------------------------------------------------ Namen der Optionen in der Datei
+
+    /// <summary>Eingabefeld -> Name der Option in der Konfigurationsdatei (z. B. report.local); ApplyOptionKeys haengt ihn an den Tooltip.</summary>
+    private readonly List<(Control Control, string Key)> _optionKeys = new();
+
+    private static readonly Regex ConfigPathPattern = new(@"_config\.([A-Z]\w*(?:\??\.[A-Z]\w*)*)", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Name der Option aus dem Getter eines Eingabefelds: "() => _config.LockScreen?.Profile ?? """ wird zu
+    /// "lockScreen.profile" (camelCase wie AppConfig.JsonOptions). Ohne _config.… im Getter null.
+    /// </summary>
+    internal static string? OptionKeyFrom(string? getter)
+    {
+        var match = getter == null ? null : ConfigPathPattern.Match(getter);
+        if (match is not { Success: true })
+        {
+            return null;
+        }
+        return string.Join(".", match.Groups[1].Value.Replace("?", "").Split('.').Select(part => char.ToLowerInvariant(part[0]) + part[1..]));
+    }
+
+    private T Key<T>(T control, string? key) where T : Control
+    {
+        if (!string.IsNullOrEmpty(key))
+        {
+            _optionKeys.Add((control, key));
+        }
+        return control;
+    }
+
+    /// <summary>Haengt an den Tooltip jedes Eingabefelds an, wie die Option in der Datei heisst - nach dem Aufbau aller Reiter.</summary>
+    private void ApplyOptionKeys()
+    {
+        // Die Felder der Zeilen im Reiter Inhalt gelten je Eintrag von "items".
+        Key(_itemLabel, "items[].label / section / block");
+        Key(_itemValue, "items[].value / qr / image");
+        Key(_itemSplit, "items[].split");
+        Key(_itemBar, "items[].bar");
+        Key(_itemHide, "items[].hideIfEmpty");
+        Key(_itemSeparator, "items[].separator");
+        Key(_itemQrSize, "items[].size");
+        Key(_itemUrlEncode, "items[].urlEncode");
+        Key(_itemImageHeight, "items[].height");
+        Key(_itemImageAlign, "items[].align");
+        Key(_itemOnlyOn, "items[].onlyOn");
+        Key(_itemNotOn, "items[].notOn");
+        Key(_itemWhen, "items[].when");
+        Key(_itemColorWhen, "items[].colorWhen");
+        // Tabellen: die Spalten heissen wie die Eigenschaften in der Datei - der Name steht im Tooltip der Spaltenueberschrift.
+        foreach (var (grid, prefix) in new[] { (_overlays, "overlays[]"), (_zones, "zones[]"), (_layouts, "monitors.layouts[]") })
+        {
+            foreach (DataGridViewColumn column in grid.Columns)
+            {
+                var line = L.T($"In der Datei: {prefix}.{column.Name}", $"In the file: {prefix}.{column.Name}");
+                column.ToolTipText = string.IsNullOrEmpty(column.ToolTipText) ? line : column.ToolTipText + "\r\n\r\n" + line;
+            }
+        }
+        foreach (var (control, key) in _optionKeys)
+        {
+            var tip = _tips.GetToolTip(control);
+            var line = L.T($"In der Datei: {key}", $"In the file: {key}");
+            _tips.SetToolTip(control, string.IsNullOrEmpty(tip) ? line : tip + "\r\n\r\n" + line);
         }
     }
 
@@ -2217,9 +2329,10 @@ public sealed partial class MainForm : Form
 
     private static Label Hint(string text) => new() { Text = text, AutoSize = true, ForeColor = SystemColors.GrayText };
 
-    private NumericUpDown Number(decimal min, decimal max, Func<decimal> get, Action<decimal> set, int decimals = 0)
+    private NumericUpDown Number(decimal min, decimal max, Func<decimal> get, Action<decimal> set, int decimals = 0,
+        [CallerArgumentExpression(nameof(get))] string? getExpression = null)
     {
-        var box = new NumericUpDown { Minimum = min, Maximum = max, DecimalPlaces = decimals, Width = 110 };
+        var box = Key(new NumericUpDown { Minimum = min, Maximum = max, DecimalPlaces = decimals, Width = 110 }, OptionKeyFrom(getExpression));
         _loaders.Add(() => box.Value = Math.Clamp(get(), min, max));
         box.ValueChanged += (_, _) =>
         {
@@ -2244,9 +2357,11 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>Schieberegler mit Klartext daneben - fuer Werte, die man am besten nach Augenmass an der Vorschau einstellt.</summary>
-    private Control Slider(int min, int max, int step, Func<int, string> describe, Func<int> get, Action<int> set)
+    private Control Slider(int min, int max, int step, Func<int, string> describe, Func<int> get, Action<int> set,
+        [CallerArgumentExpression(nameof(get))] string? getExpression = null)
     {
-        var bar = new TrackBar { Minimum = min, Maximum = max, TickFrequency = step * 2, SmallChange = step, LargeChange = step * 2, Width = 260, AutoSize = false, Height = LogicalToDeviceUnits(30) };
+        var bar = Key(new TrackBar { Minimum = min, Maximum = max, TickFrequency = step * 2, SmallChange = step, LargeChange = step * 2, Width = 260, AutoSize = false, Height = LogicalToDeviceUnits(30) },
+            OptionKeyFrom(getExpression));
         var text = new Label { AutoSize = true, Margin = new Padding(6, 7, 3, 0) };
         _loaders.Add(() =>
         {
@@ -2275,9 +2390,10 @@ public sealed partial class MainForm : Form
         return row;
     }
 
-    private ComboBox Combo<T>((T Value, string Text)[] options, Func<T> get, Action<T> set) where T : struct
+    private ComboBox Combo<T>((T Value, string Text)[] options, Func<T> get, Action<T> set,
+        [CallerArgumentExpression(nameof(get))] string? getExpression = null) where T : struct
     {
-        var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420 };
+        var box = Key(new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 420 }, OptionKeyFrom(getExpression));
         box.Items.AddRange(options.Select(o => (object)o.Text).ToArray());
         _loaders.Add(() => box.SelectedIndex = Math.Max(0, Array.FindIndex(options, o => EqualityComparer<T>.Default.Equals(o.Value, get()))));
         box.SelectedIndexChanged += (_, _) =>
@@ -2291,9 +2407,9 @@ public sealed partial class MainForm : Form
         return box;
     }
 
-    private CheckBox Check(string text, Func<bool> get, Action<bool> set)
+    private CheckBox Check(string text, Func<bool> get, Action<bool> set, [CallerArgumentExpression(nameof(get))] string? getExpression = null)
     {
-        var box = new CheckBox { Text = text, AutoSize = true };
+        var box = Key(new CheckBox { Text = text, AutoSize = true }, OptionKeyFrom(getExpression));
         _loaders.Add(() => box.Checked = get());
         box.CheckedChanged += (_, _) =>
         {
@@ -2306,9 +2422,9 @@ public sealed partial class MainForm : Form
         return box;
     }
 
-    private TextBox TextField(Func<string> get, Action<string> set)
+    private TextBox TextField(Func<string> get, Action<string> set, [CallerArgumentExpression(nameof(get))] string? getExpression = null)
     {
-        var box = new TextBox { Width = 260 };
+        var box = Key(new TextBox { Width = 260 }, OptionKeyFrom(getExpression));
         _loaders.Add(() => box.Text = get());
         box.TextChanged += (_, _) =>
         {
@@ -2322,9 +2438,9 @@ public sealed partial class MainForm : Form
     }
 
     /// <summary>Farbfeld: zeigt die Farbe, ein Klick oeffnet den Farbdialog. Eine vorhandene Deckkraft bleibt erhalten.</summary>
-    private Button ColorButton(Func<string> get, Action<string> set)
+    private Button ColorButton(Func<string> get, Action<string> set, [CallerArgumentExpression(nameof(get))] string? getExpression = null)
     {
-        var button = new Button { Width = 130, Height = 28, FlatStyle = FlatStyle.Flat };
+        var button = Key(new Button { Width = 130, Height = 28, FlatStyle = FlatStyle.Flat }, OptionKeyFrom(getExpression));
         void Show()
         {
             var color = SafeColor(get());
@@ -4055,7 +4171,7 @@ public sealed partial class MainForm : Form
             }
             else
             {
-                Show(false, false, L.T("Kein Update-Ordner eingetragen (Reiter „Autostart und Werkzeuge“, „Selbst-Update“).", "No update folder entered (tab “Autostart and tools”, “Self-update”)."));
+                Show(false, false, L.T("Kein Update-Ordner eingetragen (Reiter „Update“).", "No update folder entered (tab “Update”)."));
             }
             return;
         }
@@ -4123,7 +4239,7 @@ public sealed partial class MainForm : Form
             return;
         }
         MessageBox.Show(this,
-            L.T("Es ist weder ein Update-Ordner noch ein GitHub-Repository eingetragen.\r\n\r\nBeides steht im Reiter „Autostart und Werkzeuge“ unter „Selbst-Update“.", "Neither an update folder nor a GitHub repository is entered.\r\n\r\nBoth are in the tab “Autostart and tools” under “Self-update”."),
+            L.T("Es ist weder ein Update-Ordner noch ein GitHub-Repository eingetragen.\r\n\r\nBeides steht im Reiter „Update“.", "Neither an update folder nor a GitHub repository is entered.\r\n\r\nBoth are in the tab “Update”."),
             AppTitle + " – Update", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
@@ -4223,8 +4339,8 @@ public sealed partial class MainForm : Form
             text += auto
                 ? "\r\n\r\n" + (result.SelfUpdated ? L.T("Der Editor selbst wurde aktualisiert – die neue Version ist ab dem nächsten Start aktiv.", "The editor itself was updated – the new version is active from the next start.") : L.T("Die Dateien wurden geholt.", "The files were fetched."))
                   + (reloaded ? L.T("\r\nDie Konfiguration wurde neu geladen.", "\r\nThe configuration was reloaded.") : "")
-                : L.T("\r\n\r\nEs wurde nichts geholt: „Bei jedem Lauf prüfen und Neueres von selbst holen“ ist ausgeschaltet\r\n(Reiter „Autostart und Werkzeuge“). Von Hand: BGInfo-Reloaded.exe --update",
-                    "\r\n\r\nNothing was fetched: “Check on every run and fetch anything newer automatically” is switched off\r\n(tab “Autostart and tools”). Manually: BGInfo-Reloaded.exe --update");
+                : L.T("\r\n\r\nEs wurde nichts geholt: „Bei jedem Lauf prüfen und Neueres von selbst holen“ ist ausgeschaltet\r\n(Reiter „Update“). Von Hand: BGInfo-Reloaded.exe --update",
+                    "\r\n\r\nNothing was fetched: “Check on every run and fetch anything newer automatically” is switched off\r\n(tab “Update”). Manually: BGInfo-Reloaded.exe --update");
         }
         _status.Text = messages[^1];
 
