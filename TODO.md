@@ -253,6 +253,9 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2027-01-01 Version 2.33.1: nur Release-Workflow – beide Release-Schritte wiederholbar (vorhandenes Release → Dateien
+      ersetzen), Fehler als öffentliche Annotation; 2.33.0 kam nicht in `kw-releases` an, weil das Secret `RELEASE_TOKEN`
+      im Repository noch fehlte
 - [x] 2027-01-01 Version 2.33.0: Release-Workflow stellt jede Version zusätzlich als `bginfo-reloaded-v<Version>` in das
       gemeinsame Release-Repository `Kilowatt-W/kw-releases` (Secret `RELEASE_TOKEN`); Vorgabe von `update.repo` ist jetzt
       dieses Repository. Der GitHub-Updater nimmt das höchste Release mit passendem Tag (`v<x>`, `bginfo-reloaded-v<x>`)

@@ -68,39 +68,55 @@ jobs:
           }
           Get-Item $sample | Select-Object Name, Length
 
+      # Beide Release-Schritte lassen sich wiederholen ("Re-run failed jobs"): gibt es das Release schon,
+      # werden nur die Dateien ersetzt (--clobber). Fehler gehen zusaetzlich als Annotation (::error::)
+      # hinaus - die sind oeffentlich sichtbar, das Job-Log nur angemeldet.
       - name: Release anlegen
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:GITHUB_REF_NAME publish/BGInfo-Reloaded.exe publish/BGInfo-Reloaded-Editor.exe publish/BGInfo-Reloaded.sample.json --title "BGInfo-Reloaded $env:GITHUB_REF_NAME" --generate-notes
+        run: |
+          function Stop-Step([string] $Message) { Write-Host "::error title=Release anlegen::$Message"; exit 1 }
+          $assets = @('publish/BGInfo-Reloaded.exe', 'publish/BGInfo-Reloaded-Editor.exe', 'publish/BGInfo-Reloaded.sample.json')
+          gh release view $env:GITHUB_REF_NAME *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $env:GITHUB_REF_NAME gibt es schon - Dateien werden ersetzt."
+            gh release upload $env:GITHUB_REF_NAME @assets --clobber
+          } else {
+            gh release create $env:GITHUB_REF_NAME @assets --title "BGInfo-Reloaded $env:GITHUB_REF_NAME" --generate-notes
+          }
+          if ($LASTEXITCODE -ne 0) { Stop-Step "Release $env:GITHUB_REF_NAME konnte nicht angelegt werden (Exit-Code $LASTEXITCODE)." }
 
       # Dieselben Dateien zusaetzlich im gemeinsamen Release-Repository Kilowatt-W/kw-releases, aus dem
       # das Programm sich standardmaessig aktualisiert (UpdateConfig.DefaultRepo). Dort liegen Releases
       # mehrerer Werkzeuge; der Tag "bginfo-reloaded-v<Version>" unterscheidet sie - GitHubUpdater
-      # (ParseVersion/ReleaseTagPrefix) waehlt nur solche Tags. RELEASE_TOKEN braucht Schreibrecht auf
-      # die Inhalte von kw-releases. Laeuft der Schritt erneut, ersetzt er die Dateien (--clobber).
+      # (ParseVersion/ReleaseTagPrefix) waehlt nur solche Tags. RELEASE_TOKEN (Actions-Secret dieses
+      # Repositorys) braucht Schreibrecht auf die Inhalte von kw-releases.
       - name: In kw-releases veroeffentlichen
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          if (-not $env:GH_TOKEN) { throw "Secret RELEASE_TOKEN fehlt - ohne ihn kein Release in Kilowatt-W/kw-releases." }
+          function Stop-Step([string] $Message) { Write-Host "::error title=kw-releases::$Message"; exit 1 }
+          $target = 'Kilowatt-W/kw-releases'
+          if (-not $env:GH_TOKEN) { Stop-Step "Actions-Secret RELEASE_TOKEN fehlt in $env:GITHUB_REPOSITORY - ohne ihn kein Release in $target." }
           $version = $env:GITHUB_REF_NAME.TrimStart('v')
           $tag = "bginfo-reloaded-v$version"
-          $target = 'Kilowatt-W/kw-releases'
           $assets = @('publish/BGInfo-Reloaded.exe', 'publish/BGInfo-Reloaded-Editor.exe', 'publish/BGInfo-Reloaded.sample.json')
-          gh release view $tag --repo $target *> $null
+          $probe = gh release view $tag --repo $target 2>&1
           if ($LASTEXITCODE -eq 0) {
             Write-Host "Release $tag gibt es in $target schon - Dateien werden ersetzt."
-            gh release upload $tag @assets --repo $target --clobber
-          } else {
+            $output = gh release upload $tag @assets --repo $target --clobber 2>&1
+          } elseif ("$probe" -match 'release not found') {
             $notes = "[Quellcode und Versionshinweise](https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$env:GITHUB_REF_NAME)"
-            gh release create $tag @assets --repo $target --target main --title "BGInfo-Reloaded $version" --notes $notes
+            $output = gh release create $tag @assets --repo $target --target main --title "BGInfo-Reloaded $version" --notes $notes 2>&1
+          } else {
+            Stop-Step "Kein Zugriff auf $target mit RELEASE_TOKEN: $probe"
           }
-          if ($LASTEXITCODE -ne 0) { throw "Veroeffentlichen in $target fehlgeschlagen (Exit-Code $LASTEXITCODE)." }
+          if ($LASTEXITCODE -ne 0) { Stop-Step "Veroeffentlichen in $target fehlgeschlagen (Exit-Code $LASTEXITCODE): $output" }
           $release = gh release view $tag --repo $target --json tagName,url,assets | ConvertFrom-Json
           $names = @($release.assets | ForEach-Object name)
           Write-Host "$($release.tagName): $($release.url) ($($names -join ', '))"
           foreach ($name in 'BGInfo-Reloaded.exe', 'BGInfo-Reloaded-Editor.exe', 'BGInfo-Reloaded.sample.json') {
-            if ($names -notcontains $name) { throw "$name fehlt im Release $tag in $target." }
+            if ($names -notcontains $name) { Stop-Step "$name fehlt im Release $tag in $target." }
           }
