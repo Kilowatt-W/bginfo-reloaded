@@ -243,7 +243,10 @@ dann automatisch in `--list-tags`), neue Konfigurationsoptionen in
 Ein Tag `v<Version>` (z. B. `v2.2.0`) startet den Workflow
 [`release.yml`](.github/workflows/release.yml): Er prüft, dass der Tag zur `<Version>` in
 `src/BGInfo-Reloaded.csproj` passt, baut `BGInfo-Reloaded.exe` und hängt sie an ein GitHub-Release.
-Von dort holt sich `BGInfo-Reloaded.exe --update --repo Kilowatt-W/bginfo-reloaded` neue Versionen.
+Dieselben Dateien stellt er als `bginfo-reloaded-v<Version>` zusätzlich in das gemeinsame Release-Repository
+[`Kilowatt-W/kw-releases`](https://github.com/Kilowatt-W/kw-releases/releases) (Secret `RELEASE_TOKEN` mit
+Schreibrecht dort). Von dort holt sich `BGInfo-Reloaded.exe --update` neue Versionen (Vorgabe von `update.repo`,
+mit `update.auto` auch automatisch).
 
 Als zweites Asset hängt am Release die Beispielkonfiguration `BGInfo-Reloaded.sample.json`. Der
 Workflow lässt sie von der gerade gebauten exe aus der Datei im Repository neu schreiben

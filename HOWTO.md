@@ -370,7 +370,7 @@ Vorlage liegt in [BGInfo-Reloaded.sample.json](BGInfo-Reloaded.sample.json).
   },
   "update": {
     "path": "\\\\fileserver.example.com\\share\\BGInfo-Reloaded", // optional: Ordner mit der aktuellen exe für das Selbst-Update
-    "auto": false                                // true = bei jedem Lauf prüfen und selbst aktualisieren
+    "auto": false                                // true = selbst aktualisieren (Ordner: jeder Lauf, GitHub: alle 20 h)
   },
   "items": [
     { "section": "SYSTEM" },
@@ -1700,6 +1700,8 @@ Ordner mit aktualisiert.
   Ist nichts zu tun, steht dazu nichts im Log. Ist der Ordner nicht erreichbar oder fehlen
   Schreibrechte im Programmordner, gibt es eine Warnung; der Lauf selbst geht weiter.
 - Mit `"auto": false` (Standard) geschieht das nur auf Aufruf von `--update`.
+- Ohne `update.path` prüft `"auto": true` stattdessen `update.repo` (GitHub), höchstens alle 20 Stunden –
+  siehe „Aus GitHub-Releases“.
 - Ein relativer Pfad gilt relativ zum Ordner der Konfigurationsdatei. URLs werden hier nicht
   unterstützt.
 - Zum Verteilen einer neuen Version genügt es, die neuen Dateien in den Ordner zu legen.
@@ -1722,31 +1724,43 @@ Ordner mit aktualisiert.
 **Aus GitHub-Releases** (kein SDK auf dem Zielrechner nötig):
 
 ```
-BGInfo-Reloaded.exe --update --repo Kilowatt-W/bginfo-reloaded
-BGInfo-Reloaded.exe --update                    (Repository ist nach dem ersten Aufruf gemerkt)
+BGInfo-Reloaded.exe --update                    (Repository aus update.repo, Vorgabe Kilowatt-W/kw-releases)
+BGInfo-Reloaded.exe --update --repo Kilowatt-W/bginfo-reloaded   (anderes Repository, wird gemerkt)
 BGInfo-Reloaded.exe --update --check-only
 ```
 
-Vergleicht den Tag des neuesten Releases (z. B. `v1.3.0`) mit der eigenen Version und lädt das
-Release-Asset, das exakt `BGInfo-Reloaded.exe` heißt. Liegt der Editor neben der exe und ist er
+Sucht unter den Releases des Repositorys das mit der höchsten Version, dessen Tag `v1.3.0`, `1.3.0` oder
+`bginfo-reloaded-v1.3.0` lautet und das ein Asset `BGInfo-Reloaded.exe` hat – Releases anderer Werkzeuge im
+selben Repository (z. B. `openboox-v…`) werden übergangen, Entwürfe und Vorabversionen ebenso. Ist es neuer als
+die eigene Version, wird das Asset geladen; nennt GitHub eine SHA-256-Prüfsumme, muss sie passen. Liegt der Editor neben der exe und ist er
 älter als das Release, wird auch `BGInfo-Reloaded-Editor.exe` geholt (nirgends neu hingelegt).
 Aktiv wird die neue Version beim nächsten Start.
 
-Das Repository steht in der Konfiguration – als Adresse oder kurz `owner/name`. Vorgabe ist das
-Repository dieses Programms:
+Das Repository steht in der Konfiguration – als Adresse oder kurz `owner/name`. Vorgabe (seit 2.33.0) ist das
+gemeinsame Release-Repository `Kilowatt-W/kw-releases`, in das der Release-Workflow jede Version als
+`bginfo-reloaded-v<Version>` stellt. Die Releases im Quell-Repository `Kilowatt-W/bginfo-reloaded` gibt es weiter;
+dort eingetragene Konfigurationen funktionieren unverändert.
 
 ```jsonc
-"update": { "repo": "https://github.com/Kilowatt-W/bginfo-reloaded" }   // "" = kein Update aus GitHub
+"update": { "repo": "https://github.com/Kilowatt-W/kw-releases" }   // "" = kein Update aus GitHub
 ```
 
 **Im Editor:** im Reiter „Update“ steht neben dem Feld „GitHub-Repository“ ein
-Knopf mit Sync-Symbol. Er prüft das neueste Release sofort, holt bei Bedarf Programm und Editor,
+Knopf mit Sync-Symbol. Er prüft das höchste Release sofort, holt bei Bedarf Programm und Editor,
 zeigt die Ausgabe und bietet bei aktualisiertem Editor den Neustart an. „Vorgabe“ trägt die
 Adresse oben wieder ein. Der Knopf „Aktualisieren“ in der Leiste nimmt denselben Weg, wenn kein
 Update-Ordner eingetragen ist.
 
-Es wird nur auf Aufruf benutzt, nie automatisch (GitHub begrenzt anonyme Abfragen je
-Internet-Anschluss). Ein mit `--repo`
+**Automatisch (seit 2.33.0):** mit `"auto": true` und ohne `update.path` prüft jeder normale Lauf (auch
+`--watch` und der Dienst des Terminalserver-Modus) `update.repo` – höchstens alle 20 Stunden, damit die
+Anmeldung am nächsten Morgen wieder prüft, aber nicht jeder Lauf GitHub fragt (GitHub erlaubt ohne Anmeldung 60
+Abfragen je Stunde und Internet-Anschluss). Der Zeitpunkt steht in
+`%LOCALAPPDATA%\BGInfo-Reloaded\github-update-check.txt`, auch nach einer gescheiterten Prüfung. Eine neuere
+Version wird gleich installiert (`update.program`/`editor` gelten wie beim Ordner); ins Log kommt nur, was
+geschieht, Fehler nur als Warnung. Ist `update.path` eingetragen, gilt allein der Ordner.
+**Achtung:** die exe aus den GitHub-Releases sind nicht signiert, und die Signaturprüfung gibt es nur beim Update
+aus einem Ordner – signierte Installationen deshalb über einen Ordner versorgen oder `update.repo` auf `""` setzen.
+Ein mit `--repo`
 angegebenes Repository merkt sich das Programm weiterhin je Benutzer in
 `%LOCALAPPDATA%\BGInfo-Reloaded\update.json`. Ein privates Repository ist ohne Anmeldung nicht
 erreichbar.

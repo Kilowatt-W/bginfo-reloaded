@@ -383,7 +383,7 @@ value – so a file that only contains `items` is valid. A complete, commented t
   },
   "update": {
     "path": "\\\\fileserver.example.com\\share\\BGInfo-Reloaded", // optional: folder with the current exe for the self-update
-    "auto": false                                // true = check on every run and update automatically
+    "auto": false                                // true = update automatically (folder: every run, GitHub: every 20 h)
   },
   "items": [
     { "section": "SYSTEM" },
@@ -1700,6 +1700,8 @@ the same folder.
   If there is nothing to do, nothing is written to the log about it. If the folder is unreachable
   or the program folder is not writable, there is a warning; the run itself continues.
 - With `"auto": false` (default) this only happens when `--update` is called.
+- Without `update.path`, `"auto": true` checks `update.repo` (GitHub) instead, at most every 20 hours – see
+  “From GitHub releases”.
 - A relative path is relative to the folder of the configuration file. URLs are not supported here.
 - To roll out a new version it is enough to put the new files into the folder.
 - **Security:** whoever may write to this folder decides which program runs on the machines.
@@ -1719,31 +1721,42 @@ the same folder.
 **From GitHub releases** (no SDK needed on the target machine):
 
 ```
-BGInfo-Reloaded.exe --update --repo Kilowatt-W/bginfo-reloaded
-BGInfo-Reloaded.exe --update                    (the repository is remembered after the first call)
+BGInfo-Reloaded.exe --update                    (repository from update.repo, default Kilowatt-W/kw-releases)
+BGInfo-Reloaded.exe --update --repo Kilowatt-W/bginfo-reloaded   (another repository, remembered)
 BGInfo-Reloaded.exe --update --check-only
 ```
 
-Compares the tag of the latest release (e.g. `v1.3.0`) with its own version and downloads the
-release asset named exactly `BGInfo-Reloaded.exe`. If the editor lies next to the exe and is older
+Looks among the releases of the repository for the one with the highest version whose tag is `v1.3.0`,
+`1.3.0` or `bginfo-reloaded-v1.3.0` and which has an asset `BGInfo-Reloaded.exe` – releases of other tools in the
+same repository (e.g. `openboox-v…`) are skipped, as are drafts and pre-releases. If it is newer than its own
+version, the asset is downloaded; if GitHub states a SHA-256 checksum, it must match. If the editor lies next to the exe and is older
 than the release, `BGInfo-Reloaded-Editor.exe` is fetched too (it is never newly placed anywhere).
 The new version becomes active on the next start.
 
-The repository is part of the configuration – as an address or short `owner/name`. The default is
-the repository of this program:
+The repository is part of the configuration – as an address or short `owner/name`. The default (since 2.33.0)
+is the shared release repository `Kilowatt-W/kw-releases`, where the release workflow puts every version as
+`bginfo-reloaded-v<version>`. The releases in the source repository `Kilowatt-W/bginfo-reloaded` continue to
+exist; configurations pointing there keep working.
 
 ```jsonc
-"update": { "repo": "https://github.com/Kilowatt-W/bginfo-reloaded" }   // "" = no update from GitHub
+"update": { "repo": "https://github.com/Kilowatt-W/kw-releases" }   // "" = no update from GitHub
 ```
 
 **In the editor:** on the tab “Update” a button with a sync symbol sits next to
-the field “GitHub-Repository”. It checks the latest release immediately, fetches program and editor
+the field “GitHub-Repository”. It checks the highest release immediately, fetches program and editor
 if needed, shows the output and offers a restart if the editor was updated. “Vorgabe” (default)
 enters the address above again. The toolbar button “Aktualisieren” takes the same route if no
 update folder is entered.
 
-It is only used on request, never automatically (GitHub limits anonymous requests per
-internet connection). A repository given with `--repo` is
+**Automatically (since 2.33.0):** with `"auto": true` and without `update.path` every normal run (also
+`--watch` and the service of the terminal server mode) checks `update.repo` – at most every 20 hours, so that the
+logon the next morning checks again but not every run asks GitHub (without sign-in GitHub allows 60 requests per
+hour and internet connection). The time is stored in `%LOCALAPPDATA%\BGInfo-Reloaded\github-update-check.txt`,
+also after a failed check. A newer version is installed right away (`update.program`/`editor` apply as for the
+folder); only what happens goes to the log, errors only as a warning. If `update.path` is set, only the folder
+counts. **Caution:** the exe in the GitHub releases are not signed, and the signature check exists only for the
+update from a folder – so supply signed installations from a folder or set `update.repo` to `""`.
+A repository given with `--repo` is
 still remembered per user in `%LOCALAPPDATA%\BGInfo-Reloaded\update.json`. A private repository
 cannot be reached without signing in.
 

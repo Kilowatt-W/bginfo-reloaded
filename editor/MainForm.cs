@@ -1976,7 +1976,7 @@ public sealed partial class MainForm : Form
             }
             return box;
         }
-        Row(table, "", PolicyCheck(L.T("Bei jedem Lauf prüfen und Neueres von selbst holen", "Check on every run and fetch anything newer automatically"), _policy.UpdateAuto, () => _config.Update.Auto, v => _config.Update.Auto = v));
+        Row(table, "", PolicyCheck(L.T("Neueres von selbst holen (Ordner: bei jedem Lauf, sonst GitHub: höchstens alle 20 Stunden)", "Fetch anything newer automatically (folder: on every run, otherwise GitHub: at most every 20 hours)"), _policy.UpdateAuto, () => _config.Update.Auto, v => _config.Update.Auto = v));
 
         // Was geholt wird - die genauen Dateien stehen im Tooltip jedes Kaestchens.
         CheckBox UpdateOption(string text, string files, PolicyValue<bool>? policy, Func<bool> get, Action<bool> set,
@@ -2002,30 +2002,30 @@ public sealed partial class MainForm : Form
             L.T($"{FolderUpdater.BackgroundPattern}  (z. B. background.jpg, background_3440x1440.jpg)\r\nund alle Dateien im Unterordner {FolderUpdater.BackgroundFolder}\\\r\nGeholt wird, was neuer ist oder noch fehlt. Nichts wird gelöscht.",
                 $"{FolderUpdater.BackgroundPattern}  (e.g. background.jpg, background_3440x1440.jpg)\r\nand all files in the subfolder {FolderUpdater.BackgroundFolder}\\\r\nWhat is newer or still missing is fetched. Nothing is deleted."),
             _policy.UpdateBackgrounds, () => _config.Update.Backgrounds, v => _config.Update.Backgrounds = v));
-        Row(table, "", Hint(L.T("Standard: nur BGInfo-Reloaded.exe und – wo vorhanden – BGInfo-Reloaded-Editor.exe.\r\nDie genauen Dateien zeigt jedes Kästchen, wenn die Maus darauf zeigt.\r\nOhne „Bei jedem Lauf prüfen“ geschieht alles nur mit BGInfo-Reloaded.exe --update.\r\nWer in den Ordner schreiben darf, bestimmt Programm und Konfiguration auf den Rechnern –\r\nSchreibrechte dort entsprechend einschränken.",
-            "Default: only BGInfo-Reloaded.exe and – where present – BGInfo-Reloaded-Editor.exe.\r\nEach checkbox shows the exact files when the mouse points at it.\r\nWithout “Check on every run” everything happens only with BGInfo-Reloaded.exe --update.\r\nWhoever may write to the folder controls program and configuration on the computers –\r\nrestrict write permissions there accordingly.")));
+        Row(table, "", Hint(L.T("Standard: nur BGInfo-Reloaded.exe und – wo vorhanden – BGInfo-Reloaded-Editor.exe.\r\nDie genauen Dateien zeigt jedes Kästchen, wenn die Maus darauf zeigt.\r\nOhne „Neueres von selbst holen“ geschieht alles nur mit BGInfo-Reloaded.exe --update.\r\nWer in den Ordner schreiben darf, bestimmt Programm und Konfiguration auf den Rechnern –\r\nSchreibrechte dort entsprechend einschränken.",
+            "Default: only BGInfo-Reloaded.exe and – where present – BGInfo-Reloaded-Editor.exe.\r\nEach checkbox shows the exact files when the mouse points at it.\r\nWithout “Fetch anything newer automatically” everything happens only with BGInfo-Reloaded.exe --update.\r\nWhoever may write to the folder controls program and configuration on the computers –\r\nrestrict write permissions there accordingly.")));
 
         Heading(table, L.T("Selbst-Update aus GitHub-Releases", "Self-update from GitHub releases"));
         // Leer wird als "" gespeichert, nicht weggelassen - sonst kaeme beim Laden die Vorgabe zurueck.
         var updateRepo = TextField(() => _config.Update.Repo ?? "", v => _config.Update.Repo = v.Trim());
         updateRepo.Width = 420;
         updateRepo.PlaceholderText = L.T($"{UpdateConfig.DefaultRepo}   (leer = kein Update aus GitHub)", $"{UpdateConfig.DefaultRepo}   (empty = no update from GitHub)");
-        _tips.SetToolTip(updateRepo, L.T($"Adresse des Repositorys (https://github.com/owner/name) oder kurz owner/name.\r\nAus dem neuesten Release werden {FolderUpdater.MainExe} und – wo er schon neben der exe liegt – {FolderUpdater.EditorExe} geholt.\r\nEntspricht --update --repo …, nur zentral über die Konfiguration verteilbar.",
-            $"Address of the repository (https://github.com/owner/name) or short owner/name.\r\nFrom the latest release {FolderUpdater.MainExe} and – where it already sits next to the exe – {FolderUpdater.EditorExe} are fetched.\r\nCorresponds to --update --repo …, just distributable centrally via the configuration."));
+        _tips.SetToolTip(updateRepo, L.T($"Adresse des Repositorys (https://github.com/owner/name) oder kurz owner/name.\r\nAus dem höchsten Release mit Tag v<Version> oder {GitHubUpdater.ReleaseTagPrefix}v<Version> werden {FolderUpdater.MainExe} und – wo er schon neben der exe liegt – {FolderUpdater.EditorExe} geholt.\r\nEntspricht --update --repo …, nur zentral über die Konfiguration verteilbar.",
+            $"Address of the repository (https://github.com/owner/name) or short owner/name.\r\nFrom the highest release tagged v<version> or {GitHubUpdater.ReleaseTagPrefix}v<version> {FolderUpdater.MainExe} and – where it already sits next to the exe – {FolderUpdater.EditorExe} are fetched.\r\nCorresponds to --update --repo …, just distributable centrally via the configuration."));
         var syncRepo = new Button { Text = "\uE895", Font = SyncIconFont(), AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
-        _tips.SetToolTip(syncRepo, L.T("Jetzt aus GitHub aktualisieren: das neueste Release dieses Repositorys prüfen und,\r\nwenn es neuer ist, das Programm (und den Editor) holen. Danach bietet die Meldung den Neustart an.",
-            "Update from GitHub now: check the latest release of this repository and,\r\nif it is newer, fetch the program (and the editor). Afterwards the message offers a restart."));
+        _tips.SetToolTip(syncRepo, L.T("Jetzt aus GitHub aktualisieren: das höchste Release von BGInfo-Reloaded in diesem Repository prüfen und,\r\nwenn es neuer ist, das Programm (und den Editor) holen. Danach bietet die Meldung den Neustart an.",
+            "Update from GitHub now: check the highest BGInfo-Reloaded release in this repository and,\r\nif it is newer, fetch the program (and the editor). Afterwards the message offers a restart."));
         syncRepo.Click += (_, _) => UpdateFromGitHub(updateRepo.Text);
         var defaultRepo = new Button { Text = L.T("Vorgabe", "Default"), AutoSize = true, Margin = new Padding(6, 0, 0, 0) };
-        _tips.SetToolTip(defaultRepo, L.T($"Das Repository dieses Programms eintragen:\r\n{UpdateConfig.DefaultRepo}", $"Enter the repository of this program:\r\n{UpdateConfig.DefaultRepo}"));
+        _tips.SetToolTip(defaultRepo, L.T($"Das Release-Repository dieses Programms eintragen:\r\n{UpdateConfig.DefaultRepo}", $"Enter the release repository of this program:\r\n{UpdateConfig.DefaultRepo}"));
         defaultRepo.Click += (_, _) => updateRepo.Text = UpdateConfig.DefaultRepo;
         var repoRow = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = Padding.Empty };
         repoRow.Controls.Add(updateRepo);
         repoRow.Controls.Add(syncRepo);
         repoRow.Controls.Add(defaultRepo);
         Row(table, L.T("GitHub-Repository", "GitHub repository"), repoRow);
-        Row(table, "", Hint(L.T("Wird nur auf Aufruf benutzt – mit dem Knopf daneben, mit „Aktualisieren“ in der Leiste (wenn oben kein Ordner\r\neingetragen ist) oder mit BGInfo-Reloaded.exe --update – nie automatisch. Ein privates Repository ist ohne Anmeldung nicht erreichbar.",
-            "Used only on request – with the button next to it, with “Update” in the toolbar (if no folder is entered\r\nabove) or with BGInfo-Reloaded.exe --update – never automatically. A private repository cannot be reached without sign-in.")));
+        Row(table, "", Hint(L.T("Benutzt mit dem Knopf daneben, mit „Aktualisieren“ in der Leiste und mit BGInfo-Reloaded.exe --update (diese beiden nur,\r\nwenn oben kein Ordner eingetragen ist) – und mit „Neueres von selbst holen“ automatisch höchstens alle 20 Stunden.\r\nDie Dateien aus GitHub sind nicht signiert. Ein privates Repository ist ohne Anmeldung nicht erreichbar.",
+            "Used with the button next to it, with “Update” in the toolbar and with BGInfo-Reloaded.exe --update (these two only if no\r\nfolder is entered above) – and with “Fetch anything newer automatically” automatically at most every 20 hours.\r\nThe files from GitHub are not signed. A private repository cannot be reached without sign-in.")));
 
         return ScrollPage(L.T("Update", "Update"), table);
     }

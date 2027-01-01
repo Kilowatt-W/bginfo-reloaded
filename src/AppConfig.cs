@@ -965,9 +965,10 @@ public sealed class UpdateConfig
     public string? Path { get; set; }
 
     /// <summary>
-    /// Bei jedem normalen Lauf pruefen und eine neuere Version von selbst holen. Aus = nur auf Aufruf
-    /// von --update. Wer in diesen Ordner schreiben darf, bestimmt, welches Programm auf den Rechnern
-    /// laeuft - der Ordner muss entsprechend geschuetzt sein.
+    /// Eine neuere Version von selbst holen: aus <see cref="Path"/> bei jedem normalen Lauf, ohne Ordner
+    /// aus <see cref="Repo"/> (GitHub) hoechstens alle 20 Stunden. Aus = nur auf Aufruf von --update.
+    /// Wer in diesen Ordner schreiben darf, bestimmt, welches Programm auf den Rechnern laeuft - der
+    /// Ordner muss entsprechend geschuetzt sein.
     /// </summary>
     public bool Auto { get; set; }
 
@@ -988,14 +989,15 @@ public sealed class UpdateConfig
     public bool Backgrounds { get; set; }
 
     /// <summary>
-    /// GitHub-Repository fuer --update aus Releases - als Adresse (https://github.com/owner/name) oder
-    /// kurz "owner/name". Vorgabe ist das Repository dieses Programms. Wird nur auf Aufruf benutzt
-    /// (--update, Knopf im Editor), nie automatisch (GitHub begrenzt anonyme Abfragen je
+    /// GitHub-Repository fuer das Update aus Releases - als Adresse (https://github.com/owner/name) oder
+    /// kurz "owner/name". Vorgabe ist das gemeinsame Release-Repository (Tags "bginfo-reloaded-v…").
+    /// Benutzt auf Aufruf (--update, Knoepfe im Editor) und - mit <see cref="Auto"/> und ohne
+    /// <see cref="Path"/> - automatisch hoechstens alle 20 Stunden (GitHub begrenzt anonyme Abfragen je
     /// Internet-Anschluss). Leer ("") = kein Update aus GitHub.
     /// </summary>
     public string? Repo { get; set; } = DefaultRepo;
 
-    public const string DefaultRepo = "https://github.com/Kilowatt-W/bginfo-reloaded";
+    public const string DefaultRepo = "https://github.com/Kilowatt-W/kw-releases";
 }
 
 /// <summary>

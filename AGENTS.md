@@ -148,10 +148,19 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   Meldung zeigt; beide exe werden per Umbenennen getauscht, auch wenn sie gerade laufen), steuern
   `update.program`/`editor` (nach Dateiversion) und `update.config`/
   `backgrounds` (nach Änderungsdatum, `SyncFile`: nur neuere oder fehlende Dateien, nie löschen).
-  `update.repo` wird nie automatisch abgefragt (Rate-Limit von GitHub je Anschluss). Die Dateinamen
-  stehen als Konstanten in `FolderUpdater`; die Tooltips im Editor benutzen dieselben.
-- **Update aus GitHub**: `update.repo` hat als Vorgabe die Adresse dieses Repositorys
-  (`UpdateConfig.DefaultRepo`); leer muss als `""` gespeichert werden, sonst käme die Vorgabe zurück.
+  Den automatischen Weg bündelt `EntryPoint.RunAutomaticUpdate` (auch für den Dienst): Ordner, sonst
+  `update.repo` über `GitHubUpdater.RunAutomatic` – höchstens alle 20 h (`AutomaticInterval`, Zeitpunkt in
+  `github-update-check.txt`, auch nach einem Fehlschlag geschrieben; Rate-Limit von GitHub: 60 anonyme
+  Abfragen je Stunde und Anschluss). Die Dateinamen stehen als Konstanten in `FolderUpdater`; die Tooltips im
+  Editor benutzen dieselben.
+- **Update aus GitHub**: `update.repo` hat als Vorgabe (seit 2.33.0) das gemeinsame Release-Repository
+  `Kilowatt-W/kw-releases` (`UpdateConfig.DefaultRepo`); leer muss als `""` gespeichert werden, sonst käme die
+  Vorgabe zurück. Dort liegen Releases mehrerer Werkzeuge: `GitHubUpdater.FindReleaseAsync` nimmt deshalb nicht
+  `releases/latest`, sondern das höchste Release (ohne Entwurf/Vorabversion) mit Tag `v<x>`, `<x>` oder
+  `bginfo-reloaded-v<x>` (`ParseVersion`, `ReleaseTagPrefix`) und Asset `BGInfo-Reloaded.exe`. Den Tag-Vorsatz
+  setzt der Schritt „In kw-releases veroeffentlichen“ in `release.yml` (Secret `RELEASE_TOKEN`) – beide
+  zusammen ändern. Der Download prüft `digest` (SHA-256), wenn GitHub ihn liefert, und legt die `.new` vor dem
+  Laden an (nicht beschreibbarer Programmordner → kein Download).
   Der Editor übergibt der exe die Kurzform (`GitHubUpdater.NormalizeRepo`), weil eine ältere exe die
   volle Adresse nicht versteht.
 - **`--update` (GitHubUpdater.cs) erwartet ein Release-Asset, das exakt `BGInfo-Reloaded.exe` heißt.**
@@ -455,7 +464,8 @@ der `.gitignore`. Neutrale, für alle gültige Regeln gehören stattdessen in di
   `src/BGInfo-Reloaded.csproj` passen muss. Der Workflow hängt drei Assets an: `BGInfo-Reloaded.exe`,
   `BGInfo-Reloaded-Editor.exe` (für das Update des Editors aus GitHub – der Name muss so bleiben,
   `FolderUpdater.EditorExe`) und eine `BGInfo-Reloaded.sample.json`, die die frisch gebaute exe aus der Datei im Repository
-  neu schreibt (`--export-config … --with-placeholders`). Alle Optionen kommen dabei aus
+  neu schreibt (`--export-config … --with-placeholders`). Dieselben drei Dateien stellt der Workflow als
+  `bginfo-reloaded-v<Version>` in `Kilowatt-W/kw-releases` (Vorgabe von `update.repo`). Alle Optionen kommen dabei aus
   `AppConfig`/`ConfigWriter.Trailing`, alle Platzhalter aus `ValueResolver.BuiltIns`, `DriveTags`
   und `GenericTags` – neue Optionen und Platzhalter dort eintragen, dann stimmt die Beispieldatei
   von selbst. Kommentare, die `ConfigWriter` schreibt, müssen in `HasForeignComments` als Standard

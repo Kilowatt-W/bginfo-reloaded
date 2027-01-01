@@ -87,14 +87,14 @@
     // Selbst-Update aus einem Ordner (lokal oder UNC, relativ zum Ordner dieser Datei): liegt dort eine
     // BGInfo-Reloaded.exe mit hoeherer Version, ersetzt sich das Programm selbst. Zeile "path" weglassen = aus.
     // "path": "\\\\fileserver.example.com\\share\\BGInfo-Reloaded",
-    "auto": false,        // true = bei jedem Lauf pruefen, false = nur mit BGInfo-Reloaded.exe --update
+    "auto": false,        // true = selbst holen (Ordner: jeder Lauf, sonst GitHub: alle 20 h), false = nur mit --update
     "program": true,      // BGInfo-Reloaded.exe holen, wenn im Ordner eine hoehere Version liegt
     "editor": true,       // BGInfo-Reloaded-Editor.exe ebenso - nur wo der Editor schon neben der exe liegt
     "config": false,      // BGInfo-Reloaded.json holen, wenn im Ordner neuer (vorherige bleibt als .bak)
     "backgrounds": false, // background*.* und Unterordner backgrounds\ holen (neuere und fehlende Dateien)
-    // GitHub-Repository fuer das Update aus Releases (nur auf Aufruf: --update bzw. Knopf im Editor, wenn
-    // kein Ordner eingetragen ist). Adresse oder kurz owner/name; "" = kein Update aus GitHub.
-    "repo": "https://github.com/Kilowatt-W/bginfo-reloaded"
+    // GitHub-Repository fuer das Update aus Releases, wenn kein Ordner eingetragen ist (--update, Knopf im
+    // Editor, mit "auto" hoechstens alle 20 Stunden). Adresse oder kurz owner/name; "" = kein Update aus GitHub.
+    "repo": "https://github.com/Kilowatt-W/kw-releases"
   },
   // Optional: zentrale Datei (Pfad, UNC oder URL; relativ zum Ordner dieser Datei) mit gemeinsam
   // genutzten "fields" und "items" - siehe BGInfo-Reloaded.central.sample.json. Ihre Zeilen erscheinen

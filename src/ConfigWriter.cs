@@ -109,12 +109,12 @@ internal static class ConfigWriter
         ["format.decimals"] = "höchstens so viele Nachkommastellen bei Größen und Geschwindigkeiten (GB, Gbit/s)",
         ["format.culture"] = "Schreibweise von Trennzeichen, Monats- und Tagesnamen: de-DE, en-US ...; system = wie Windows; weglassen = neutral (Punkt, englische Namen)",
         ["update.path"] = "Ordner (lokal oder UNC) mit der aktuellen BGInfo-Reloaded.exe für das Selbst-Update; relativ zum Ordner dieser Datei",
-        ["update.auto"] = "true = bei jedem Lauf prüfen und neuere Version von selbst holen, false = nur mit --update",
+        ["update.auto"] = "true = neuere Version von selbst holen: aus update.path bei jedem Lauf, sonst aus update.repo höchstens alle 20 Stunden; false = nur mit --update",
         ["update.program"] = "BGInfo-Reloaded.exe aktualisieren (bei höherer Version im Ordner)",
         ["update.editor"] = "BGInfo-Reloaded-Editor.exe mit aktualisieren - nur wo der Editor schon neben der exe liegt",
         ["update.config"] = "BGInfo-Reloaded.json aus dem Ordner neben die exe holen, wenn dort neuer (vorherige bleibt als .bak)",
         ["update.backgrounds"] = "background*.* und den Unterordner backgrounds\\ aus dem Ordner holen (neuere und fehlende Dateien)",
-        ["update.repo"] = "GitHub-Repository für das Update aus Releases (Adresse oder owner/name), nur auf Aufruf; \"\" = keins",
+        ["update.repo"] = "GitHub-Repository für das Update aus Releases (Adresse oder owner/name); automatisch nur mit update.auto und ohne update.path; \"\" = keins",
     };
 
     /// <summary>Kommentarzeilen vor einem Abschnitt der obersten Ebene.</summary>
@@ -238,12 +238,12 @@ internal static class ConfigWriter
         ["format.decimals"] = "at most this many decimal places for sizes and speeds (GB, Gbit/s)",
         ["format.culture"] = "notation of separators, month and day names: de-DE, en-US ...; system = like Windows; omit = neutral (point, English names)",
         ["update.path"] = "folder (local or UNC) with the current BGInfo-Reloaded.exe for the self-update; relative to the folder of this file",
-        ["update.auto"] = "true = check on every run and fetch a newer version automatically, false = only with --update",
+        ["update.auto"] = "true = fetch a newer version automatically: from update.path on every run, otherwise from update.repo at most every 20 hours; false = only with --update",
         ["update.program"] = "update BGInfo-Reloaded.exe (if a higher version is in the folder)",
         ["update.editor"] = "also update BGInfo-Reloaded-Editor.exe - only where the editor is already next to the exe",
         ["update.config"] = "fetch BGInfo-Reloaded.json from the folder next to the exe if it is newer there (the previous one is kept as .bak)",
         ["update.backgrounds"] = "fetch background*.* and the subfolder backgrounds\\ from the folder (newer and missing files)",
-        ["update.repo"] = "GitHub repository for the update from releases (address or owner/name), only on request; \"\" = none",
+        ["update.repo"] = "GitHub repository for the update from releases (address or owner/name); automatically only with update.auto and without update.path; \"\" = none",
     };
 
     /// <summary>Kommentarzeilen vor einem Abschnitt in Englisch - gleiche Schluessel wie <see cref="Leading"/>.</summary>
@@ -299,6 +299,10 @@ internal static class ConfigWriter
     {
         "Block: { \"block\": \"Name\", \"when\": \"{virtual} = nein\" } ... { \"endBlock\": true } - der Inhalt erscheint nur, wenn der Filter zutrifft.",
         "GitHub-Repository (owner/name) für --update aus Releases; nur auf Aufruf, nie automatisch",
+        "true = bei jedem Lauf prüfen und neuere Version von selbst holen, false = nur mit --update",
+        "GitHub-Repository für das Update aus Releases (Adresse oder owner/name), nur auf Aufruf; \"\" = keins",
+        "true = check on every run and fetch a newer version automatically, false = only with --update",
+        "GitHub repository for the update from releases (address or owner/name), only on request; \"\" = none",
         "All = Panel auf jedem Monitor, Primary = nur auf dem primären",
         "\"monitors\": All / Primary (ohne Angabe wie monitors.panel).",
         "Zeilen des Panels: \"section\" (Überschrift), \"spacer\" (Leerraum), \"drives\" (eine Zeile je Festplatte),",

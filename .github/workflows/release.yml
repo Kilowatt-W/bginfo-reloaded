@@ -73,3 +73,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create $env:GITHUB_REF_NAME publish/BGInfo-Reloaded.exe publish/BGInfo-Reloaded-Editor.exe publish/BGInfo-Reloaded.sample.json --title "BGInfo-Reloaded $env:GITHUB_REF_NAME" --generate-notes
+
+      # Dieselben Dateien zusaetzlich im gemeinsamen Release-Repository Kilowatt-W/kw-releases, aus dem
+      # das Programm sich standardmaessig aktualisiert (UpdateConfig.DefaultRepo). Dort liegen Releases
+      # mehrerer Werkzeuge; der Tag "bginfo-reloaded-v<Version>" unterscheidet sie - GitHubUpdater
+      # (ParseVersion/ReleaseTagPrefix) waehlt nur solche Tags. RELEASE_TOKEN braucht Schreibrecht auf
+      # die Inhalte von kw-releases. Laeuft der Schritt erneut, ersetzt er die Dateien (--clobber).
+      - name: In kw-releases veroeffentlichen
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if (-not $env:GH_TOKEN) { throw "Secret RELEASE_TOKEN fehlt - ohne ihn kein Release in Kilowatt-W/kw-releases." }
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $tag = "bginfo-reloaded-v$version"
+          $target = 'Kilowatt-W/kw-releases'
+          $assets = @('publish/BGInfo-Reloaded.exe', 'publish/BGInfo-Reloaded-Editor.exe', 'publish/BGInfo-Reloaded.sample.json')
+          gh release view $tag --repo $target *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag gibt es in $target schon - Dateien werden ersetzt."
+            gh release upload $tag @assets --repo $target --clobber
+          } else {
+            $notes = "[Quellcode und Versionshinweise](https://github.com/$env:GITHUB_REPOSITORY/releases/tag/$env:GITHUB_REF_NAME)"
+            gh release create $tag @assets --repo $target --target main --title "BGInfo-Reloaded $version" --notes $notes
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Veroeffentlichen in $target fehlgeschlagen (Exit-Code $LASTEXITCODE)." }
+          $release = gh release view $tag --repo $target --json tagName,url,assets | ConvertFrom-Json
+          $names = @($release.assets | ForEach-Object name)
+          Write-Host "$($release.tagName): $($release.url) ($($names -join ', '))"
+          foreach ($name in 'BGInfo-Reloaded.exe', 'BGInfo-Reloaded-Editor.exe', 'BGInfo-Reloaded.sample.json') {
+            if ($names -notcontains $name) { throw "$name fehlt im Release $tag in $target." }
+          }

@@ -26,7 +26,7 @@ Ist das Programm auf dem Rechner signiert, wird eine neue Fassung nur übernomme
 Wenn Sie diese Richtlinie deaktivieren oder nicht konfigurieren, gilt update.path aus der Konfigurationsdatei.</string>
 
       <string id="UpdateAuto">Automatisches Update</string>
-      <string id="UpdateAuto_Help">Aktiviert: bei jedem Lauf den Update-Ordner prüfen und Neueres von selbst holen. Deaktiviert: nur auf Aufruf von BGInfo-Reloaded.exe --update. Ersetzt update.auto der Konfigurationsdatei.
+      <string id="UpdateAuto_Help">Aktiviert: Neueres von selbst holen – aus dem Update-Ordner bei jedem Lauf, ist keiner eingetragen, aus dem GitHub-Repository (update.repo) höchstens alle 20 Stunden. Deaktiviert: nur auf Aufruf von BGInfo-Reloaded.exe --update. Ersetzt update.auto der Konfigurationsdatei.
 
 Wenn Sie diese Richtlinie nicht konfigurieren, gilt update.auto aus der Konfigurationsdatei.</string>
 

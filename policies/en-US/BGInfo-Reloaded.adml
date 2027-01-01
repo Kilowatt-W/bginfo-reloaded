@@ -26,7 +26,7 @@ If the program on the computer is signed, a new version is only taken if it is s
 If you disable or do not configure this policy, update.path from the configuration file applies.</string>
 
       <string id="UpdateAuto">Automatic update</string>
-      <string id="UpdateAuto_Help">Enabled: check the update folder on every run and take anything newer automatically. Disabled: only when BGInfo-Reloaded.exe --update is run. Replaces update.auto of the configuration file.
+      <string id="UpdateAuto_Help">Enabled: take anything newer automatically – from the update folder on every run or, if none is set, from the GitHub repository (update.repo) at most every 20 hours. Disabled: only when BGInfo-Reloaded.exe --update is run. Replaces update.auto of the configuration file.
 
 If you do not configure this policy, update.auto from the configuration file applies.</string>
 

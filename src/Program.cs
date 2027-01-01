@@ -598,6 +598,38 @@ static class EntryPoint
         }
     }
 
+    /// <summary>
+    /// Automatisches Update (update.auto): aus "update.path", wenn eingetragen, sonst aus "update.repo"
+    /// (GitHub, <see cref="GitHubUpdater.RunAutomatic"/>). Nie eine Ausnahme - Fehler nur als Warnung.
+    /// </summary>
+    internal static void RunAutomaticUpdate(AppConfig config)
+    {
+        if (config.ResolveUpdatePath() is { } updateFolder)
+        {
+            try
+            {
+                FolderUpdater.Run(updateFolder, config.Update, checkOnly: false, quiet: true);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(L.T($"Warnung: automatisches Update aus '{updateFolder}' fehlgeschlagen: {ex.Message}",
+                    $"Warning: automatic update from '{updateFolder}' failed: {ex.Message}"));
+            }
+        }
+        else if (GitHubUpdater.ConfiguredRepo(config.Update) is { } repo)
+        {
+            try
+            {
+                GitHubUpdater.RunAutomatic(config.Update, repo);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine(L.T($"Warnung: automatisches Update aus GitHub '{repo}' fehlgeschlagen: {ex.Message}",
+                    $"Warning: automatic update from GitHub '{repo}' failed: {ex.Message}"));
+            }
+        }
+    }
+
     private static void RunOnceLocked(string? configSource, string? previewPath, bool preview)
     {
         ExecutableSwap.CleanupOldBinary();
@@ -616,21 +648,12 @@ static class EntryPoint
         var sessionSettings = _sessionRender ? config.TerminalServer ?? new TerminalServerConfig() : null;
         var writeInventory = !preview && (sessionSettings == null || sessionSettings.SessionInventory);
 
-        // Automatisches Selbst-Update aus dem konfigurierten Ordner. Die neue Version wird erst beim
-        // naechsten Start aktiv; ein Fehler dabei (Share weg, keine Schreibrechte) darf den Lauf nicht
-        // verhindern.
-        if (!preview && (sessionSettings == null || sessionSettings.SessionUpdate)
-            && config.Update.Auto && config.ResolveUpdatePath() is { } updateFolder)
+        // Automatisches Selbst-Update aus dem konfigurierten Ordner, ohne Ordner aus "update.repo" (GitHub,
+        // hoechstens alle 20 Stunden). Die neue Version wird erst beim naechsten Start aktiv; ein Fehler
+        // dabei (Share weg, kein Internet, keine Schreibrechte) darf den Lauf nicht verhindern.
+        if (!preview && (sessionSettings == null || sessionSettings.SessionUpdate) && config.Update.Auto)
         {
-            try
-            {
-                FolderUpdater.Run(updateFolder, config.Update, checkOnly: false, quiet: true);
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine(L.T($"Warnung: automatisches Update aus '{updateFolder}' fehlgeschlagen: {ex.Message}",
-                    $"Warning: automatic update from '{updateFolder}' failed: {ex.Message}"));
-            }
+            RunAutomaticUpdate(config);
         }
 
         // White-/Blacklist: auf ausgeschlossenen Rechnern kein Panel - je nach Einstellung nur der
@@ -1032,10 +1055,12 @@ static class EntryPoint
                                                            Repo wird gemerkt, danach reicht --update.
               BGInfo-Reloaded.exe --update                   Ohne --repo: aus dem Ordner, der in der Konfiguration unter
                                                            "update.path" steht (lokal oder UNC-Share), sonst aus
-                                                           "update.repo" (GitHub), sonst aus dem gemerkten Repository.
+                                                           "update.repo" (GitHub, Vorgabe Kilowatt-W/kw-releases),
+                                                           sonst aus dem gemerkten Repository.
                                                            Aus einem Ordner wird geholt, was in "update" eingeschaltet
                                                            ist: program, editor, config, backgrounds. Mit
-                                                           "update.auto": true prueft jeder normale Lauf den Ordner selbst.
+                                                           "update.auto": true prueft jeder normale Lauf den Ordner selbst,
+                                                           ohne Ordner "update.repo" hoechstens alle 20 Stunden.
               BGInfo-Reloaded.exe --update --from <ordner>   Einmalig aus diesem Ordner aktualisieren.
               BGInfo-Reloaded.exe --update --check-only      Nur pruefen, nicht installieren.
               BGInfo-Reloaded.exe --update-source <git-url> [--branch main]
@@ -1114,10 +1139,12 @@ static class EntryPoint
                                                            The repo is remembered, after that --update is enough.
               BGInfo-Reloaded.exe --update                   Without --repo: from the folder set in the configuration under
                                                            "update.path" (local or UNC share), otherwise from
-                                                           "update.repo" (GitHub), otherwise from the remembered repository.
+                                                           "update.repo" (GitHub, default Kilowatt-W/kw-releases),
+                                                           otherwise from the remembered repository.
                                                            From a folder it fetches what is switched on in "update":
                                                            program, editor, config, backgrounds. With
-                                                           "update.auto": true every normal run checks the folder itself.
+                                                           "update.auto": true every normal run checks the folder itself,
+                                                           without a folder "update.repo" at most every 20 hours.
               BGInfo-Reloaded.exe --update --from <folder>   Update once from this folder.
               BGInfo-Reloaded.exe --update --check-only      Only check, do not install.
               BGInfo-Reloaded.exe --update-source <git-url> [--branch main]

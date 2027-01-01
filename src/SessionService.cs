@@ -195,20 +195,14 @@ public sealed class SessionService : ServiceBase
             var settings = config.TerminalServer ?? new TerminalServerConfig();
             ApplyParallel(settings.MaxParallel);
 
-            if (full && !settings.SessionUpdate && config.Update.Auto && config.ResolveUpdatePath() is { } folder)
+            // Ordner (update.path) oder, ohne Ordner, GitHub (update.repo, hoechstens alle 20 Stunden).
+            if (full && !settings.SessionUpdate && config.Update.Auto)
             {
-                try
+                EntryPoint.RunAutomaticUpdate(config);
+                if (NewerVersionOnDisk() is { } newer)
                 {
-                    FolderUpdater.Run(folder, config.Update, checkOnly: false, quiet: true);
-                    if (NewerVersionOnDisk() is { } newer)
-                    {
-                        Console.WriteLine(L.T($"Im Programmordner liegt jetzt Version {newer}.", $"The program folder now contains version {newer}."));
-                        RestartForUpdate();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine(L.T($"Warnung: automatisches Update aus '{folder}' fehlgeschlagen: {ex.Message}", $"Warning: automatic update from '{folder}' failed: {ex.Message}"));
+                    Console.WriteLine(L.T($"Im Programmordner liegt jetzt Version {newer}.", $"The program folder now contains version {newer}."));
+                    RestartForUpdate();
                 }
             }
 

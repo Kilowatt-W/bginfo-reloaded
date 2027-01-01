@@ -247,7 +247,10 @@ is in `src/BGInfo-Reloaded.csproj` (`<Version>`).
 A tag `v<version>` (e.g. `v2.2.0`) starts the workflow
 [`release.yml`](.github/workflows/release.yml): it checks that the tag matches the `<Version>` in
 `src/BGInfo-Reloaded.csproj`, builds `BGInfo-Reloaded.exe` and attaches it to a GitHub release.
-`BGInfo-Reloaded.exe --update --repo Kilowatt-W/bginfo-reloaded` fetches new versions from there.
+It also puts the same files as `bginfo-reloaded-v<version>` into the shared release repository
+[`Kilowatt-W/kw-releases`](https://github.com/Kilowatt-W/kw-releases/releases) (secret `RELEASE_TOKEN` with write
+access there). `BGInfo-Reloaded.exe --update` fetches new versions from there (default of `update.repo`, with
+`update.auto` also automatically).
 
 The second asset of a release is the sample configuration `BGInfo-Reloaded.sample.json`. The
 workflow has the freshly built exe rewrite it from the file in the repository
