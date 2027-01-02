@@ -3955,7 +3955,8 @@ public sealed partial class MainForm : Form
 
     private void UpdateTitle()
     {
-        Text = $"{(_path != null ? Path.GetFileName(_path) : L.T("Neue Konfiguration", "New configuration"))}{(_dirty ? "*" : "")}{(_profile != null ? L.T($" – Profil {_profile}", $" – profile {_profile}") : "")} – {AppTitle}"
+        // Version direkt nach dem Namen: in der Fusszeile faellt sie bei Platzmangel als letzter Eintrag weg.
+        Text = $"{(_path != null ? Path.GetFileName(_path) : L.T("Neue Konfiguration", "New configuration"))}{(_dirty ? "*" : "")}{(_profile != null ? L.T($" – Profil {_profile}", $" – profile {_profile}") : "")} – {AppTitle} {GitHubUpdater.CurrentVersion.ToString(3)}"
             + (_displayInfo.Length > 0 ? L.T($"   –   Bildschirm: {_displayInfo}", $"   –   screen: {_displayInfo}") : "");
         // In der Fusszeile nur der Dateiname - der volle Pfad erscheint, wenn die Maus darauf zeigt.
         _fileLabel.Text = (_path != null ? Path.GetFileName(_path) : L.T("Neue Konfiguration (noch nicht gespeichert)", "New configuration (not saved yet)")) + (_dirty ? L.T("  •  geändert", "  •  changed") : "");

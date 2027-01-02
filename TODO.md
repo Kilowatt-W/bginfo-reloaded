@@ -256,6 +256,8 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2027-01-02 Version 2.34.1: Editor – Versionsnummer in der Titelleiste direkt nach dem Namen („BGInfo-Reloaded
+      Editor 2.34.1“); in der Fußzeile fiel sie bei Platzmangel als letzter Eintrag weg
 - [x] 2027-01-02 Version 2.34.0: Editor – Profil kopieren („Profile“ → „Profil kopieren…“, in der Profilliste im Reiter
       „Rechner“ Knopf „Kopieren…“ und Kontextmenü); die Kopie übernimmt alle Abweichungen, Gruppen bleiben beim Original.
       Außerdem: Rechner-Simulator im Reiter „Rechner“ („Rechner prüfen“: Name/IP → Gruppe, Profil/Datei, Ausschluss,
