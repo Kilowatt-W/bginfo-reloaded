@@ -226,6 +226,19 @@ static class EntryPoint
             if (args.Contains("--register-service"))
             {
                 TerminalServer.Register(configSource);
+                RegisterEventSourceQuietly();
+                return 0;
+            }
+
+            if (args.Contains("--register-eventlog"))
+            {
+                Console.WriteLine(EventLogWriter.Register());
+                return 0;
+            }
+
+            if (args.Contains("--unregister-eventlog"))
+            {
+                Console.WriteLine(EventLogWriter.Unregister());
                 return 0;
             }
 
@@ -261,6 +274,7 @@ static class EntryPoint
                     return 1;
                 }
                 AppTaskScheduler.RegisterLockScreen(GetIntOption(args, "--interval-minutes", 60), configSource);
+                RegisterEventSourceQuietly();
                 return 0;
             }
 
@@ -560,6 +574,28 @@ static class EntryPoint
         {
             Console.Error.WriteLine(L.T($"Fehler: {ex.Message}", $"Error: {ex.Message}"));
         }
+        // --watch laeuft tagelang - je Lauf ein Eintrag im Ereignisprotokoll, nicht erst beim Beenden.
+        RunLog.WriteEvent(failed: false);
+    }
+
+    /// <summary>
+    /// Die Befehle fuer Administratoren tragen nebenbei die Ereignisquelle ein (dann zeigt die Ereignisanzeige die
+    /// Eintraege sauber). Ohne Rechte oder bei einem Fehler nur ein Hinweis - der eigentliche Befehl ist gelungen.
+    /// </summary>
+    private static void RegisterEventSourceQuietly()
+    {
+        if (EventLogWriter.IsRegistered())
+        {
+            return;
+        }
+        try
+        {
+            Console.WriteLine(EventLogWriter.Register());
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(L.T($"Hinweis: Ereignisquelle nicht eingetragen ({ex.Message}).", $"Note: event source not registered ({ex.Message})."));
+        }
     }
 
     private static void RunOnce(string? configSource, string? previewPath, bool preview)
@@ -643,6 +679,7 @@ static class EntryPoint
 
         var (config, loadedFrom) = AppConfig.Load(configSource);
         Console.WriteLine(L.T($"Konfiguration: {loadedFrom}", $"Configuration: {loadedFrom}"));
+        RunLog.EventLevel = config.EventLog.Level;
 
         // Terminalserver-Modus: Update und Inventar macht der Dienst, nicht jede Sitzung (sofern nicht erlaubt).
         var sessionSettings = _sessionRender ? config.TerminalServer ?? new TerminalServerConfig() : null;
@@ -1049,6 +1086,9 @@ static class EntryPoint
                                                           Sitzungen bedient - bei Anmelden, Wiederverbinden und alle
                                                           terminalServer.refreshMinutes; kein Task je Benutzer (Administrator)
               BGInfo-Reloaded.exe --unregister-service      Den Dienst entfernen (Terminalserver-Modus aus)
+              BGInfo-Reloaded.exe --register-eventlog       Ereignisquelle BGInfo-Reloaded im Protokoll Anwendung eintragen
+                                                          (Administrator; eventLog.level bestimmt, was geschrieben wird)
+              BGInfo-Reloaded.exe --unregister-eventlog     Ereignisquelle wieder austragen
 
               BGInfo-Reloaded.exe --update --repo org/repo   Prueft GitHub-Releases von org/repo und installiert
                                                            ein neueres Release (Asset "BGInfo-Reloaded.exe" noetig).
@@ -1133,6 +1173,9 @@ static class EntryPoint
                                                           sessions - at logon, reconnect and every
                                                           terminalServer.refreshMinutes; no task per user (administrator)
               BGInfo-Reloaded.exe --unregister-service      Remove the service (terminal server mode off)
+              BGInfo-Reloaded.exe --register-eventlog       Register the event source BGInfo-Reloaded in the Application log
+                                                          (administrator; eventLog.level decides what is written)
+              BGInfo-Reloaded.exe --unregister-eventlog     Remove the event source again
 
               BGInfo-Reloaded.exe --update --repo org/repo   Checks GitHub releases of org/repo and installs
                                                            a newer release (asset "BGInfo-Reloaded.exe" required).

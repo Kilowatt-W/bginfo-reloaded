@@ -143,7 +143,9 @@ is a trademark of Microsoft.
   above 90 % in red, a pending restart in orange.
 - QR code in the panel (`qr`): computer data or a helpdesk link to photograph with a phone.
 - Logo and pictures: as a line in the panel (`image`) or freely positioned on the background (`overlays`), PNG with transparency.
-- Event log: last blue screen, unexpected shutdowns, number of errors per log, last event of an ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`).
+- Event log: last blue screen, unexpected shutdowns, number of errors per log, last event of an ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`); errors, warnings and updates of BGInfo-Reloaded itself as entries in the Application log (`eventLog.level`, `--register-eventlog`).
+- Security and state: `{bitlocker}`, `{tpm}`, `{defender}`, `{defendersig}`, `{activation}`, `{joinstate}`, `{mdm}`, `{wifi}`, `{wifisignal}`, `{vpn}`, `{proxy}`, expiry of password (`{pwdexpires}`, `{pwddays}`) and computer certificate (`{certexpiry}`, `{certdays}`, also with a filter).
+- Automatic contrast (`colors.autoContrast`): text colours are switched to black or white per monitor when they stand out too little from the background under the panel.
 - Hide the panel before sharing the screen: `--hide [duration]`, `--show`, `--toggle` (start menu shortcut), automatically during a presentation/full screen (`panel.hideInPresentation`).
 - System information as text: `--copy-info` (clipboard, with a start menu shortcut via `--register-shortcut`) and `--print-info` – for pasting into a ticket.
 - Values from the network: `{http:URL|$.path}` reads a value from an HTTP or JSON response (e.g. a CMDB), with a cache of the last value and Windows sign-in only to approved hosts.
@@ -161,8 +163,11 @@ is a trademark of Microsoft.
   group a profile, the default profile, an own configuration file or no panel (the former whitelist
   and blacklist are still read and converted); import and export in the editor.
 - Profiles (`profiles`): several variants in one file, each profile only with its differences from
-  the default profile; in the editor selection, comparison with the default profile, merging existing
-  files into profiles and copying lines and fields between profiles.
+  the default profile; in the editor selection, comparison with the default profile, comparing two
+  profiles and copying single values, copying whole profiles, merging existing files into profiles
+  and copying lines and fields between profiles.
+- Editor: undo/redo (Ctrl+Z/Ctrl+Y) across the whole file; computer simulator – shows for any name or
+  IP address which group and which profile applies.
 - Watch mode (`--watch`): re-render automatically when resolution or scaling changes.
 - `--list-tags`: all placeholders with their current value, also for whole WMI classes and registry
   keys.

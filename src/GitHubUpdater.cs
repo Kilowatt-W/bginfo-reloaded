@@ -221,6 +221,7 @@ public static class GitHubUpdater
             ExecutableSwap.ReplaceRunningExecutable(staged);
             Console.WriteLine(L.T($"{AssetName} auf {tagName} aktualisiert. Wird beim naechsten Start dieser exe aktiv.",
                 $"{AssetName} updated to {tagName}. Takes effect at the next start of this exe."));
+            RunLog.NoteUpdate($"{AssetName} -> {tagName} (GitHub)");
         }
 
         if (editorNewer)
@@ -234,6 +235,7 @@ public static class GitHubUpdater
                 ExecutableSwap.Replace(editorPath, staged);
                 Console.WriteLine(L.T($"{EditorAssetName} auf {tagName} aktualisiert. Wird beim naechsten Start des Editors aktiv.",
                     $"{EditorAssetName} updated to {tagName}. Takes effect at the next start of the editor."));
+                RunLog.NoteUpdate($"{EditorAssetName} -> {tagName} (GitHub)");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or HttpRequestException or InvalidDataException or TaskCanceledException)
             {

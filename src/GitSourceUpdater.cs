@@ -73,6 +73,7 @@ public static class GitSourceUpdater
         ExecutableSwap.ReplaceRunningExecutable(newExe);
 
         Console.WriteLine(L.T("Update aus dem Quellcode installiert. Wird beim naechsten Start dieser exe aktiv.", "Update from source code installed. Takes effect at the next start of this exe."));
+        RunLog.NoteUpdate("BGInfo-Reloaded.exe (Quellcode/source)");
     }
 
     private static void RequireTool(string exe, string versionArg, string errorMessage)

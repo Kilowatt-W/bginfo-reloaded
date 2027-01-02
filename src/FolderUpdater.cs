@@ -198,6 +198,7 @@ public static class FolderUpdater
             }
             ExecutableSwap.Replace(local, staged);
             log(L.T($"  -> {name} auf {available} aktualisiert, aktiv ab dem naechsten Start", $"  -> {name} updated to {available}, active from the next start"));
+            RunLog.NoteUpdate($"{name} {installed?.ToString() ?? "-"} -> {available} ({folder})");
             return 1;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -307,6 +308,7 @@ public static class FolderUpdater
             File.Move(staged, target, overwrite: true);
             log(L.T($"{name} {(exists ? "aktualisiert" : "geholt")}{(exists && keepBackup ? $" (vorherige Fassung: {name}.bak)" : "")}.",
                 $"{name} {(exists ? "updated" : "fetched")}{(exists && keepBackup ? $" (previous version: {name}.bak)" : "")}."));
+            RunLog.NoteUpdate($"{name} ({source})");
             return 1;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

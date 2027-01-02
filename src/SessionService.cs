@@ -50,6 +50,18 @@ public sealed class SessionService : ServiceBase
     public static int RunAsService(string[] args, string? configSource)
     {
         RunLog.Start(args, TerminalServer.LogFile);
+        // Als SYSTEM darf der Dienst die Ereignisquelle selbst eintragen (z. B. nach einem Update von vor 2.34.0).
+        if (!EventLogWriter.IsRegistered())
+        {
+            try
+            {
+                Console.WriteLine(EventLogWriter.Register());
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or IOException)
+            {
+                // ohne Quelle geht es auch - siehe EventLogWriter
+            }
+        }
         Run(new SessionService(configSource));
         return 0;
     }
@@ -136,6 +148,8 @@ public sealed class SessionService : ServiceBase
             Console.Error.WriteLine(L.T($"Durchlauf fehlgeschlagen: {ex.Message}", $"Cycle failed: {ex.Message}"));
             minutes = 30;
         }
+        // Der Dienst laeuft wochenlang - je Durchlauf ein Eintrag im Ereignisprotokoll (eventLog.level).
+        RunLog.WriteEvent(failed: false);
         if (_stopping.IsCancellationRequested)
         {
             return;
@@ -161,6 +175,7 @@ public sealed class SessionService : ServiceBase
         {
             config = PrepareMachine(full: true);
         }
+        RunLog.EventLevel = config.EventLog.Level;
         var settings = config.TerminalServer ?? new TerminalServerConfig();
         if (_stopping.IsCancellationRequested)
         {

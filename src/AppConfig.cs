@@ -427,9 +427,12 @@ public sealed class HostsConfig
     }
 
     /// <summary>Die erste Gruppe, auf die dieser Rechner passt, mit dem Eintrag, der gepasst hat - oder null.</summary>
-    public HostGroup? FindGroup(IReadOnlyCollection<string> hostNames, out string matchedBy)
+    public HostGroup? FindGroup(IReadOnlyCollection<string> hostNames, out string matchedBy) =>
+        FindGroup(hostNames, LocalAddresses(), out matchedBy);
+
+    /// <summary>Wie oben fuer einen beliebigen Rechner: Namen und IPv4-Adressen ausdruecklich (Rechner-Simulator im Editor).</summary>
+    public HostGroup? FindGroup(IReadOnlyCollection<string> hostNames, IReadOnlyCollection<System.Net.IPAddress> addresses, out string matchedBy)
     {
-        var addresses = LocalAddresses();
         foreach (var group in Groups ?? new())
         {
             var hit = group.Match.Concat(group.MatchFromFile).FirstOrDefault(pattern => MatchesMachine(pattern, hostNames, addresses));
@@ -673,6 +676,12 @@ public sealed class ColorConfig
 
     /// <summary>Trennstrich ("separator" einer Zeile).</summary>
     public string Separator { get; set; } = "#FFFFFF60";
+
+    /// <summary>
+    /// Automatischer Kontrast (seit 2.34.0): Farben, die sich vom Untergrund des Panels (Bild darunter plus
+    /// panel.background) zu wenig abheben, werden je Monitor auf Schwarz bzw. Weiss umgestellt. colorWhen bleibt.
+    /// </summary>
+    public bool AutoContrast { get; set; }
 }
 
 /// <summary>Wie das Bild fuer einen Monitor gefunden wurde (siehe <see cref="AppConfig.ResolveWallpaperFor"/>).</summary>
@@ -941,6 +950,25 @@ public enum ReportFormat
 /// Inventar-Bericht: die ermittelten Werte als Datei - lokal je Benutzer fuer einen Inventar-Agent
 /// und/oder je Rechner in einen Ordner (z. B. Share). Schema: <see cref="InventoryReport"/>.
 /// </summary>
+/// <summary>Wie viel ein Lauf ins Windows-Ereignisprotokoll schreibt (Anwendung, Quelle BGInfo-Reloaded).</summary>
+public enum EventLogLevel
+{
+    /// <summary>Nichts.</summary>
+    Off,
+    /// <summary>Nur Laeufe mit Fehlern.</summary>
+    Error,
+    /// <summary>Dazu Warnungen und eingespielte Updates.</summary>
+    Warning,
+    /// <summary>Dazu jeder Lauf ohne Befund.</summary>
+    Information
+}
+
+/// <summary>Eintraege ins Windows-Ereignisprotokoll (seit 2.34.0) - je Lauf hoechstens einer, siehe <see cref="RunLog"/>.</summary>
+public sealed class EventLogConfig
+{
+    public EventLogLevel Level { get; set; } = EventLogLevel.Error;
+}
+
 public sealed class ReportConfig
 {
     /// <summary>Bei jedem Lauf %ProgramData%\BGInfo-Reloaded\inventory\&lt;SID&gt;.json schreiben (immer JSON).</summary>
@@ -1310,6 +1338,7 @@ public sealed class AppConfig
     public HostsConfig Hosts { get; set; } = new();
     public UpdateConfig Update { get; set; } = new();
     public ReportConfig Report { get; set; } = new();
+    public EventLogConfig EventLog { get; set; } = new();
     public FormatConfig Format { get; set; } = new();
     public BorderConfig Border { get; set; } = new();
 

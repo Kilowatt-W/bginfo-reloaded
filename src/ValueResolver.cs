@@ -116,6 +116,8 @@ public sealed class ValueResolver
         ("{unexpectedshutdowns:30d}", L.T("Unerwartete Abschaltungen (Kernel-Power 41) im Zeitraum: 30m, 24h, 7d", "Unexpected shutdowns (Kernel-Power 41) in the period: 30m, 24h, 7d")),
         ("{eventcount:System,Error,24h}", L.T("Anzahl Ereignisse je Protokoll, Stufe (Critical, Error, Warning, Information, *) und Zeitraum", "Number of events by log, level (Critical, Error, Warning, Information, *) and period")),
         ("{lastevent:Application,1000}", L.T("Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID (leer, wenn keins)", "Time and source of the last event with this ID (empty if none)")),
+        ("{certexpiry:Filter}", L.T("Ablauf eines Rechnerzertifikats, dessen Antragsteller, Aussteller, Anzeigename oder Vorlage den Text enthält", "Expiry of a computer certificate whose subject, issuer, friendly name or template contains the text")),
+        ("{certdays:Filter}", L.T("Tage bis zum Ablauf dieses Rechnerzertifikats", "Days until this computer certificate expires")),
         ("{http:https://server/api?pc={hostname}|$.owner}", L.T("Wert aus einer HTTP-Antwort (JSON-Pfad nach |, ohne | die erste Zeile)", "Value from an HTTP response (JSON path after |, without | the first line)"))
     };
 
@@ -176,6 +178,21 @@ public sealed class ValueResolver
         new("pendingreboot","Steht ein Neustart aus (Updates, Komponentenwartung)?", "Is a restart pending (updates, component servicing)?", GetPendingReboot),
         new("secureboot", "Secure Boot", "Secure Boot", GetSecureBoot),
         new("antivirus", "Registrierter Virenschutz (nur Client-Windows)", "Registered antivirus (client Windows only)", GetAntivirus),
+        new("bitlocker", "BitLocker-Schutz des Systemlaufwerks (true/false, Verschlüsselung, Entschlüsselung, Angehalten)", "BitLocker protection of the system drive (true/false, Encrypting, Decrypting, Suspended)", DeviceTags.BitLocker),
+        new("tpm", "Version des TPM (2.0, 1.2), ohne TPM false", "TPM version (2.0, 1.2), false without a TPM", DeviceTags.Tpm),
+        new("defender", "Echtzeitschutz von Microsoft Defender aktiv?", "Microsoft Defender real-time protection active?", DeviceTags.Defender),
+        new("defendersig", "Alter der Defender-Virensignaturen in Tagen (Zahl, z. B. für colorWhen)", "Age of the Defender virus signatures in days (number, e.g. for colorWhen)", DeviceTags.DefenderSignatureAge),
+        new("activation", "Windows aktiviert? (true/false, Kulanzzeit)", "Windows activated? (true/false, Grace)", DeviceTags.Activation),
+        new("joinstate", "Mitgliedschaft des Rechners: Domäne, Entra, Hybrid oder Arbeitsgruppe", "Membership of the computer: Domain, Entra, Hybrid or Workgroup", DeviceTags.JoinState),
+        new("mdm", "In einer MDM-Verwaltung (z. B. Intune) registriert?", "Enrolled in an MDM (e.g. Intune)?", DeviceTags.Mdm),
+        new("wifi", "Name (SSID) des verbundenen WLANs, leer ohne WLAN", "Name (SSID) of the connected Wi-Fi, empty without Wi-Fi", DeviceTags.Wifi),
+        new("wifisignal", "Signalqualität des WLANs in Prozent, leer ohne WLAN", "Wi-Fi signal quality in percent, empty without Wi-Fi", DeviceTags.WifiSignal),
+        new("vpn", "Aktive VPN-Verbindung, leer ohne VPN", "Active VPN connection, empty without VPN", DeviceTags.Vpn),
+        new("proxy", "Proxy des Benutzers (PAC-Adresse oder Server), leer ohne Proxy", "Proxy of the user (PAC address or server), empty without proxy", DeviceTags.Proxy),
+        new("pwdexpires", "Ablauf des Kennworts des Domänenbenutzers (Datum oder nie)", "Expiry of the domain user's password (date or never)", DeviceTags.PasswordExpires),
+        new("pwddays", "Tage bis zum Ablauf des Kennworts (Zahl oder nie, z. B. für colorWhen)", "Days until the password expires (number or never, e.g. for colorWhen)", DeviceTags.PasswordDays),
+        new("certexpiry", "Ablauf des Rechnerzertifikats (Clientauthentifizierung), leer ohne", "Expiry of the computer certificate (client authentication), empty without", () => DeviceTags.CertificateExpiry(null)),
+        new("certdays", "Tage bis zum Ablauf des Rechnerzertifikats (Zahl)", "Days until the computer certificate expires (number)", () => DeviceTags.CertificateDays(null)),
         new("virtual", "Virtuelle Maschine?", "Virtual machine?", GetVirtualization),
         new("chassis", "Bauform (Desktop, Notebook, Server ...)", "Chassis type (Desktop, Notebook, Server ...)", GetChassis),
         new("assettag", "Asset-Tag aus dem BIOS", "Asset tag from the BIOS", () => ReadWmi("Win32_SystemEnclosure", "SMBIOSAssetTag", null)),
@@ -398,6 +415,8 @@ public sealed class ValueResolver
                 case "unexpectedshutdowns": return EventLogTags.UnexpectedShutdowns(argument);
                 case "eventcount": return EventLogTags.EventCount(argument);
                 case "lastevent": return EventLogTags.LastEvent(argument);
+                case "certexpiry": return DeviceTags.CertificateExpiry(Unquote(argument));
+                case "certdays": return DeviceTags.CertificateDays(Unquote(argument));
                 // Der Dienst nimmt nur Werte des Rechners auf - Abrufe macht jede Sitzung selbst.
                 case "http": return MachineValues.Current is { Recording: true } ? "" : HttpTags.Read(argument, _http, _httpBodies);
                 default: return null;

@@ -62,7 +62,13 @@ Technical background, license notes and the comparison with PowerBGInfo are in
 - **QR code in the panel** – computer data or a helpdesk link to photograph with a phone.
 - **Logo and pictures** – a picture as a line in the panel or freely positioned on the background.
 - **Event log** – last blue screen, unexpected shutdowns and errors per log as placeholders, e.g.
-  with a warning color.
+  with a warning color; errors, warnings and updates of BGInfo-Reloaded itself optionally as entries
+  in the Windows event log (`eventLog.level`).
+- **Security and state** – BitLocker, TPM, Defender with signature age, Windows activation,
+  Entra/domain join, MDM, Wi-Fi, VPN, proxy, expiry of password and computer certificate as
+  placeholders.
+- **Automatic contrast** – text colours adapt when the background image under the panel is too
+  bright or too dark (`colors.autoContrast`).
 - **Copy system information** – the lines of the panel as text into the clipboard (`--copy-info`,
   start menu shortcut) or to the console (`--print-info`).
 - **Hiding the panel** – before sharing the screen via a shortcut (`--toggle`) or automatically during
@@ -100,13 +106,17 @@ The tabs and buttons (German labels in parentheses):
 - **Background (Hintergrund):** image file, fit to the resolution, image per resolution, behaviour
   with multiple monitors.
 - **Machines (Rechner):** machine groups with a profile, their own configuration or without a panel
-  (formerly whitelist and blacklist).
+  (formerly whitelist and blacklist). “Rechner prüfen” (check a computer) shows for any name or IP
+  address which group and thus which profile or file applies.
 - **Profile (selection in the toolbar):** which profile is being edited – see
   [Profiles](#profiles-several-configurations-in-one-file-profiles). In a profile, a blue line below
   the toolbar names where it differs from the default profile; “Abweichungen anzeigen…” (show
   differences) puts every setting next to the default profile and resets checked ones to its value.
-  The menu “Profile” creates, renames and deletes profiles and takes over other configuration files
-  as profiles.
+  The menu “Profile” creates, copies, renames and deletes profiles, compares two profiles and takes
+  over other configuration files as profiles.
+- **Undo:** Ctrl+Z takes back the last change to the file, Ctrl+Y (or Ctrl+Shift+Z) redoes it – also
+  changes in other profiles, up to 100 steps; the two arrows in the toolbar do the same. In a text
+  field the field's own undo applies there. After opening or “Neu” (new) the list starts empty.
 - **Copying between profiles:** in the line list several lines can be selected with Ctrl or Shift.
   Ctrl+C copies them (a block start together with its block), Ctrl+V pastes them – also in another
   profile or editor window. The context menu “In Profile kopieren…” copies them into one or more
@@ -246,6 +256,7 @@ BGInfo-Reloaded.exe --config BGInfo-Reloaded.sample.json --preview preview.png
 | `--unregister-lockscreen-task` | remove this task and take back the own lock screen image |
 | `--register-service [--config <path\|url>]` | terminal server mode: set up a service (SYSTEM) that serves all sessions (as administrator) – see “Terminal server mode” |
 | `--unregister-service` | remove the service |
+| `--register-eventlog` / `--unregister-eventlog` | register or remove the event source “BGInfo-Reloaded” in the Application log (as administrator) – see “Windows event log” |
 | `--register-task` | set up autostart: at logon + every 30 minutes |
 | `--register-task --interval-minutes <n>` | custom interval; `0` = at logon only |
 | `--register-task --config <path\|url>` | autostart with a fixed configuration source |
@@ -438,6 +449,17 @@ columns, the automatically sized label column gets at most 45 % of it.
 100, default 100) is combined with all configured opacities – panel background, shadow, texts,
 bars, border. At 50 % everything is half as opaque as configured. In the editor: tab “Aussehen”,
 slider with number field “Gesamt-Deckkraft”.
+
+### Automatic contrast (`colors.autoContrast`)
+
+`"colors": { "autoContrast": true }` (since 2.34.0) checks on every run and per monitor how bright
+the ground under the panel is – the background image at that place, combined with
+`panel.background`. If header, label or value stand out too little from it (contrast below 3:1),
+they are switched to near black (bright ground) or white (dark ground); separator and the free part
+of bars only when they would be practically invisible. The opacity of the colours is kept, colours
+from `colorWhen` stay unchanged. What was switched is in the log (“Automatic contrast: …”). Useful
+with changing background images or a very transparent panel. In the editor: tab “Aussehen” below
+the colours.
 
 ### Border (`border`)
 
@@ -880,6 +902,12 @@ entry per line (also separated by comma or semicolon); empty lines and lines sta
 `//` are skipped, duplicates removed. Below the table the editor says which group its own machine
 falls into.
 
+**Check a computer (simulator):** below “Rechner prüfen” enter a computer name (short or fully
+qualified) and/or IPv4 addresses and press “Prüfen” (check) or Enter. The editor says which group
+this computer would fall into (with the entry that matched), which profile or file it would get or
+whether it gets no panel – list files (`matchFile`) included. If it also matches later groups, that
+is mentioned (it has no effect there). The link below selects that computer's profile for editing.
+
 **List file (`matchFile`):** the same form as for the import. The sum of `match` and file applies.
 If the file is not reachable, the version read last from a local cache applies
 (`%LOCALAPPDATA%\BGInfo-Reloaded\hosts.….cache.txt`); if there is none yet, its entries are missing
@@ -958,6 +986,20 @@ profile again. “Alles wie im Standardprofil” discards all differences. If th
 group with a different profile than the edited one, the orange line at the bottom says so; a click on
 it selects this machine's profile. Which profile it gets is also always shown in the status bar
 (“Rechner: … → Profil …”).
+
+**Copying a profile:** “Profile” → “Profil kopieren…” (copy profile) copies the selected profile; in
+the tab “Rechner” below “Profile dieser Datei” the button “Kopieren…” (or right-click → “Kopieren…”)
+copies the marked one. The copy gets all differences of the original and a new name (suggested
+“<name> (Kopie)”); the groups stay with the original – assign the copy to a group afterwards. A copy
+of the default profile is a new profile without differences.
+
+**Comparing profiles:** “Profile” → “Profile vergleichen…” (compare profiles), or “Vergleichen…”
+below “Profile dieser Datei”, puts any two profiles A and B side by side – the default profile
+included –, each setting with the value that applies in that profile. “Markierte: A → B übernehmen”
+(copy checked A → B) or “B → A” copies the checked settings; the target profile then again stores
+only its differences (a value equal to the default profile drops out there). Copying into the
+default profile asks first, because it applies to all profiles that do not set the value
+themselves.
 
 **Merging existing files:** select the group in the tab “Rechner” and choose “Datei als Profil
 übernehmen…” (name = name of the group) – or take one or more files at once via “Profile” →
@@ -1042,6 +1084,16 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{lastbsod}` | time of the last blue screen according to the event log (event 1001, BugCheck); empty if there was none – see “Event log” |
 | `{unexpectedshutdowns}` | number of unexpected shutdowns in the last 7 days (Kernel-Power 41), as a number |
 | `{secureboot}`, `{antivirus}` | Secure Boot (`true`/`false`), registered antivirus (client Windows only) |
+| `{bitlocker}` | BitLocker on the system drive: `true` (protected), `false`, `Encrypting`, `Decrypting` or `Suspended` (German `Verschlüsselung`, `Entschlüsselung`, `Angehalten`) |
+| `{tpm}` | TPM version (`2.0`, `1.2`), `false` without TPM |
+| `{defender}`, `{defendersig}` | Microsoft Defender active with real-time protection (`true`/`false`); age of the antivirus signatures in days, as a number (e.g. `{defendersig} > 3` in `colorWhen`) |
+| `{activation}` | Windows activated: `true`, `false` or `Grace` (German `Kulanzzeit`) |
+| `{joinstate}`, `{mdm}` | join state: `Hybrid`, `Entra`, `Domain` or `Workgroup` (German `Domäne`, `Arbeitsgruppe`); enrolled in an MDM such as Intune (`true`/`false`) |
+| `{wifi}`, `{wifisignal}` | name (SSID) of the connected Wi-Fi and signal strength in percent; empty without a Wi-Fi connection |
+| `{vpn}` | name of the active VPN connection (dial-up or adapter of AnyConnect, GlobalProtect, FortiClient, WireGuard …); empty without VPN |
+| `{proxy}` | the user's proxy: address of the configuration script (PAC) or proxy server; empty without proxy |
+| `{pwdexpires}`, `{pwddays}` | expiry date of the signed-in user's domain password and days left (number); `never` (German `nie`) if it does not expire; `n/a` without a domain or connection to a domain controller |
+| `{certexpiry}`, `{certdays}` | expiry date of the computer certificate (client authentication in the computer store) and days left; empty without certificate – with a filter see below |
 | `{virtual}`, `{chassis}` | virtual machine (`true (VMware)`/`false`), form factor (Desktop, Notebook, Tablet, Server, Other – German Sonstige) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | asset tag, UUID and BIOS date |
 | `{gpu}`, `{disk}` | graphics card, physical disks with size |
@@ -1069,6 +1121,7 @@ environment variables in plain text – do not pass it on unchecked if credentia
 | `{unexpectedshutdowns:period}` | `{unexpectedshutdowns:30d}` – unexpected shutdowns within the period (`30m`, `24h`, `7d`) |
 | `{eventcount:log,level,period}` | `{eventcount:System,Error,24h}` – number of events; level `Critical`, `Error`, `Warning`, `Information`, `Verbose` (German names work too) or `*` for all |
 | `{lastevent:log,ID}` | `{lastevent:Application,1000}` – time and source of the last event with this ID, e.g. `2026-12-20 14:03 (Application Error: outlook.exe)`; empty if there is none |
+| `{certexpiry:filter}`, `{certdays:filter}` | `{certdays:WLAN}` – expiry date or days left of the certificate in the computer store whose subject, issuer, friendly name or template contains the text |
 | `{http:URL\|$.path}` | `{http:https://cmdb.company.local/api/pc/{hostname}\|$.owner.name}` – value from an HTTP response, see below |
 
 **Values from the network (`{http:…}`, since 2.30.0):** fetches the address and inserts a value of
@@ -1109,6 +1162,26 @@ value is `n/a`. Together with `colorWhen` unstable devices become visible:
 writes events with ID 1000. Truncating works here with one more number:
 `{lastevent:Application,1000,30}`. `{lastbsod}` and `{unexpectedshutdowns}` are also part of the
 inventory report.
+
+**Security and state** (since 2.34.0): `{bitlocker}`, `{tpm}`, `{defender}`, `{defendersig}`,
+`{activation}`, `{joinstate}`, `{mdm}`, `{wifi}`, `{wifisignal}`, `{vpn}`, `{proxy}`, `{pwdexpires}`,
+`{pwddays}`, `{certexpiry}` and `{certdays}` (table above). An example with warning colours:
+
+```json
+{ "label": "BitLocker", "value": "{bitlocker}", "colorWhen": [ { "when": "{bitlocker} != true", "color": "#FF5050" } ] },
+{ "label": "Password expires", "value": "{pwdexpires} ({pwddays} days)", "colorWhen": [ { "when": "{pwddays} < 7", "color": "#FFB000" } ] },
+{ "label": "Wi-Fi", "value": "{wifi} ({wifisignal} %)", "hideIfEmpty": true }
+```
+
+- `{certexpiry:filter}` and `{certdays:filter}` take, instead of the computer certificate, the valid
+  certificate with a private key in the computer store whose subject, issuer, friendly name or
+  template contains the filter text, e.g. `{certdays:WiFi certificate}`. With several matches the
+  one valid longest counts.
+- `{pwdexpires}` asks the domain controller (at most 15 seconds, result kept for 5 minutes);
+  offline it shows `n/a`. In terminal server mode password and proxy are values of the user, all
+  others apply to the computer.
+- `{bitlocker}` and `{tpm}` read without administrator rights what Windows shows the user; when
+  running as administrator or SYSTEM the values come directly from WMI.
 
 **Truncating** – works with every placeholder, including custom fields:
 
@@ -1636,6 +1709,29 @@ From 256 KB on the file becomes `bginfo.log.old`; exactly one predecessor file i
 | The value is `n/a` | the source returns nothing (check the WMI class/property, registry path or file) – test with `--preview` |
 | An old configuration is used | the central source cannot be reached, the cache is used (warning in the log) |
 | A different background image is wanted | set `wallpaper.path`, or delete `original.txt` (see below) and choose the wallpaper again in Windows |
+
+### Windows event log (`eventLog`)
+
+Since 2.34.0 BGInfo-Reloaded also writes to the Windows event log “Application” (source
+`BGInfo-Reloaded`) – so monitoring and event forwarding see errors without reading every user's log
+file. At most one entry per run, with the header line and the messages:
+
+```json
+"eventLog": { "level": "Error" }
+```
+
+| `level` | written |
+|---|---|
+| `Off` | nothing |
+| `Error` (default) | runs with errors – ID 3, level Error |
+| `Warning` | additionally runs with warnings (ID 2, level Warning) and installed updates (ID 10, Information) |
+| `Information` | additionally every run without anything special (ID 1) |
+
+The source must be registered once per computer (`--register-eventlog` as administrator; so do
+`--register-service`, `--register-lockscreen-task` and the service of the terminal server mode).
+Without a registered source the entries still land in the log, but Event Viewer then shows only a
+note that the description is missing, with the text below. In the editor: tab “Betrieb”,
+“Windows-Ereignisprotokoll” – it also says whether the source is registered on this computer.
 
 ### Files in `%LOCALAPPDATA%\BGInfo-Reloaded\`
 

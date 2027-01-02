@@ -56,7 +56,13 @@ Technische Hintergründe, Lizenzhinweise und der Vergleich zu PowerBGInfo stehen
 - **QR-Code im Panel** – Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
 - **Logo und Bilder** – ein Bild als Zeile im Panel oder frei positioniert auf dem Hintergrund.
 - **Ereignisprotokoll** – letzter Bluescreen, unerwartete Abschaltungen und Fehler je Protokoll als
-  Platzhalter, z. B. mit Warnfarbe.
+  Platzhalter, z. B. mit Warnfarbe; Fehler, Warnungen und Updates von BGInfo-Reloaded selbst auf
+  Wunsch als Einträge im Windows-Ereignisprotokoll (`eventLog.level`).
+- **Sicherheit und Zustand** – BitLocker, TPM, Defender samt Signaturalter, Windows-Aktivierung,
+  Entra-/Domänenbeitritt, MDM, WLAN, VPN, Proxy, Ablauf von Kennwort und Rechnerzertifikat als
+  Platzhalter.
+- **Automatischer Kontrast** – Textfarben passen sich an, wenn das Hintergrundbild unter dem Panel
+  zu hell oder zu dunkel ist (`colors.autoContrast`).
 - **Systeminfos kopieren** – die Zeilen des Panels als Text in die Zwischenablage (`--copy-info`,
   Startmenü-Verknüpfung) oder auf die Konsole (`--print-info`).
 - **Panel ausblenden** – vor einer Bildschirmfreigabe per Verknüpfung (`--toggle`) oder automatisch
@@ -92,13 +98,18 @@ BGInfo-Reloaded-Editor.exe BGInfo-Reloaded.json      eine vorhandene Datei öffn
 - **Hintergrund:** Bilddatei, Anpassung an die Auflösung, Bild je Auflösung, Verhalten bei mehreren
   Monitoren.
 - **Rechner:** Rechnergruppen mit Profil, eigener Konfiguration bzw. ohne Panel (früher White- und
-  Blacklist).
+  Blacklist). „Rechner prüfen“ zeigt für einen beliebigen Namen bzw. eine IP-Adresse, welche Gruppe
+  und damit welches Profil oder welche Datei gilt.
 - **Profil (Auswahl in der Leiste):** welches Profil bearbeitet wird – siehe
   [Profile](#profile-mehrere-konfigurationen-in-einer-datei-profiles). Im Profil zeigt eine blaue
   Zeile unter der Leiste, worin es vom Standardprofil abweicht; „Abweichungen anzeigen…“ stellt
   jede Einstellung dem Standardprofil gegenüber und setzt markierte wieder auf dessen Wert zurück.
-  Das Menü „Profile“ legt Profile an, benennt sie um, löscht sie und übernimmt andere
-  Konfigurationsdateien als Profile.
+  Das Menü „Profile“ legt Profile an, kopiert sie, benennt sie um, löscht sie, vergleicht zwei
+  Profile und übernimmt andere Konfigurationsdateien als Profile.
+- **Rückgängig:** Strg+Z nimmt die letzte Änderung an der Datei zurück, Strg+Y (oder
+  Strg+Umschalt+Z) wiederholt sie – auch Änderungen in anderen Profilen, bis zu 100 Schritte; die
+  beiden Pfeile in der Leiste tun dasselbe. In einem Textfeld gilt dort das eigene Rückgängig des
+  Felds. Nach Öffnen oder „Neu“ beginnt die Liste leer.
 - **Kopieren zwischen Profilen:** in der Zeilenliste lassen sich mit Strg bzw. Umschalt mehrere
   Zeilen markieren. Strg+C kopiert sie (ein Blockanfang samt Block), Strg+V fügt sie ein – auch in
   einem anderen Profil oder Editorfenster. Das Kontextmenü „In Profile kopieren…“ kopiert sie in ein
@@ -234,6 +245,7 @@ BGInfo-Reloaded.exe --register-task            4. künftig automatisch aktualisi
 | `--unregister-lockscreen-task` | diesen Task entfernen und das eigene Sperrbild zurücknehmen |
 | `--register-service [--config <pfad\|url>]` | Terminalserver-Modus: Dienst (SYSTEM) einrichten, der alle Sitzungen bedient (als Administrator) – siehe „Terminalserver-Modus“ |
 | `--unregister-service` | den Dienst entfernen |
+| `--register-eventlog` / `--unregister-eventlog` | Ereignisquelle „BGInfo-Reloaded“ im Protokoll „Anwendung“ eintragen bzw. austragen (als Administrator) – siehe „Windows-Ereignisprotokoll“ |
 | `--register-task` | Autostart einrichten: bei Anmeldung + alle 30 Minuten |
 | `--register-task --interval-minutes <n>` | eigenes Intervall; `0` = nur bei Anmeldung |
 | `--register-task --config <pfad\|url>` | Autostart mit fester Konfigurationsquelle |
@@ -426,6 +438,17 @@ nicht für beide Spalten, bekommt die automatisch bemessene Bezeichnungsspalte h
 Standard 100) verrechnet sich mit allen eingestellten Deckkräften – Hintergrund des Panels,
 Schatten, Texte, Balken, Rahmen. Bei 50 % ist alles halb so deckend wie eingestellt. Im Editor:
 Reiter „Aussehen“, Schieberegler mit Zahlenfeld „Gesamt-Deckkraft“.
+
+### Automatischer Kontrast (`colors.autoContrast`)
+
+`"colors": { "autoContrast": true }` (seit 2.34.0) prüft bei jedem Lauf und je Monitor, wie hell der
+Untergrund des Panels ist – das Hintergrundbild an dieser Stelle, verrechnet mit `panel.background`.
+Heben sich Überschrift, Bezeichnung oder Wert zu wenig davon ab (Kontrast unter 3:1), werden sie auf
+fast Schwarz (heller Untergrund) bzw. Weiß (dunkler Untergrund) gestellt; Trennstrich und freier Teil
+der Balken nur, wenn sie praktisch unsichtbar wären. Die Deckkraft der Farben bleibt, Farben aus
+`colorWhen` bleiben unverändert. Was umgestellt wurde, steht im Log („Automatischer Kontrast: …“).
+Sinnvoll bei wechselnden Hintergrundbildern oder sehr durchsichtigem Panel. Im Editor: Reiter
+„Aussehen“ unter den Farben.
 
 ### Rahmen (`border`)
 
@@ -870,6 +893,13 @@ die Einträge: eine Textdatei mit einem Eintrag je Zeile (auch durch Komma oder 
 Leerzeilen und Zeilen, die mit `#` oder `//` beginnen, werden übergangen, Doppelte entfernt. Unter
 der Tabelle steht, in welche Gruppe der eigene Rechner fällt.
 
+**Rechner prüfen (Simulator):** unter „Rechner prüfen“ einen Rechnernamen (kurz oder voll
+qualifiziert) und/oder IPv4-Adressen eingeben und „Prüfen“ (oder Enter) drücken. Der Editor sagt,
+in welche Gruppe dieser Rechner fiele (mit dem Eintrag, der gepasst hat), welches Profil bzw.
+welche Datei er bekäme oder ob er kein Panel bekommt – Listendateien (`matchFile`) eingeschlossen.
+Passt er auch auf spätere Gruppen, steht das dabei (dort wirkt es nicht). Der Link darunter wählt
+das Profil dieses Rechners zum Bearbeiten.
+
 **Listendatei (`matchFile`):** dieselbe Form wie beim Import. Es gilt die Summe aus `match` und
 Datei. Ist die Datei nicht erreichbar, gilt die zuletzt gelesene Fassung aus einem lokalen Cache
 (`%LOCALAPPDATA%\BGInfo-Reloaded\hosts.….cache.txt`); gibt es noch keinen, fehlen ihre Einträge, und
@@ -947,6 +977,19 @@ Standardprofil. „Alles wie im Standardprofil“ verwirft alle Abweichungen. St
 in einer Gruppe mit einem anderen Profil als dem bearbeiteten, sagt das die orange Zeile unten; ein
 Klick darauf wählt das Profil dieses Rechners. Welches Profil er bekommt, steht außerdem immer in
 der Fußzeile („Rechner: … → Profil …“).
+
+**Profil kopieren:** „Profile“ → „Profil kopieren…“ kopiert das gewählte Profil; im Reiter „Rechner“
+unter „Profile dieser Datei“ kopiert der Knopf „Kopieren…“ (oder Rechtsklick → „Kopieren…“) das
+markierte. Die Kopie bekommt alle Abweichungen des Originals und einen neuen Namen (Vorschlag
+„<Name> (Kopie)“); die Gruppen bleiben beim Original – die Kopie danach einer Gruppe zuordnen. Eine
+Kopie des Standardprofils ist ein neues Profil ohne Abweichungen.
+
+**Profile vergleichen:** „Profile“ → „Profile vergleichen…“ (oder „Vergleichen…“ unter „Profile
+dieser Datei“) stellt zwei beliebige Profile A und B nebeneinander – auch das Standardprofil –, je
+Einstellung mit dem Wert, der im jeweiligen Profil gilt. Angehakte Einstellungen übernimmt
+„Markierte: A → B übernehmen“ bzw. „B → A“; das Zielprofil speichert danach wieder nur seine
+Abweichungen (ein Wert, der dem Standardprofil entspricht, fällt dort heraus). Übernehmen ins
+Standardprofil fragt vorher, weil es für alle Profile gilt, die den Wert nicht selbst festlegen.
 
 **Bisherige Dateien zusammenführen:** im Reiter „Rechner“ die Gruppe markieren und „Datei als Profil
 übernehmen…“ wählen (Name = Name der Gruppe) – oder über „Profile“ → „Konfigurationsdateien als
@@ -1033,6 +1076,16 @@ stehen.
 | `{lastbsod}` | Zeitpunkt des letzten Bluescreens laut Ereignisprotokoll (Event 1001, BugCheck); leer, wenn keiner – siehe „Ereignisprotokoll“ |
 | `{unexpectedshutdowns}` | Anzahl unerwarteter Abschaltungen der letzten 7 Tage (Kernel-Power 41), als Zahl |
 | `{secureboot}`, `{antivirus}` | Secure Boot (`true`/`false`), registrierter Virenschutz (nur Client-Windows) |
+| `{bitlocker}` | BitLocker auf dem Systemlaufwerk: `true` (geschützt), `false`, `Verschlüsselung`, `Entschlüsselung` oder `Angehalten` (englisch `Encrypting`, `Decrypting`, `Suspended`) |
+| `{tpm}` | Version des TPM (`2.0`, `1.2`), `false` ohne TPM |
+| `{defender}`, `{defendersig}` | Microsoft Defender aktiv mit Echtzeitschutz (`true`/`false`); Alter der Virensignaturen in Tagen, als Zahl (z. B. `{defendersig} > 3` in `colorWhen`) |
+| `{activation}` | Windows aktiviert: `true`, `false` oder `Kulanzzeit` (englisch `Grace`) |
+| `{joinstate}`, `{mdm}` | Beitritt: `Hybrid`, `Entra`, `Domäne` oder `Arbeitsgruppe` (englisch `Domain`, `Workgroup`); in einer MDM-Verwaltung wie Intune eingeschrieben (`true`/`false`) |
+| `{wifi}`, `{wifisignal}` | Name (SSID) des verbundenen WLANs und Signalstärke in Prozent; leer ohne WLAN-Verbindung |
+| `{vpn}` | Name der aktiven VPN-Verbindung (Einwahl oder Adapter von AnyConnect, GlobalProtect, FortiClient, WireGuard …); leer ohne VPN |
+| `{proxy}` | Proxy des Benutzers: Adresse des Konfigurationsskripts (PAC) oder Proxyserver; leer ohne Proxy |
+| `{pwdexpires}`, `{pwddays}` | Ablaufdatum des Domänenkennworts des angemeldeten Benutzers und verbleibende Tage (Zahl); `nie` (englisch `never`), wenn es nicht abläuft; `n/a` ohne Domäne oder Verbindung zum Domänencontroller |
+| `{certexpiry}`, `{certdays}` | Ablaufdatum des Rechnerzertifikats (Client-Authentifizierung im Speicher des Computers) und verbleibende Tage; leer ohne Zertifikat – mit Filter siehe unten |
 | `{virtual}`, `{chassis}` | virtuelle Maschine (`true (VMware)`/`false`), Bauform (Desktop, Notebook, Tablet, Server, Sonstige – englisch Other) |
 | `{assettag}`, `{uuid}`, `{biosdate}` | Asset-Tag, UUID und BIOS-Datum |
 | `{gpu}`, `{disk}` | Grafikkarte, physische Datenträger mit Größe |
@@ -1060,6 +1113,7 @@ stehen.
 | `{unexpectedshutdowns:Zeitraum}` | `{unexpectedshutdowns:30d}` – unerwartete Abschaltungen im Zeitraum (`30m`, `24h`, `7d`) |
 | `{eventcount:Protokoll,Stufe,Zeitraum}` | `{eventcount:System,Error,24h}` – Anzahl Ereignisse; Stufe `Critical`, `Error`, `Warning`, `Information`, `Verbose` (auch deutsch) oder `*` für alle |
 | `{lastevent:Protokoll,ID}` | `{lastevent:Application,1000}` – Zeitpunkt und Quelle des letzten Ereignisses mit dieser ID, z. B. `2026-12-20 14:03 (Application Error: outlook.exe)`; leer, wenn keins |
+| `{certexpiry:Filter}`, `{certdays:Filter}` | `{certdays:WLAN}` – Ablaufdatum bzw. verbleibende Tage des Zertifikats im Speicher des Computers, dessen Antragsteller, Aussteller, Anzeigename oder Vorlage den Text enthält |
 | `{http:URL\|$.pfad}` | `{http:https://cmdb.firma.local/api/pc/{hostname}\|$.owner.name}` – Wert aus einer HTTP-Antwort, siehe unten |
 
 **Werte aus dem Netz (`{http:…}`, seit 2.30.0):** ruft die Adresse ab und setzt einen Wert der
@@ -1101,6 +1155,26 @@ oder falscher Schreibweise steht `n/a` da. Zusammen mit `colorWhen` werden insta
 „.NET Runtime“ Ereignisse mit der ID 1000. Kürzen geht hier mit einer weiteren Zahl:
 `{lastevent:Application,1000,30}`. `{lastbsod}` und `{unexpectedshutdowns}` stehen auch im
 Inventar-Bericht.
+
+**Sicherheit und Zustand** (seit 2.34.0): `{bitlocker}`, `{tpm}`, `{defender}`, `{defendersig}`,
+`{activation}`, `{joinstate}`, `{mdm}`, `{wifi}`, `{wifisignal}`, `{vpn}`, `{proxy}`, `{pwdexpires}`,
+`{pwddays}`, `{certexpiry}` und `{certdays}` (Tabelle oben). Ein Beispiel mit Warnfarben:
+
+```json
+{ "label": "BitLocker", "value": "{bitlocker}", "colorWhen": [ { "when": "{bitlocker} != true", "color": "#FF5050" } ] },
+{ "label": "Kennwort läuft ab", "value": "{pwdexpires} ({pwddays} Tage)", "colorWhen": [ { "when": "{pwddays} < 7", "color": "#FFB000" } ] },
+{ "label": "WLAN", "value": "{wifi} ({wifisignal} %)", "hideIfEmpty": true }
+```
+
+- `{certexpiry:Filter}` und `{certdays:Filter}` nehmen statt des Rechnerzertifikats das gültige
+  Zertifikat mit privatem Schlüssel im Speicher des Computers, dessen Antragsteller, Aussteller,
+  Anzeigename oder Vorlage den Filtertext enthält, z. B. `{certdays:WLAN-Zertifikat}`. Bei
+  mehreren Treffern zählt das, das am längsten gilt.
+- `{pwdexpires}` fragt den Domänencontroller (höchstens 15 Sekunden, Ergebnis 5 Minuten gemerkt);
+  offline steht `n/a` da. Im Terminalserver-Modus sind Kennwort und Proxy Werte des Benutzers, alle
+  anderen gelten für den Rechner.
+- `{bitlocker}` und `{tpm}` lesen ohne Administratorrechte, was Windows dem Benutzer zeigt; bei einem
+  als Administrator oder SYSTEM laufenden Aufruf kommen die Werte direkt aus WMI.
 
 **Kürzen** – funktioniert mit jedem Platzhalter, auch mit eigenen Feldern:
 
@@ -1636,6 +1710,30 @@ Ab 256 KB wird die Datei zu `bginfo.log.old`; es bleibt genau eine Vorgängerdat
 | Wert ist `n/a` | Quelle liefert nichts (WMI-Klasse/-Eigenschaft, Registry-Pfad oder Datei prüfen) – mit `--preview` testen |
 | Alte Konfiguration wird verwendet | zentrale Quelle nicht erreichbar, es greift der Cache (Warnung im Log) |
 | Anderes Hintergrundbild gewünscht | `wallpaper.path` setzen, oder `original.txt` (siehe unten) löschen und das Wallpaper in Windows neu wählen |
+
+### Windows-Ereignisprotokoll (`eventLog`)
+
+Seit 2.34.0 schreibt BGInfo-Reloaded zusätzlich ins Windows-Ereignisprotokoll „Anwendung“ (Quelle
+`BGInfo-Reloaded`) – so sehen Überwachung und Ereignisweiterleitung Fehler, ohne die Logdatei jedes
+Benutzers zu lesen. Je Lauf höchstens ein Eintrag mit Kopfzeile und den Meldungen:
+
+```json
+"eventLog": { "level": "Error" }
+```
+
+| `level` | geschrieben wird |
+|---|---|
+| `Off` | nichts |
+| `Error` (Standard) | Läufe mit Fehlern – ID 3, Stufe Fehler |
+| `Warning` | zusätzlich Läufe mit Warnungen (ID 2, Stufe Warnung) und eingespielte Updates (ID 10, Information) |
+| `Information` | zusätzlich jeder Lauf ohne Besonderheiten (ID 1) |
+
+Die Quelle muss einmal je Rechner eingetragen sein (`--register-eventlog` als Administrator; das
+erledigen auch `--register-service`, `--register-lockscreen-task` und der Dienst des
+Terminalserver-Modus). Ohne eingetragene Quelle landen die Einträge trotzdem im Protokoll, die
+Ereignisanzeige zeigt dann aber nur einen Hinweis, dass die Beschreibung fehlt, mit dem Text
+darunter. Im Editor: Reiter „Betrieb“, „Windows-Ereignisprotokoll“ – dort steht auch, ob die Quelle
+auf diesem Rechner eingetragen ist.
 
 ### Dateien unter `%LOCALAPPDATA%\BGInfo-Reloaded\`
 

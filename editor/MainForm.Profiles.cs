@@ -48,14 +48,16 @@ public sealed partial class MainForm
         {
             Image = GlyphIcon('', iconSize),
             DisplayStyle = ToolStripItemDisplayStyle.ImageAndText,
-            ToolTipText = L.T("Profile anlegen, umbenennen, löschen, Abweichungen ansehen – und andere Konfigurationsdateien als Profile übernehmen",
-                "Create, rename, delete profiles, view differences – and import other configuration files as profiles"),
+            ToolTipText = L.T("Profile anlegen, kopieren, umbenennen, löschen, vergleichen, Abweichungen ansehen – und andere Konfigurationsdateien als Profile übernehmen",
+                "Create, copy, rename, delete, compare profiles, view differences – and import other configuration files as profiles"),
             Margin = new Padding(1, 1, 4, 1)
         };
         menu.DropDownItems.Add(L.T("Neues Profil…", "New profile…"), null, (_, _) => NewProfile());
+        menu.DropDownItems.Add(L.T("Profil kopieren…", "Copy profile…"), null, (_, _) => CopyProfile());
         var rename = menu.DropDownItems.Add(L.T("Profil umbenennen…", "Rename profile…"), null, (_, _) => RenameProfile());
         var delete = menu.DropDownItems.Add(L.T("Profil löschen", "Delete profile"), null, (_, _) => DeleteProfile());
         var differences = menu.DropDownItems.Add(L.T("Abweichungen vom Standardprofil…", "Differences from the default profile…"), null, (_, _) => ShowProfileDifferences());
+        menu.DropDownItems.Add(L.T("Profile vergleichen…", "Compare profiles…"), null, (_, _) => CompareProfiles());
         menu.DropDownItems.Add(new ToolStripSeparator());
         menu.DropDownItems.Add(L.T("Konfigurationsdateien als Profile übernehmen…", "Import configuration files as profiles…"), null, (_, _) => MergeConfigFiles());
         menu.DropDownOpening += (_, _) => rename.Enabled = delete.Enabled = differences.Enabled = _profile != null;
@@ -86,6 +88,7 @@ public sealed partial class MainForm
         _root = _config = root;
         _profile = null;
         RefreshProfiles();
+        ResetUndo();
     }
 
     /// <summary>Haelt die Aenderungen am gerade bearbeiteten Profil als Abweichungen in der Datei fest.</summary>
@@ -642,6 +645,32 @@ public sealed partial class MainForm
             $"Profile \"{chosen.Name}\" created. Assign it to a group on the \"Computers\" tab – otherwise no computer gets it.");
     }
 
+    /// <summary>
+    /// Das gewaehlte Profil unter neuem Namen kopieren - mit allen Abweichungen vom Standardprofil.
+    /// Die Gruppen bleiben beim Original; vom Standardprofil entsteht ein Profil ohne Abweichungen.
+    /// </summary>
+    private void CopyProfile()
+    {
+        var source = _root.FindProfile(_profile);
+        var caption = source ?? StandardProfileCaption;
+        var taken = new HashSet<string>(_root.Profiles?.Keys ?? Enumerable.Empty<string>(), StringComparer.OrdinalIgnoreCase);
+        var suggestion = UniqueProfileName(L.T($"{caption} (Kopie)", $"{caption} (copy)"), taken);
+        if (AskProfileName(L.T($"Profil „{caption}“ kopieren", $"Copy profile \"{caption}\""), suggestion) is not { } chosen)
+        {
+            return;
+        }
+        CommitProfile(); // auch, was im Editor an diesem Profil noch nicht festgehalten war, kommt mit
+        _root.Profiles ??= new();
+        _root.Profiles[chosen.Name] = source != null ? _root.Profiles[source].DeepClone().AsObject() : new JsonObject();
+        Changed();
+        SwitchProfile(chosen.Name);
+        _status.Text = source != null
+            ? L.T($"Profil „{source}“ nach „{chosen.Name}“ kopiert – mit allen Abweichungen. Die Gruppen bleiben bei „{source}“; im Reiter „Rechner“ einer Gruppe zuordnen, sonst bekommt es kein Rechner.",
+                $"Profile \"{source}\" copied to \"{chosen.Name}\" – with all differences. The groups stay with \"{source}\"; assign it to a group on the \"Computers\" tab, otherwise no computer gets it.")
+            : L.T($"Profil „{chosen.Name}“ angelegt – wie das Standardprofil. Im Reiter „Rechner“ einer Gruppe zuordnen, sonst bekommt es kein Rechner.",
+                $"Profile \"{chosen.Name}\" created – like the default profile. Assign it to a group on the \"Computers\" tab, otherwise no computer gets it.");
+    }
+
     private void RenameProfile()
     {
         if (_profile == null || AskProfileName(L.T("Profil umbenennen", "Rename profile"), _profile) is not { } chosen || chosen.Name == _profile)
@@ -897,6 +926,24 @@ public sealed partial class MainForm
         _profileList.Columns.Add(L.T("Bekommen", "Assigned to"), LogicalToDeviceUnits(300));
         _profileList.Size = new Size(LogicalToDeviceUnits(860), LogicalToDeviceUnits(150));
         _profileList.DoubleClick += (_, _) => EditListedProfile();
+        // Dieselben Befehle per Rechtsklick; die Liste markiert die Zeile unter der Maus dabei selbst.
+        var listMenu = new ContextMenuStrip();
+        var edit = listMenu.Items.Add(L.T("Bearbeiten", "Edit"), null, (_, _) => EditListedProfile());
+        var copy = listMenu.Items.Add(L.T("Kopieren…", "Copy…"), null, (_, _) => CopyListedProfile());
+        var rename = listMenu.Items.Add(L.T("Umbenennen…", "Rename…"), null, (_, _) => WithListedProfile(RenameProfile));
+        var delete = listMenu.Items.Add(L.T("Löschen", "Delete"), null, (_, _) => WithListedProfile(DeleteProfile));
+        var differences = listMenu.Items.Add(L.T("Abweichungen anzeigen…", "Show differences…"), null, (_, _) => WithListedProfile(ShowProfileDifferences));
+        var compare = listMenu.Items.Add(L.T("Vergleichen…", "Compare…"), null, (_, _) =>
+            CompareProfiles(ListedProfile is { Length: > 0 } listed ? listed : null, ListedProfile is { Length: > 0 } ? null : _root.Profiles?.Keys.FirstOrDefault()));
+        listMenu.Items.Add(new ToolStripSeparator());
+        listMenu.Items.Add(L.T("Neues Profil…", "New profile…"), null, (_, _) => NewProfile());
+        listMenu.Opening += (_, _) =>
+        {
+            var listed = ListedProfile;
+            edit.Enabled = copy.Enabled = compare.Enabled = listed != null;
+            rename.Enabled = delete.Enabled = differences.Enabled = listed is { Length: > 0 };
+        };
+        _profileList.ContextMenuStrip = listMenu;
 
         var buttons = new FlowLayoutPanel { AutoSize = true, WrapContents = true, MaximumSize = new Size(_profileList.Width, 0), Margin = Padding.Empty };
         void ProfileButton(string text, string tip, Action action)
@@ -908,9 +955,13 @@ public sealed partial class MainForm
         }
         ProfileButton(L.T("Bearbeiten", "Edit"), L.T("Das markierte Profil oben in der Leiste wählen (auch per Doppelklick)", "Select the marked profile in the toolbar at the top (also by double-click)"), EditListedProfile);
         ProfileButton(L.T("Neues Profil…", "New profile…"), L.T("Ein neues Profil anlegen – zunächst wie das Standardprofil", "Create a new profile – initially like the default profile"), NewProfile);
+        ProfileButton(L.T("Kopieren…", "Copy…"), L.T("Das markierte Profil unter neuem Namen kopieren – mit allen Abweichungen; die Gruppen bleiben beim Original",
+            "Copy the marked profile under a new name – with all differences; the groups stay with the original"), CopyListedProfile);
         ProfileButton(L.T("Umbenennen…", "Rename…"), L.T("Das markierte Profil umbenennen; Gruppen ziehen mit", "Rename the marked profile; groups follow along"), () => WithListedProfile(RenameProfile));
         ProfileButton(L.T("Löschen", "Delete"), L.T("Das markierte Profil löschen; seine Gruppen bekommen danach das Standardprofil", "Delete the marked profile; its groups get the default profile afterwards"), () => WithListedProfile(DeleteProfile));
         ProfileButton(L.T("Abweichungen anzeigen…", "Show differences…"), L.T("Das markierte Profil dem Standardprofil gegenüberstellen", "Compare the marked profile with the default profile"), () => WithListedProfile(ShowProfileDifferences));
+        ProfileButton(L.T("Vergleichen…", "Compare…"), L.T("Das markierte Profil mit einem anderen vergleichen und Werte übernehmen", "Compare the marked profile with another one and copy values"),
+            () => CompareProfiles(ListedProfile is { Length: > 0 } listed ? listed : null, ListedProfile is { Length: > 0 } ? null : _root.Profiles?.Keys.FirstOrDefault()));
         ProfileButton(L.T("Dateien als Profile übernehmen…", "Import files as profiles…"), L.T("Andere Konfigurationsdateien als Profile in diese Datei holen", "Import other configuration files into this file as profiles"), MergeConfigFiles);
         Row(table, "", _profileList);
         Row(table, "", buttons);
@@ -925,6 +976,18 @@ public sealed partial class MainForm
         {
             SwitchProfile(name.Length == 0 ? null : name);
         }
+    }
+
+    /// <summary>Das markierte Profil kopieren - auch das Standardprofil (dann ein Profil ohne Abweichungen).</summary>
+    private void CopyListedProfile()
+    {
+        if (ListedProfile is not { } name)
+        {
+            _status.Text = L.T("Zuerst ein Profil in der Liste markieren.", "First select a profile in the list.");
+            return;
+        }
+        SwitchProfile(name.Length == 0 ? null : name);
+        CopyProfile();
     }
 
     private void WithListedProfile(Action action)

@@ -51,12 +51,16 @@ public sealed class MachineValues
         "netspeed", "nettype", "os", "osversion", "displayversion", "build", "arch", "boot", "cpu", "ram", "ramspeed",
         "bios", "serial", "manufacturer", "model", "allips", "adsite", "ou", "language", "installdate", "lastupdate",
         "lastupdatedays", "lastbsod", "unexpectedshutdowns", "pendingreboot", "secureboot", "antivirus", "virtual",
-        "chassis", "assettag", "uuid", "biosdate", "gpu", "disk", "battery"
+        "chassis", "assettag", "uuid", "biosdate", "gpu", "disk", "battery",
+        // seit 2.34.0 (Benutzerwerte wie proxy und pwdexpires/pwddays bewusst nicht)
+        "bitlocker", "tpm", "defender", "defendersig", "activation", "joinstate", "mdm", "wifi", "wifisignal", "vpn",
+        "certexpiry", "certdays"
     };
 
     private static readonly string[] MachinePrefixes =
     {
-        "wmi:", "eventcount:", "lastevent:", "unexpectedshutdowns:", @"reg:HKLM\", @"reg:HKEY_LOCAL_MACHINE\"
+        "wmi:", "eventcount:", "lastevent:", "unexpectedshutdowns:", @"reg:HKLM\", @"reg:HKEY_LOCAL_MACHINE\",
+        "certexpiry:", "certdays:"
     };
 
     /// <summary>Gilt der Platzhalter (ohne Klammern, ohne Kuerzung) fuer den ganzen Rechner?</summary>

@@ -293,6 +293,36 @@ public static class WallpaperRenderer
             panelX += area.Left;
             panelY += area.Top;
 
+            // Automatischer Kontrast (colors.autoContrast): Farben mit zu wenig Kontrast zum tatsaechlichen
+            // Untergrund - Bild unter dem Panel, darueber die Panelfarbe - auf Schwarz bzw. Weiss umstellen.
+            if (config.Colors.AutoContrast)
+            {
+                var underneath = AverageColor(image, new Rectangle(panelX, panelY, panelWidth, panelHeight));
+                var ground = Blend(panelColor, underneath);
+                var light = RelativeLuminance(ground) > 0.4;
+                var changed = new List<string>();
+                Color Fix(Color color, string name, double minimum)
+                {
+                    if (ContrastRatio(Blend(color, ground), ground) >= minimum)
+                    {
+                        return color;
+                    }
+                    changed.Add(name);
+                    return light ? Color.FromArgb(color.A, 0x1E, 0x1E, 0x1E) : Color.FromArgb(color.A, 0xFF, 0xFF, 0xFF);
+                }
+                headerColor = Fix(headerColor, "header", 3.0);
+                labelColor = Fix(labelColor, "label", 3.0);
+                valueColor = Fix(valueColor, "value", 3.0);
+                // Linien und Balkenflaeche sind absichtlich zart - nur umdrehen, wenn sie fast verschwinden.
+                separatorColor = Fix(separatorColor, "separator", 1.15);
+                barFreeColor = Fix(barFreeColor, "barFree", 1.15);
+                if (changed.Count > 0)
+                {
+                    Console.WriteLine(L.T($"Automatischer Kontrast: {(light ? "heller" : "dunkler")} Untergrund, umgestellt: {string.Join(", ", changed)}.",
+                        $"Automatic contrast: {(light ? "light" : "dark")} background, changed: {string.Join(", ", changed)}."));
+                }
+            }
+
             var radius = Math.Min(Scaled(panel.CornerRadius), Math.Min(panelWidth, panelHeight) / 2);
             using (var panelPath = RoundedRectangle(panelX, panelY, panelWidth, panelHeight, radius))
             {
@@ -976,6 +1006,66 @@ public static class WallpaperRenderer
     }
 
     /// <summary>#RRGGBB oder #RRGGBBAA (das fuehrende # ist optional).</summary>
+    /// <summary>Mittlere Farbe eines Bildausschnitts - ueber ein Raster von hoechstens 64 x 64 Punkten.</summary>
+    internal static Color AverageColor(Bitmap image, Rectangle region)
+    {
+        region.Intersect(new Rectangle(0, 0, image.Width, image.Height));
+        if (region.Width <= 0 || region.Height <= 0)
+        {
+            return Color.Black;
+        }
+        long r = 0, g = 0, b = 0, n = 0;
+        var stepX = Math.Max(1, region.Width / 64);
+        var stepY = Math.Max(1, region.Height / 64);
+        var data = image.LockBits(region, ImageLockMode.ReadOnly, PixelFormat.Format32bppArgb);
+        try
+        {
+            for (var y = 0; y < region.Height; y += stepY)
+            {
+                for (var x = 0; x < region.Width; x += stepX)
+                {
+                    var pixel = System.Runtime.InteropServices.Marshal.ReadInt32(data.Scan0, y * data.Stride + x * 4);
+                    r += (pixel >> 16) & 0xFF;
+                    g += (pixel >> 8) & 0xFF;
+                    b += pixel & 0xFF;
+                    n++;
+                }
+            }
+        }
+        finally
+        {
+            image.UnlockBits(data);
+        }
+        return Color.FromArgb((int)(r / n), (int)(g / n), (int)(b / n));
+    }
+
+    /// <summary>Farbe mit Deckkraft ueber einem deckenden Untergrund.</summary>
+    internal static Color Blend(Color top, Color ground)
+    {
+        var a = top.A / 255.0;
+        int Mix(int t, int u) => (int)Math.Round(t * a + u * (1 - a));
+        return Color.FromArgb(Mix(top.R, ground.R), Mix(top.G, ground.G), Mix(top.B, ground.B));
+    }
+
+    /// <summary>Relative Leuchtdichte nach WCAG (0 = schwarz, 1 = weiss).</summary>
+    internal static double RelativeLuminance(Color color)
+    {
+        static double Channel(int value)
+        {
+            var c = value / 255.0;
+            return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
+    }
+
+    /// <summary>Kontrastverhaeltnis nach WCAG (1 bis 21).</summary>
+    internal static double ContrastRatio(Color a, Color b)
+    {
+        var la = RelativeLuminance(a);
+        var lb = RelativeLuminance(b);
+        return (Math.Max(la, lb) + 0.05) / (Math.Min(la, lb) + 0.05);
+    }
+
     public static Color ParseColor(string hex, string settingName)
     {
         var digits = (hex ?? "").Trim().TrimStart('#');

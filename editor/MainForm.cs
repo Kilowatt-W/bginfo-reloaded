@@ -346,6 +346,7 @@ public sealed partial class MainForm : Form
             else
             {
                 ShowConfig();
+                ResetUndo();
                 // Erst nach dem Aufbau des Fensters fragen, damit der Dialog davor steht.
                 BeginInvoke(() => AskForStartConfiguration(fileToOpen));
             }
@@ -392,6 +393,8 @@ public sealed partial class MainForm : Form
         }));
         bar.Items.Add(Button(L.T("Speichern", "Save"), '\uE74E', L.T("In die geöffnete Datei speichern", "Save to the open file"), () => Save(false)));
         bar.Items.Add(Button(L.T("Speichern unter…", "Save as…"), '\uE792', L.T("In eine neue Datei speichern", "Save to a new file"), () => Save(true)));
+        bar.Items.Add(new ToolStripSeparator());
+        AddUndoTools(bar, iconSize);
         bar.Items.Add(new ToolStripSeparator());
         AddProfileTools(bar, iconSize);
         bar.Items.Add(new ToolStripSeparator());
@@ -909,6 +912,8 @@ public sealed partial class MainForm : Form
         Row(table, L.T("Überschriften", "Headings"), ColorButton(() => _config.Colors.Header, v => _config.Colors.Header = v));
         Row(table, L.T("Bezeichnungen", "Labels"), ColorButton(() => _config.Colors.Label, v => _config.Colors.Label = v));
         Row(table, L.T("Werte", "Values"), ColorButton(() => _config.Colors.Value, v => _config.Colors.Value = v));
+        Row(table, "", Check(L.T("Automatischer Kontrast: zu schwach abgehobene Farben je Monitor auf Schwarz bzw. Weiß umstellen",
+            "Automatic contrast: switch colors that stand out too little to black or white per monitor"), () => _config.Colors.AutoContrast, v => _config.Colors.AutoContrast = v));
 
         Heading(table, L.T("Balken", "Bars"));
         Row(table, L.T("Belegter Teil", "Used part"), ColorButton(() => _config.Colors.BarUsed, v => _config.Colors.BarUsed = v));
@@ -1222,6 +1227,7 @@ public sealed partial class MainForm : Form
             (ExcludedAction.Skip, L.T("Nichts tun – Wallpaper bleibt unverändert", "Do nothing – wallpaper stays unchanged"))
         }, () => _config.Hosts.OnExcluded, v => _config.Hosts.OnExcluded = v));
         Row(table, "", _groupOfThisMachine);
+        BuildHostSimulator(table);
 
         return ScrollPage(L.T("Rechner", "Computers"), table);
     }
@@ -2138,6 +2144,27 @@ public sealed partial class MainForm : Form
         }));
         Row(table, "", Hint(L.T("Nur an diese Hosts geht die Anmeldung des Benutzers (Kerberos/NTLM), an alle anderen nie. Ist eine Quelle nicht erreichbar,\r\ngilt der zuletzt gelesene Wert. Beispiel: {http:https://cmdb.firma.local/api/pc/{hostname}|$.owner}",
             "The user's sign-in (Kerberos/NTLM) goes only to these hosts, never to any other. If a source cannot be reached,\r\nthe last value read applies. Example: {http:https://cmdb.firma.local/api/pc/{hostname}|$.owner}")));
+
+        Heading(table, L.T("Windows-Ereignisprotokoll", "Windows event log"));
+        Row(table, L.T("Einträge schreiben", "Write entries"), Combo(new[]
+        {
+            (EventLogLevel.Off, L.T("nie", "never")),
+            (EventLogLevel.Error, L.T("bei Fehlern", "on errors")),
+            (EventLogLevel.Warning, L.T("bei Fehlern, Warnungen und Updates", "on errors, warnings and updates")),
+            (EventLogLevel.Information, L.T("bei jedem Lauf", "on every run"))
+        }, () => _config.EventLog.Level, v => _config.EventLog.Level = v));
+        var eventSource = new Label { AutoSize = true, Margin = new Padding(3, 6, 3, 3) };
+        eventSource.Text = EventLogWriter.IsRegistered()
+            ? L.T("Ereignisquelle auf diesem Rechner eingetragen.", "Event source registered on this computer.")
+            : L.T("Ereignisquelle auf diesem Rechner nicht eingetragen – Einträge erscheinen trotzdem, nur mit Hinweis der Ereignisanzeige.",
+                "Event source not registered on this computer – entries appear anyway, only with a note from Event Viewer.");
+        Row(table, L.T("Zustand", "Status"), eventSource);
+        Row(table, "", Hint(L.T("Protokoll „Anwendung“, Quelle „BGInfo-Reloaded“, je Lauf höchstens ein Eintrag: ID 3 Fehler, ID 2 Warnungen, ID 1 ohne Befund, ID 10 Update eingespielt.\r\n" +
+            "Sauber angezeigt werden die Einträge mit eingetragener Quelle: als Administrator BGInfo-Reloaded.exe --register-eventlog\r\n" +
+            "(geschieht auch bei --register-service und --register-lockscreen-task). So fallen Probleme in einem zentralen Monitoring auf.",
+            "Log \"Application\", source \"BGInfo-Reloaded\", at most one entry per run: ID 3 errors, ID 2 warnings, ID 1 without findings, ID 10 update installed.\r\n" +
+            "Entries are displayed cleanly once the source is registered: as administrator BGInfo-Reloaded.exe --register-eventlog\r\n" +
+            "(also happens with --register-service and --register-lockscreen-task). This way problems show up in a central monitoring.")));
 
         Heading(table, L.T("Terminalserver-Modus (Dienst)", "Terminal server mode (service)"));
         TerminalServerConfig Ts() => _config.TerminalServer ??= new TerminalServerConfig();
@@ -3898,6 +3925,8 @@ public sealed partial class MainForm : Form
     private void Changed()
     {
         _dirty = true;
+        NoteChangeForUndo();
+        UpdateUndoButtons();
         SyncScaleToggle();
         UpdateProfileStrip();
         UpdateTitle();

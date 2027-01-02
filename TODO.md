@@ -41,6 +41,9 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
 
 - [ ] Echte Hardware (Notebook/Desktop): `{chassis}`, `{assettag}`, `{battery}`, `{gpu}`, `{virtual}`
       = nein und damit der Block „Blech“ – bisher nur auf einer VMware-VM gelaufen
+- [ ] Neue Platzhalter 2.34.0 auf einem Notebook mit TPM/BitLocker, WLAN, VPN und Intune: `{bitlocker}`, `{tpm}`,
+      `{wifi}`, `{wifisignal}`, `{vpn}`, `{mdm}`, `{joinstate}` (Hybrid/Entra); `{pwdexpires}` mit ablaufendem Kennwort;
+      `--register-eventlog` als Administrator, danach Einträge in der Ereignisanzeige mit Text
 - [ ] Windows Server: `{systemtype}`, `{antivirus}` (dort `n/a` erwartet)
 - [ ] RDP-Sitzung: `{session}`, `{rdpclient}`
 - [ ] Taskleiste links/rechts/oben und automatisch ausgeblendet (`panel.avoidTaskbar`) – bisher nur
@@ -253,6 +256,16 @@ WMI-Dialog, Anzeige von Blöcken und Filtern. Noch von Hand durchzuklicken:
       Dezember, Build mit SDK 11.0.101), System.Drawing.Common/System.Management 10.0.12 → 10.0.16; Ziel bleibt net10 (LTS);
       Signatur ab jetzt mit Zeitstempel (bleibt über das Ablaufdatum des Zertifikats hinaus gültig); getestet:
       `--update` aus GitHub und `--update-source` von einer 2.26.0-Kopie aus gegen das Release v2.26.1
+- [x] 2027-01-02 Version 2.34.0: Editor – Profil kopieren („Profile“ → „Profil kopieren…“, in der Profilliste im Reiter
+      „Rechner“ Knopf „Kopieren…“ und Kontextmenü); die Kopie übernimmt alle Abweichungen, Gruppen bleiben beim Original.
+      Außerdem: Rechner-Simulator im Reiter „Rechner“ („Rechner prüfen“: Name/IP → Gruppe, Profil/Datei, Ausschluss,
+      Listendateien eingeschlossen); zwei Profile vergleichen und Werte übernehmen („Profile vergleichen…“);
+      Rückgängig/Wiederholen für die ganze Datei (Strg+Z/Strg+Y, 100 Schritte); neue Platzhalter `{bitlocker}`, `{tpm}`,
+      `{defender}`, `{defendersig}`, `{activation}`, `{joinstate}`, `{mdm}`, `{wifi}`, `{wifisignal}`, `{vpn}`, `{proxy}`,
+      `{pwdexpires}`, `{pwddays}`, `{certexpiry[:Filter]}`, `{certdays[:Filter]}`; Einträge im Windows-Ereignisprotokoll
+      (`eventLog.level`, `--register-eventlog`); automatischer Kontrast (`colors.autoContrast`). Nicht geprüft:
+      `{wifi}`/`{vpn}`/`{mdm}` mit echter Verbindung bzw. Intune, `{pwdexpires}` mit ablaufendem Kennwort, Eintragen der
+      Ereignisquelle als Administrator, `{bitlocker}`/`{tpm}` auf Hardware mit TPM/BitLocker
 - [x] 2027-01-01 Version 2.33.1: nur Release-Workflow – beide Release-Schritte wiederholbar (vorhandenes Release → Dateien
       ersetzen), Fehler als öffentliche Annotation; 2.33.0 kam nicht in `kw-releases` an, weil das Secret `RELEASE_TOKEN`
       im Repository noch fehlte

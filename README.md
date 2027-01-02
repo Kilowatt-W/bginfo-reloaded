@@ -140,7 +140,9 @@ Windows ist eine Marke von Microsoft.
   z. B. Laufwerk über 90 % rot, ausstehender Neustart orange.
 - QR-Code im Panel (`qr`): Rechnerdaten oder ein Helpdesk-Link zum Abfotografieren mit dem Handy.
 - Logo und Bilder: als Zeile im Panel (`image`) oder frei positioniert auf dem Hintergrund (`overlays`), PNG mit Transparenz.
-- Ereignisprotokoll: letzter Bluescreen, unerwartete Abschaltungen, Anzahl Fehler je Protokoll, letztes Ereignis einer ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`).
+- Ereignisprotokoll: letzter Bluescreen, unerwartete Abschaltungen, Anzahl Fehler je Protokoll, letztes Ereignis einer ID (`{lastbsod}`, `{unexpectedshutdowns}`, `{eventcount:…}`, `{lastevent:…}`); Fehler, Warnungen und Updates von BGInfo-Reloaded selbst als Einträge im Protokoll „Anwendung“ (`eventLog.level`, `--register-eventlog`).
+- Sicherheit und Zustand: `{bitlocker}`, `{tpm}`, `{defender}`, `{defendersig}`, `{activation}`, `{joinstate}`, `{mdm}`, `{wifi}`, `{wifisignal}`, `{vpn}`, `{proxy}`, Ablauf von Kennwort (`{pwdexpires}`, `{pwddays}`) und Rechnerzertifikat (`{certexpiry}`, `{certdays}`, auch mit Filter).
+- Automatischer Kontrast (`colors.autoContrast`): Textfarben werden je Monitor auf Schwarz bzw. Weiß gestellt, wenn sie sich vom Hintergrund unter dem Panel zu wenig abheben.
 - Panel ausblenden vor einer Bildschirmfreigabe: `--hide [Dauer]`, `--show`, `--toggle` (Startmenü-Verknüpfung), automatisch bei Präsentation/Vollbild (`panel.hideInPresentation`).
 - Systeminfos als Text: `--copy-info` (Zwischenablage, mit Startmenü-Verknüpfung über `--register-shortcut`) und `--print-info` – zum Einfügen ins Ticket.
 - Werte aus dem Netz: `{http:URL|$.pfad}` liest einen Wert aus einer HTTP- bzw. JSON-Antwort (z. B. CMDB), mit Cache des letzten Werts und Windows-Anmeldung nur an freigegebene Hosts.
@@ -158,8 +160,11 @@ Windows ist eine Marke von Microsoft.
   Profil, das Standardprofil, eine eigene Konfigurationsdatei oder kein Panel (die frühere White-
   und Blacklist wird weiter gelesen und umgewandelt); im Editor Import und Export.
 - Profile (`profiles`): mehrere Varianten in einer Datei, je Profil nur die Abweichungen vom
-  Standardprofil; im Editor Auswahl, Gegenüberstellung mit dem Standardprofil, Zusammenführen
-  bisheriger Dateien zu Profilen und Kopieren von Zeilen und Feldern zwischen Profilen.
+  Standardprofil; im Editor Auswahl, Gegenüberstellung mit dem Standardprofil, Vergleich zweier
+  Profile mit Übernehmen einzelner Werte, Kopieren ganzer Profile, Zusammenführen bisheriger Dateien
+  zu Profilen und Kopieren von Zeilen und Feldern zwischen Profilen.
+- Editor: Rückgängig/Wiederholen (Strg+Z/Strg+Y) über die ganze Datei; Rechner-Simulator – für einen
+  beliebigen Namen bzw. eine IP-Adresse zeigen, welche Gruppe und welches Profil gilt.
 - Überwachungsmodus (`--watch`): bei Änderung von Auflösung oder Skalierung automatisch neu rendern.
 - `--list-tags`: alle Platzhalter mit aktuellem Wert, auch für ganze WMI-Klassen und Registry-Schlüssel.
 - Scheduled Tasks für Anmeldung und periodischen Refresh (`--register-task`), ohne Admin-Rechte.

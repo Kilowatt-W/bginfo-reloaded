@@ -424,6 +424,31 @@ echtes Windows nötig, das in dieser Entwicklungsumgebung nicht zur Verfügung s
   englisch gebaut (`L.With`, `SchemaVersion` 2), Werte, die schon `format.culture` folgen (`{uptime}`), bleiben
   dabei. Der Schlüssel der Maschinenwerte enthält die Sprache. Der Release-Workflow schreibt die Beispieldatei mit
   `--language de` (der Runner ist englisch). `ConfigWriter` erkennt die Standardkommentare beider Sprachen.
+- **Geräte- und Sicherheitswerte (`DeviceTags.cs`, seit 2.34.0)**: `{bitlocker}` zuerst über WMI
+  (`Win32_EncryptableVolume`, nur erhöht), sonst über die Shell-Eigenschaft `System.Volume.BitLockerProtection`;
+  `{tpm}` über `Tbsi_GetDeviceInfo` (ohne Adminrechte); `{joinstate}` über `NetGetAadJoinInformation` plus
+  `PartOfDomain`; `{mdm}` zählt nur Einschreibungen unter `Enrollments` mit fremder `ProviderID` – die eingebauten
+  (`BuiltInEnrollments`, z. B. „Deploy Authority“) gibt es auch ohne MDM. WLAN über `wlanapi` (Offsets der Strukturen
+  im Code). `{pwdexpires}` liest den DN des Benutzers aus dem Group-Policy-State und fragt ADSI
+  (`msDS-UserPasswordExpiryTimeComputed`) über eigene `ComImport`-Schnittstellen `IADs`/`IADsLargeInteger` –
+  `dynamic` scheitert an ADSI (kein `GetTypeInfo`). Läuft mit Zeitlimit 15 s und 5 Minuten Cache. Kennwort und Proxy
+  sind Benutzerwerte und stehen deshalb nicht in `MachineValues`.
+- **Windows-Ereignisprotokoll (`EventLogWriter.cs`, `RunLog.WriteEvent`, `eventLog.level`, seit 2.34.0)**: geschrieben
+  über `RegisterEventSource`/`ReportEvent` (advapi32), wirft nie. `RunLog` sammelt Warnungen (Zeilen mit
+  „Warnung“/„Warning“) und Fehler (übrige stderr-Zeilen) und schreibt am Ende eines Laufs höchstens einen Eintrag
+  (IDs 1/2/3) plus einen für Updates (`RunLog.NoteUpdate`, ID 10). Als Meldungsdatei dient die `EventLogMessages.dll`
+  des .NET Framework (Einfügetext `%1`) – ohne eingetragene Quelle landen die Einträge trotzdem, die Ereignisanzeige
+  zeigt dann aber „Beschreibung nicht gefunden“. Neue Update-Wege müssen `RunLog.NoteUpdate` aufrufen.
+- **Automatischer Kontrast (`colors.autoContrast`, seit 2.34.0)**: `WallpaperRenderer` mittelt den Bildausschnitt
+  unter dem Panel (`AverageColor`, höchstens 64×64 Stichproben), verrechnet ihn mit `panel.background` und stellt
+  Farben unter dem Mindestkontrast (WCAG) auf #1E1E1E bzw. Weiß – Alpha bleibt, `colorWhen` bleibt unberührt.
+- **Editor-Werkzeuge (`editor/MainForm.Tools.cs`, seit 2.34.0)**: Rückgängig hält die ganze Datei als JSON
+  (`_root.ToNode()` nach `CommitProfile`), gesammelt 700 ms nach `Changed()`; `ReplaceRoot` tauscht die Datei aus
+  und wählt das Profil wieder. Wer `_root` neu setzt (Öffnen, Neu), muss über `SetRoot` gehen (ruft `ResetUndo`).
+  Strg+Z/Y fängt `ProcessCmdKey` nur außerhalb von Eingabefeldern ab. Der Rechner-Simulator prüft mit
+  `HostsConfig.MatchesMachine(pattern, names, addresses)` auf einer Kopie mit `ResolveHostFiles()`; der
+  Profilvergleich arbeitet auf den flachen Pfaden eine Ebene tief wie `AppConfig.Diff` und schreibt über
+  `StoreProfile` zurück, damit nur Abweichungen bleiben.
 - Test ohne Wallpaper-Änderung (geht auch mit `--watch`): `BGInfo-Reloaded.exe --preview bild.png [--config datei]`.
 
 ## Offene Punkte / nächste Schritte
